@@ -125,7 +125,7 @@ export function frame(t, dt) {
   for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { say(later[i][1]); later.splice(i, 1); }
   const b = balls[0]; lights.length = 0; lights.push([W * 0.25, H * 0.06, H * 0.5, 0xfff0d6, 0.45], [b.x, b.y, 190 * U, 0xffffff, 0.24]); room(0.46, lights);
   // the count, big and quiet behind the ball
-  pop = Math.max(0, pop - real * 3.2); if (count) { const k = 1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop; number(count, W / 2, H * 0.4, 230 * U * k, 0.34 + 0.5 * pop); if (newBest) draw(crown, W / 2, H * 0.4 - 128 * U, 92 * U, (92 * U * crown.h) / crown.w, Math.sin(time * 3) * 0.05); }
+  pop = Math.max(0, pop - real * 3.2); if (count) { const k = (count > 99 ? 0.74 : 1) * (1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop); number(count, W / 2, H * 0.4, 230 * U * k, 0.34 + 0.5 * pop); if (newBest) draw(crown, W / 2, H * 0.4 - 128 * U, 92 * U, (92 * U * crown.h) / crown.w, Math.sin(time * 3) * 0.05); }
   if (fallen) { const f = fallen; f.t += real; f.vy += 1500 * U * real; f.y += f.vy * real; number(f.n, f.x, f.y, 230 * U, clamp(0.8 - f.t * 0.7, 0, 1), f.a * f.t * 1.6); if (f.t > 1.1) fallen = null; }
   if (medal && !count) { const m = medal; m.t += real; const k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((2.6 - m.t) * 3, 0, 1); if (a <= 0) medal = null; else { const y = H * 0.36; if (m.gold) glow(W / 2, y, 190 * U * k, 0xffb21c, 0.5 * a); draw(crown, W / 2, y - 62 * U, 104 * U * k, (104 * U * k * crown.h) / crown.w, 0, a); number(m.n, W / 2, y + 34 * U, 116 * U * k, a, 0, 0xffe08a); } } else if (count) medal = null;
   for (const o of balls) { const h = clamp((floor - o.y) / H, 0, 1), r = radius(o); shade(o.x, floor + 2 * U, r * (1.5 - 0.5 * h), r * (0.24 - 0.06 * h), 0.62 * (1 - h) ** 1.3 + 0.1); }
@@ -158,7 +158,7 @@ function pictures() {
 }
 export async function open() {
   alive = true; time = count = kind = drops = hops = pop = idle = taught = slow = 0; pace = 1; rings = []; later = []; fallen = medal = null; newBest = false; waiting = true; was.on = false; was.lost = 9; clearParts(); balls = []; best = record = 0; shows = true;
-  try { best = record = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); loadVoice("count"); loadVoice("ball"); loadVoice("wah");
+  try { best = record = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); loadVoice("gino"); loadVoice("ball"); loadVoice("wah");
   const o = await loadBalls(() => alive); if (!alive || !o) { dropBalls(o); return; } O = o; W = 0; layout(); pictures(); balls = [make("gubbara", W / 2, -90 * U)];
 }
 export function close() { alive = false; hush(); clearParts(); if (best > 4) try { localStorage.setItem(KEY, String(best)); } catch {} dropBalls(O); O = null; for (const r of [digits?.all, crown, ring]) drop(r); digits = crown = ring = null; dropDemo(); balls = []; rings = []; later = []; }

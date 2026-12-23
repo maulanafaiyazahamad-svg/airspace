@@ -67,6 +67,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
 | Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. Its juice fills the glass, a full glass is drunk and the next round is faster. A chilli costs juice. Missed fruit costs nothing |
+| Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every ten brings another ball, the balloon bursts at ten, after the last kind two fly at once. A ball that falls hops up again by itself |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
 | | fist, held 0.4 s / pinch on the text box | carries the keyboard / the text box |
 | | keys ◈ and ◐ | change skin (hacker, clean) and colour |
@@ -95,7 +96,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
-  `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit).
+  `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.

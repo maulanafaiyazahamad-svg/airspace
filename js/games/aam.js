@@ -244,7 +244,7 @@ function teach() {
 /* ---------- screen ---------- */
 export async function open() {
   alive = true; time = calm = 0; count = 0; mangoes = []; leaves = []; bk = main = null; num = null; wonAt = -1; clearParts(); helped = false; try { helped = localStorage.getItem("shahzad.knows.take") === "1"; } catch {}
-  loadVoice("count"); loadVoice("wah"); if (!helped) loadDemo();
+  loadVoice("gino"); loadVoice("wah"); if (!helped) loadDemo();
   const s = await sheet("khel/aam"); if (!alive) { drop(s.all); return; }
   S = s; S.stem = cut(S.all, S.at.daal[0] + 90, S.at.daal[1] + 128, 70, 14); layout(); sfx.rustle(1);
 }
