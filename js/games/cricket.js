@@ -55,7 +55,7 @@ function strike(b, f, vx, vy, px, py) {
   Object.assign(b, { hit: n, vz, vy: u, vx: vz * side, rub, age: 0, w: [-14 - 10 * p, rand(-6, 6), rand(-6, 6)], path: [] }); phase = "gone"; gap = big ? 2.5 : n ? 1.7 : 1.1; slow = big ? 0.07 : 0;
   sfx.bat(); if (big) sfx.swish(0.9); buzz(big ? 45 : 18); rings.push({ x: px, y: py, r: (big ? 74 : 44) * U, t: 0 });
   burst(px, py, big ? 22 : 8, (big ? 760 : 320) * U, [0xffffff, 0xffe9b0, 0xffc04a], { life: 0.4, size: 2.6 * U, g: 500 * U, dir: Math.atan2(vy, vx), spread: big ? 3 : 6.28 });
-  if (pilot) return; over.push(n); total += n; if (n) { call = { n, t: 0 }; const mark = total >= 100 && total - n < 100 ? "c_100" : total >= 50 && total - n < 50 ? "c_50" : null; later.push([big ? 0.28 : 0.2, "c" + n]); if (mark) later.push([1.35, mark]); else if (big && Math.random() < 0.22) later.push([1.35, "c_vah"]); }
+  if (pilot) return; over.push(n); total += n; if (n) { call = { n, t: 0 }; const mark = total >= 100 && total - n < 100 ? "c_100" : total >= 50 && total - n < 50 ? "c_50" : null; later.push([big ? 0.28 : 0.2, "c" + n]); if (mark) later.push([1.75, mark]); else if (big && Math.random() < 0.22) later.push([1.7, "c_vah"]); }
   if (n && shows) { shows = false; try { localStorage.setItem(KNOWS, "1"); } catch {} }
 }
 function flies(b, dt) {
@@ -193,9 +193,9 @@ function shout() {
 
 /* ---------- screen ---------- */
 const orb = round((x, y, z) => [x, y, z], { nu: 40, nv: 22 });
+export async function loadBall() { const s = await skins("khel/cric3d"), shop = workshop(s.at, s.w, s.h), thing = shop.add(orb, "safed", null); return { skins: s, thing, set: shop.done(s) }; }
 async function load() {
-  const [ground, pics, s] = await Promise.all([picture("khel/maidan.webp"), sheet("khel/cric"), skins("khel/cric3d")]); if (!alive) { drop(ground); drop(pics.all); dropSkins(s); return null; }
-  const shop = workshop(s.at, s.w, s.h), thing = shop.add(orb, "safed", null); return { ground, pics, skins: s, thing, set: shop.done(s) };
+  const [ground, pics, b] = await Promise.all([picture("khel/maidan.webp"), sheet("khel/cric"), loadBall()]), o = { ground, pics, ...b }; if (alive) return o; drop(ground); drop(pics.all); dropSkins(b.skins); dropSolids(b.set); return null;
 }
 function pictures(o) {
   o.ring = region(paint(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 48, 64, 64, 63); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.55, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }), { mip: true });
@@ -206,9 +206,9 @@ function pictures(o) {
     const q = c.createLinearGradient(0, 24, 0, h - 24); q.addColorStop(0, "#0c1424"); q.addColorStop(1, "#04070e"); c.fillStyle = q; R(23, 23, w - 46, h - 46, 13); c.fill(); c.save(); c.clip(); c.fillStyle = "rgba(120,170,255,.075)"; for (let y = 27; y < h - 24; y += 6) for (let x = 27; x < w - 24; x += 6) c.fillRect(x, y, 3, 3); c.restore();
   }), { mip: true });
 }
-const GOLDEN = ["#fff6c4", "#ffc62e", "#f07d0a", "#a34a04", "#2b1204"], AZURE = ["#e2f8ff", "#45b4ff", "#1257e0", "#0b2f92", "#050f33"];
+export const GOLDEN = ["#fff6c4", "#ffc62e", "#f07d0a", "#a34a04", "#2b1204"], AZURE = ["#e2f8ff", "#45b4ff", "#1257e0", "#0b2f92", "#050f33"];
 /** Big numbers with a thick edge and a shine, like the letters on a trophy. */
-function trophy(n, hi, mid, lo, side, edge) {
+export function trophy(n, hi, mid, lo, side, edge) {
   const h = 370, px = 440, font = `700 ${px}px Baloo, Geist, sans-serif`, m = document.createElement("canvas").getContext("2d"); m.font = font; const w = Math.ceil(m.measureText(n).width + 76), face = paint(w, h, (c) => {
     c.font = font; c.textAlign = "center"; const y = h - 58, g = c.createLinearGradient(0, 40, 0, y); g.addColorStop(0, hi); g.addColorStop(0.42, mid); g.addColorStop(0.58, mid); g.addColorStop(1, lo); c.fillStyle = g; c.fillText(n, w / 2, y);
     c.globalCompositeOperation = "source-atop"; const q = c.createLinearGradient(0, 30, 0, h * 0.52); q.addColorStop(0, "rgba(255,255,255,.75)"); q.addColorStop(1, "rgba(255,255,255,.06)"); c.fillStyle = q; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h * 0.36); c.quadraticCurveTo(w * 0.5, h * 0.56, 0, h * 0.47); c.fill();

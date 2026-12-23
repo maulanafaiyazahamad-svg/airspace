@@ -10,3 +10,8 @@ $BL gilas.py g1 gilas ras nali; $BL gpost.py; $BL chheenta.py g1
 $BL sheet.py g1 $OUT/phal 1024 90 gilas2+ras2:240 nali:130 chheenta1:250 chheenta2:250 chheenta3:250 chheenta4:250 soft:64
 # ball: the balls of Ball Uchhalo. 3D too (js/games/balls.js), only their skins are painted
 $BL balls.py; $BL ballsheet.py $OUT/ball3d 84 2 gubbara beach football basket tennis leather safed=ffffff
+# cricket: the ground is painted by formulas, bat, stumps and machine are rendered, the ball is 3D like the others
+mkdir -p c1; $BL maidan.py $OUT/maidan.webp 78 1280
+$BL shoot.py 900 48 c1 balla; $BL shoot.py 520 40 c1 stump machine; $BL shoot.py 760 48 c1 khamba; $BL shoot.py 220 40 c1 gilli
+$BL sheet.py c1 $OUT/cric 1024 90 balla:150 machine:150 khamba:190 stump:42 gilli:150
+$BL balls.py safed; $BL ballsheet.py $OUT/cric3d 84 1 safed

@@ -12,8 +12,8 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 | `track-film.js` | runs the real hand tracker on a film of a rendered hand (`art/mkvideo.py` makes the film) |
 | `montage.py` | puts pictures side by side |
 | `art/` | the objects. `kit.py` has the materials and light, `objects.py` one function per object, `shoot.py` renders them, `export.py` trims them and saves webp files. `get_models.py` fetches the free models some objects use |
-| `art/khel.sh` | the pictures of the games: `khel.py` has the objects, `sheet.py` packs them into one file per game. For Phal Kaato `skins.py` and `caps.py` paint the outside and inside of the 3D fruit |
-| `art/mkplay.py`, `art/mkaam.py`, `art/mkswipe.py`, `art/mkball.py` | films of a hand that writes and draws, picks mangoes, swings fast, taps upwards (blurred like a real camera), for `track-film.js`. Run them in `art/` with `palm` or `back` |
+| `art/khel.sh` | the pictures of the games: `khel.py` has the objects, `sheet.py` packs them into one file per game. For Phal Kaato `skins.py` and `caps.py` paint the outside and inside of the 3D fruit, `maidan.py` paints the cricket ground |
+| `art/mkplay.py`, `art/mkaam.py`, `art/mkswipe.py`, `art/mkball.py`, `art/mkbat.py` | films of a hand that writes and draws, picks mangoes, swings fast, taps upwards, swings like a bat (blurred like a real camera), for `track-film.js`. Run them in `art/` with `palm` or `back` |
 | `letters/` | makes `assets/letters.json`, the letters as pen strokes in writing order |
 | `voice/` | the spoken words: `words.py` has every line, `clear.py` makes single words clear (it speaks them in a row and cuts them apart), `pack.py` speaks and packs them, `hear.py` checks them with a speech recogniser |
 

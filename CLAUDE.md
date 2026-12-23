@@ -68,6 +68,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | a fast slap | knocks a mango about |
 | Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. Its juice fills the glass, a full glass is drunk and the next round is faster. A chilli costs juice. Missed fruit costs nothing |
 | Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every ten brings another ball, the balloon bursts at ten, after the last kind two fly at once. A ball that falls hops up again by itself |
+| Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out, three wickets end the innings and the next one starts by itself. The ball waits while no hand is seen. The palm holds the bat in front, a hand seen from behind covers the handle |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
 | | fist, held 0.4 s / pinch on the text box | carries the keyboard / the text box |
 | | keys ◈ and ◐ | change skin (hacker, clean) and colour |
@@ -87,16 +88,19 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly.
 - `js/engine/`: what the games share.
   - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `grip()` says where a held
-    thing belongs, `holding()` which fingers go in front of it.
+    thing belongs, `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
+    `ptr.palm` which side of the hand is seen. The colour of the player's hand is measured here while it is still.
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
     and shadows. `fingers()` puts the real fingers in front of a thing
     that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it.
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
+  - `score.js`: big numbers and the crown for a record.
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
-  `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball).
+  `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
+  `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -140,6 +144,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Repeated jsDelivr purges get this machine blocked for a while (HTTP 429). `release.sh` purges each file once.
 - Hands pass fast and close by things on their way to one of them. Only a real slap may move a thing, or the thing swings
   away before it is grabbed.
+- The skeleton of a fast hand runs ahead of the camera picture. Skin colour read at that moment is the colour of the wall, and
+  a piece of the room showed up in front of the stadium. That is why the colour is measured while the hand is still.
 - All spoken words come from one voice, `hf_beta` in `tools/voice/pack.py`. One pack was made with another by mistake.
 - The tracker misreads the back of the rendered hand in `tools/art` when it points: it puts the fingertip too low. The palm
   side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.

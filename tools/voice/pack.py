@@ -6,7 +6,8 @@ from words import PACKS
 name=sys.argv[1]; voice=sys.argv[2] if len(sys.argv)>2 else 'hf_beta'; speed=float(sys.argv[3]) if len(sys.argv)>3 else .9
 OUT=os.environ.get('OUT','out'); os.makedirs(OUT,exist_ok=True); os.makedirs('w/'+name,exist_ok=True)
 FIX={'keː ':'kˈeː ','jə ':'jˈə ','r.h':'ɽʰ','r.':'ɽ'}                    # small corrections of the phonemes
-OWN={'अः':'ˈʌhə','ङ':'ˈʌŋə','ण':'ˈʌɳə','ञ':'ˈɪjã','क्ष':'kʃˈə'}
+OWN={'अः':'ˈʌhə','ङ':'ˈʌŋə','ण':'ˈʌɳə','ञ':'ˈɪjã','क्ष':'kʃˈə','c6':'ɔːɾ jeː lˈʌɡaː ʧʰˈʌkːaː!'}
+HOLD={'c6':(.9,.07)}                                                   # a double k keeps the mouth shut longer: at this second, for so long
 def trim(a,sr):
     e=np.convolve(np.abs(a),np.ones(240)/240,'same'); on=np.where(e>max(.0022,e.max()*.010))[0]; i=max(0,on[0]-int(.045*sr)); j=min(len(a),on[-1]+int(.09*sr)); a=a[i:j].copy()
     f=int(.03*sr); a[:f]*=np.linspace(0,1,f); g=int(.05*sr); a[-g:]*=np.linspace(1,0,g); return a
@@ -15,7 +16,9 @@ for n,(i,text) in enumerate(PACKS[name].items()):
     ph=OWN.get(i) or k.tokenizer.phonemize(text,'hi'); own=f'w/{name}/clear/{i}.wav'                    # made by clear.py
     if i not in OWN:
         for a,b in FIX.items(): ph=ph.replace(a,b)
-    a,sr=sf.read(own) if os.path.exists(own) else k.create(ph,voice=voice,speed=speed,lang='hi',is_phonemes=True); a=trim(np.asarray(a,dtype=np.float32),sr)
+    a,sr=sf.read(own) if os.path.exists(own) else k.create(ph,voice=voice,speed=speed,lang='hi',is_phonemes=True); a=np.asarray(a,dtype=np.float32)
+    if i in HOLD: p=int(HOLD[i][0]*sr); a=np.concatenate([a[:p],np.zeros(int(HOLD[i][1]*sr),np.float32),a[p:]])
+    a=trim(a,sr)
     loud=np.sqrt(np.mean(a[np.abs(a)>.01]**2)); a=np.tanh(a*(.17/loud)*1.05)/1.05; sf.write(f'w/{name}/{n:02d}.wav',a,sr)
     gap=np.zeros(int(.12*sr),np.float32); idx[i]=[round(t+.12,3),round(len(a)/sr,3)]; parts+= [gap,a]; t+=(len(gap)+len(a))/sr
 sf.write(f'w/{name}.wav',np.concatenate(parts+[np.zeros(int(.2*sr),np.float32)]),sr)

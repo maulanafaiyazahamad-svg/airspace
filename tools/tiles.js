@@ -24,6 +24,9 @@ const SCENES = {
   ball: [WIDE, "#2f9fe6", "#04203f", (K) => { K.glow(312, 60, 330, 0xfff0c0, 0.55); K.ring(307, 190, 62); K.ring(307, 190, 36);
     K.ball("beach", 88, 92, 72, [0.5, 0.35, -0.5]); K.ball("gubbara", 458, 82, 62, [0, 0, -0.12], 0xff2338, true); K.ball("basket", 482, 238, 46, [0.6, 0.5, 0.3]); K.ball("tennis", 196, 52, 26, [0.7, 0.9, 0]); K.ball("leather", 206, 214, 29, [0.25, 0.2, 0.55]);
     K.ball("football", 310, 112, 66, [0.35, 0.5, 0.2]); K.hand(306, 192, 210); }],
+  cricket: [WIDE, "#0d5a34", "#02140c", (K) => { K.ground(96); K.lamp(66, 6, 150, 0xdcebff, 0.75); K.lamp(494, 6, 150, 0xdcebff, 0.75); K.lamp(66, 4, 50, 0xffffff, 0.9); K.lamp(494, 4, 50, 0xffffff, 0.9);
+    K.lamp(118, 118, 180, 0xffa01c, 0.6); K.six(116, 122, 196); K.streak(322, 100, 470, 44, 40, 0xffd98a); K.white(476, 42, 26, [0.5, 0.3, 0.4]); K.lamp(314, 104, 74, 0xffe9b0, 0.8); K.ring(314, 104, 34); K.ring(314, 104, 56);
+    K.bat(424, 226, 318, -2.36); K.spark(314, 104, 0xffe0a0, 1.1); }],
   robot: [SMALL, "#12607a", "#02080d", (K) => { K.glow(136, 120, 130, 0x21d4ff, 0.55); K.thing("robot", 136, 142, 262, false); for (let i = 0; i < 26; i++) K.spark(136 + Math.cos(i * 2.4) * (70 + i * 3), 130 + Math.sin(i * 2.4) * (60 + i * 3), i % 2 ? 0x9fe8ff : 0xffd58a, 0.16 + (i % 4) * 0.05); }],
 };
 (async () => {
@@ -47,6 +50,11 @@ const SCENES = {
         // a ball in 3D, turned by r around the three axes ; string = the thread of a balloon
         ball(n, x, y, size, r = [0, 0, 0], dye = 0xffffff, string = false) { wait.push(pitch ||= import("/js/games/balls.js").then(async (m) => { pitch = { ...(await m.loadBalls(() => true)), F: m.BALLS, s: await import("/js/engine/solid.js") }; })); todo.push(["ball", n, x, y, size, r, dye, string]); },
         ring(x, y, r) { todo.push(["ring", x, y, r]); },
+        // the cricket ground from the height y0 of its picture ; a light on top of what is there already ; the bat held at x,y , long L, pointing to a
+        ground(y0) { wait.push(as.picture("khel/maidan.webp").then((r) => (pics.maidan = r))); todo.push(["ground", y0]); }, lamp(x, y, r, c, a) { todo.push(["lamp", x, y, r, c, a]); }, streak(x0, y0, x1, y1, w, c) { todo.push(["streak", x0, y0, x1, y1, w, c]); },
+        bat(x, y, L, a) { wait.push(pics["khel/cric"] ||= as.sheet("khel/cric").then((q) => (pics["khel/cric"] = q)), import("/js/engine/demo.js").then((m) => { pics.demo = m; return m.loadDemo(); })); todo.push(["bat", x, y, L, a]); },
+        six(x, y, h) { wait.push(import("/js/games/cricket.js").then(async (m) => { await document.fonts.load("700 200px Baloo"); pics.six = m.trophy("6", ...m.GOLDEN); })); todo.push(["six", x, y, h]); },
+        white(x, y, size, r) { wait.push(import("/js/games/cricket.js").then(async (m) => { pics.white = { ...(await m.loadBall()), s: await import("/js/engine/solid.js") }; })); todo.push(["white", x, y, size, r]); },
         hand(x, y, s) { wait.push(need("point", "hand")); todo.push(["hand", x, y, s]); },
         garland(p, s) { ["genda", "genda2", "mogra"].forEach((n) => wait.push(need(n))); todo.push(["garland", ink.even(p, s * 0.82), s]); }, spark(x, y, c, k = 1) { todo.push(["spark", x, y, c, k]); }, glow(x, y, r, c, a) { todo.push(["glow", x, y, r, c, a]); },
         bend: (p, r) => ink.bend(ink.even(p, 14), r), wave: (a, b2, y, h2, n) => Array.from({ length: 90 }, (_, i) => { const u = i / 89; return [a + (b2 - a) * u, y + Math.sin(u * n * 6.283) * h2]; }), heart: (x, y, r) => Array.from({ length: 100 }, (_, i) => { const t = (i / 99) * 6.2832; return [x + r * Math.sin(t) ** 3, y - (r * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) / 16]; }),
@@ -65,6 +73,11 @@ const SCENES = {
           if (string) { let px = x - R[6] * 1.34 * size, py = y + R[7] * 1.34 * size; for (let i = 1; i <= 24; i++) { const t = i / 24, nx = x - R[6] * 1.34 * size + Math.sin(t * 5.2) * 9 * t, ny = y + R[7] * 1.34 * size + t * 92; g.line(px, py, nx, ny, 2, 0.9, 0xf4efe4); px = nx; py = ny; } }
           s.solids(set); s.solid(things[n], 0, x, y, size, R, F[n].gloss, 1, null, dye, F[n].lamp); s.solidsEnd(); }
         if (k === "ring") for (const [w, al] of [[7, 0.16], [2.6, 0.75]]) for (let i = 0; i < 60; i++) { const q = (i / 60) * 6.2832, e = q + 6.2832 / 60; g.line(a[0] + Math.cos(q) * a[2], a[1] + Math.sin(q) * a[2], a[0] + Math.cos(e) * a[2], a[1] + Math.sin(e) * a[2], w, al, 0xdff4ff); }
+        if (k === "ground") { const r = pics.maidan, v0 = a[0] / r.h, v1 = v0 + (H / W) * (r.w / r.h); g.quad(r, 0, 0, W, 0, 0, H, W, H, 1, 0xffffff, 0, 0, v0, 1, v1); }
+        if (k === "lamp") g.glow(...a); if (k === "six") { const r = pics.six; g.shade(a[0], a[1] + 14, a[2] * 0.5, a[2] * 0.55, 0.5); g.draw(r, a[0], a[1], (a[2] * r.w) / r.h, a[2], -0.07); }
+        if (k === "streak") { const [x0, y0, x1, y1, w, c] = a, l = Math.hypot(x1 - x0, y1 - y0), ux = (-(y1 - y0) / l) * w * 0.5, uy = ((x1 - x0) / l) * w * 0.5; g.strip(g.pic.dot, x0 + ux * 0.2, y0 + uy * 0.2, x1 + ux, y1 + uy, x0 - ux * 0.2, y0 - uy * 0.2, x1 - ux, y1 - uy, 0, 0.8, c, 1, 0.5, 0.02, 0.5, 0.98); }
+        if (k === "bat") { const [x, y, L, q] = a, r = pics["khel/cric"].balla, w = (L * r.w) / r.h, d = 0.5 - 0.16; g.shade(x + Math.cos(q) * d * L + 12, y + Math.sin(q) * d * L + 16, L * 0.4, w * 1.1, 0.4); g.draw(r, x + Math.cos(q) * d * L, y + Math.sin(q) * d * L, w, L, q - Math.PI / 2); pics.demo.demoHand(x, y, true, 1); }
+        if (k === "white") { const [x, y, size, r] = a, { s, thing, set } = pics.white, R = s.turned(); s.spin(R, r[0], 0, 0, 1); s.spin(R, 0, r[1], 0, 1); s.spin(R, 0, 0, r[2], 1); s.solids(set); s.solid(thing, 0, x, y, size, R, [0.4, 0.22, 1], 1); s.solidsEnd(); }
         if (k === "slash") { const [x0, y0, x1, y1, w] = a, L = Math.hypot(x1 - x0, y1 - y0), q = Math.atan2(y1 - y0, x1 - x0); for (const [z, al] of [[3.2, 0.5], [1.1, 1], [0.6, 1]]) g.draw(g.pic.dot, (x0 + x1) / 2, (y0 + y1) / 2, L, w * z, q, al, 0xffffff, 1); }
         if (k === "juice") { const [x, y, w] = a, S = pics["khel/phal"], h = (w * S.gilas2.h) / S.gilas2.w, r = S.ras2, at = (z) => 0.053 + (1.212 - z) * 0.748, c = [0xff9414, 0xffd24a, 0xff2f3f, 0x9bd630, 0xffb01c, 0xff96a4, 0xff7a22, 0xff2f3f], N = c.length; g.draw(S.soft, x, y + h * 0.48, w * 1.6, 34, 0, 0.6, 0);
           g.draw(S.nali, x + w * 0.2, y - h * 0.24, w * 0.62, (w * 0.62 * S.nali.h) / S.nali.w); for (let i = 0; i < N; i++) { const v1 = i ? at(0.13 + (0.86 * i) / N) : 0.945, v0 = at(0.13 + (0.86 * (i + 1)) / N); g.quad(r, x - w / 2, y - h / 2 + v0 * h, x + w / 2, y - h / 2 + v0 * h, x - w / 2, y - h / 2 + v1 * h + 0.6, x + w / 2, y - h / 2 + v1 * h + 0.6, 1, c[i], 0, r.u0, r.v0 + (r.v1 - r.v0) * v0, r.u1, r.v0 + (r.v1 - r.v0) * v1); } g.draw(S.gilas2, x, y, w, h); }
