@@ -110,12 +110,16 @@ function learn(q, dt) {
   });
   arms.forEach((s, j) => {
     const r = q.rows[ARMS + j]; load(ARMS + j); const px = (r.half * 2) / N, U = px / q.k, h = (s.h * q.k) / px, e = pair(c, h, s.sure > 0.5 ? 0.14 : 0.24, 0.6), both = Math.min(e.a, e.b), most = Math.max(e.a, e.b), mid = both > 0.3 ? (e.l + e.r) / 2 : e.a > e.b ? e.l + h : e.r - h;
-    s.sure += (most - s.sure) * 0.3; s.trust = most; s.got = (mid - c) * U; s.h += (Math.max(s.h0 * 0.62, Math.min(s.h0 * 1.6, ((e.r - e.l) / 2) * U)) - s.h) * Math.min(1, dt * 4 * quick * both);
+    let like = 0, seen = 0; for (let i = Math.round(mid - h * 0.7); i <= mid + h * 0.7; i += 2) if (i >= 0 && i < N && ok[i]) { let d = 0; for (let c = 0; c < 3; c++) d += (F[i * 3 + c] - skin[c]) ** 2; like += Math.max(0, Math.min(1, (0.42 - Math.sqrt(d)) / 0.22)); seen++; } s.like = fit.tone && seen > 3 ? like / seen : 0;       // is it skin at all, or a sleeve, a table, nothing
+    s.sure += (most * (0.3 + 0.7 * s.like) - s.sure) * 0.3; s.trust = (0.3 * most + 0.7 * both) * (0.25 + 0.75 * s.like); s.got = (mid - c) * U; s.h += (Math.max(s.h0 * 0.62, Math.min(s.h0 * 1.6, ((e.r - e.l) / 2) * U)) - s.h) * Math.min(1, dt * 4 * quick * both);
   });
   if (sum.n) { const n = sum.n * 255, t = fit.tone || sum.slice(0, 3).map((v) => v / n), k = fit.tone ? Math.min(1, dt * 5) : 1; for (let i = 0; i < 3; i++) t[i] += (sum[i] / n - t[i]) * k; fit.tone = t; }
   // the arm: a straight line through the middles that were found
-  let w0 = 0.04, sx = 0, sy = 0, sxx = 0.04 * 60 * 60, sxy = 0; for (const s of arms) { const w = s.trust * s.trust, y = s.got - s.c0; w0 += w; sx += w * s.d; sy += w * y; sxx += w * s.d * s.d; sxy += w * s.d * y; }
-  const D = w0 * sxx - sx * sx || 1, slope = (w0 * sxy - sx * sy) / D, start = (sxx * sy - sx * sxy) / D, k = Math.min(1, dt * 8 * quick); arm.a = Math.max(-1.1, Math.min(1.1, arm.a + Math.max(-0.5, Math.min(0.5, slope)) * k)); arm.c = Math.max(-34, Math.min(34, arm.c + start * k));
+  let w0 = 0.04, sx = 0, sy = 0, sxx = 0.04 * 60 * 60, sxy = 0, bare = 0; for (const s of arms) { bare += s.trust * s.like; const w = s.trust * s.trust, y = s.got - s.c0; w0 += w; sx += w * s.d; sy += w * y; sxx += w * s.d * s.d; sxy += w * s.d * y; }
+  const D = w0 * sxx - sx * sx || 1, line = (w0 * sxy - sx * sy) / D, at0 = (sxx * sy - sx * sxy) / D; let off = 0; for (const s of arms) off += s.trust * s.trust * (s.got - s.c0 - at0 - line * s.d) ** 2; bare /= 1 + off / w0 / 60;       // places that don't lie in a line are no arm
+  const pull = 0.45 / (0.45 + bare), slope = line * (1 - pull) - arm.a * pull, start = at0 * (1 - pull) - arm.c * pull, k = Math.min(1, dt * 8 * quick);       // where no skin is found the arm just goes on as the hand points
+  const calm = (e, big) => quick > 1 ? 1 : 0.1 + 0.9 * Math.min(1, (e / big) ** 2);       // small doubts slowly, a real turn at once
+  arm.a = Math.max(-0.8, Math.min(0.8, arm.a + Math.max(-0.5, Math.min(0.5, slope)) * k * calm(slope, 0.16))); arm.c = Math.max(-34, Math.min(34, arm.c + start * k * calm(start, 12)));
   let hw = 0, h = 0; for (const s of arms) { hw += s.sure + 0.01; h += (s.sure + 0.01) * (s.h / s.h0); } arm.h += (h / hw - arm.h) * Math.min(1, dt * 5 * quick); fit.arm.sure = Math.min(1, (w0 - 0.04) / 2);
 }
 
@@ -146,5 +150,5 @@ export function outline(hand, now, dt) {
 export function armWide(d) { let a = arms[0]; if (!a) return 1; for (const b of arms) { if (d <= b.d) { const u = b === a ? 0 : Math.max(0, (d - a.d) / (b.d - a.d)); return known(a) * (1 - u) + known(b) * u; } a = b; } return known(a); }
 const known = (s) => arm.h + (s.h / s.h0 - arm.h) * Math.min(1, s.sure * 1.2);
 /** For tests: what was found. */
-export const outlineDebug = () => ({ fingers: fings.map((f) => [...f.d.map((v) => +v.toFixed(1)), +f.w.toFixed(2), +f.sure.toFixed(2)]), tips: tips.map((s, j) => [+(s.e - s.e0 * fings[j].w).toFixed(1), +s.sure.toFixed(2)]), arm: { a: +arm.a.toFixed(3), c: +arm.c.toFixed(1), h: +arm.h.toFixed(2), sure: +fit.arm.sure.toFixed(2) }, arms: arms.map((s) => [+(s.got || 0).toFixed(1), +(s.h / s.h0).toFixed(2), +s.sure.toFixed(2)]) });
+export const outlineDebug = () => ({ fingers: fings.map((f) => [...f.d.map((v) => +v.toFixed(1)), +f.w.toFixed(2), +f.sure.toFixed(2)]), tips: tips.map((s, j) => [+(s.e - s.e0 * fings[j].w).toFixed(1), +s.sure.toFixed(2)]), arm: { a: +arm.a.toFixed(3), c: +arm.c.toFixed(1), h: +arm.h.toFixed(2), sure: +fit.arm.sure.toFixed(2) }, arms: arms.map((s) => [+(s.got || 0).toFixed(1), +(s.h / s.h0).toFixed(2), +s.sure.toFixed(2), +(s.like || 0).toFixed(2)]) });
 export const outlineRows = () => ({ N, R, TIPS, ARMS, bytes: bytes ? [...bytes] : [], tips: tips.map((t) => t.e), wide: fings.map((f) => f.w), h0: fings.map((f) => f.rows[R - 1].h0) });

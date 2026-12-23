@@ -1,7 +1,7 @@
 // Henna on the player's own hand. The design is painted on a template hand (tools/mehndi). A net of small triangles follows
 // the 21 points of the real hand, so the design bends, turns and tilts with it. The henna only darkens the camera's own
 // skin, so the light and the folds of the hand stay. Fresh paste stands up from the skin and shines, dry paste falls off.
-import { stage, program, HEAD, flush, forget, viewUniform, cameraPicture, fingers } from "../engine/gl.js";
+import { stage, program, HEAD, forget, viewUniform, cameraPicture } from "../engine/gl.js";
 import { bytes, json } from "../engine/assets.js";
 import { skinTone } from "../engine/pointer.js";
 import { fit, armWide } from "../engine/outline.js";
@@ -9,7 +9,8 @@ import { fit, armWide } from "../engine/outline.js";
 const VS = HEAD + `layout(location=0) in vec4 p; layout(location=1) in vec4 t; uniform vec4 view; uniform vec2 side; out vec2 uv, q; out float v, inside, rim;
 void main(){ q=p.xy; uv=t.xy; inside=t.z; rim=t.w; v=dot(p.zw,side); gl_Position=vec4(p.xy*view.xy+view.zw,0.,1.); }`;
 // state: how much is drawn, how dry, how much has fallen off, how dark the colour on the skin is. paint: colour of a paint that stays (a = 1 metal, 0.5 plain, 0 real henna)
-const FS = HEAD + `in vec2 uv, q; in float v, inside; uniform sampler2D d, s; uniform vec4 cam, state, tone, paint; uniform vec2 lean; uniform float px; out vec4 o;
+const FS = HEAD + `in vec2 uv, q; in float v, inside; uniform sampler2D d, s; uniform vec4 cam, state, tone, paint; uniform vec2 lean; uniform float px; uniform vec4 over[10]; uniform float fat[10]; uniform int overs; out vec4 o;
+float open(vec2 p){ float m=1.; for(int i=0;i<overs;i++){ vec2 b=over[i].zw-over[i].xy, c=p-over[i].xy; m*=smoothstep(-1.,1.,length(c-b*clamp(dot(c,b)/max(dot(b,b),1e-4),0.,1.))-fat[i]); } return m; }      // a folded finger covers what is painted behind it
 float rnd(vec2 a){ return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453); }
 vec2 hue(vec3 c){ return c.rg/(c.r+c.g+c.b+.03); }
 float room(vec3 r){ float e=.12+.40*smoothstep(.15,.95,.5-.5*r.y); vec2 w=vec2(r.x+.45,r.y+.48)+lean; e+=1.15*smoothstep(.46,.20,max(abs(w.x)*1.2,abs(w.y))); e+=.7*smoothstep(.9,.985,dot(r,normalize(vec3(.62-lean.x,-.38-lean.y,.68)))); return e; }
@@ -17,6 +18,7 @@ void main(){
   vec3 k=texture(d,uv).rgb; float now=1.-smoothstep(state.x-.004,state.x+.012,k.g); vec2 at=q*cam.xy+cam.zw; vec3 c=texture(s,at).rgb;
   float on=v; if(inside<.99 && tone.a>.5){ vec2 g=1.5*abs(cam.xy); vec3 b=(c+texture(s,at+g).rgb+texture(s,at-g).rgb+texture(s,at+vec2(g.x,-g.y)).rgb+texture(s,at+vec2(-g.x,g.y)).rgb)*.2;
     vec3 w=vec3(.3,.6,.1); float far=length(hue(b)-hue(tone.rgb)), l=log((dot(b,w)+.05)/(dot(tone.rgb,w)+.05)); on*=mix((1.-smoothstep(.045,.085,far))*smoothstep(-1.5,-1.,l)*(1.-smoothstep(.75,1.15,l)),1.,inside); }
+  if(overs>0) on*=open(q);
   float light=dot(c,vec3(.3,.6,.1)), h=k.b*now; vec2 slope=vec2(-dFdx(h),dFdy(h))*px; float p=smoothstep(.25,.62,k.r)*now;
   if(paint.a>0.){                                                   // a paint that stays: gold that mirrors the room and glitters, or plain white
     vec3 n=normalize(vec3(slope*1.25,1.)), col; vec2 id=floor(uv*vec2(520.,918.)); float z=rnd(id), y=rnd(id+3.7);
@@ -42,8 +44,9 @@ export async function loadNet() {
   j.w.forEach((l) => { const l3 = l.slice(0, 3); while (l3.length < 3) l3.push([0, 0]); inf.push(...l3.flat()); });
   const fold = (t) => { let f = -1, m = 0; for (let k = 0; k < 3; k++) for (const [b, s] of j.w[j.tri[t * 3 + k]]) if (b >= 0 && b < ARM && s > m) { m = s; f = b < 2 ? 4 : ((b - 2) / 3) | 0; } return f; }, part = order.map(fold); order.sort((a, b) => part[a] - part[b]);
   const tri = new Uint16Array(j.tri.length), runs = {}; order.forEach((t, i) => { tri.set(j.tri.slice(t * 3, t * 3 + 3), i * 3); (runs[part[t]] ||= [i * 3, 0])[1] += 3; });
+  const own = new Int8Array(n).fill(-1); for (let i = 0; i < tri.length; i++) { const f = part[order[(i / 3) | 0]]; if (f >= 0) own[tri[i]] = f; }
   const fixed = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const e = (j.edge[i] - 100) / 4; fixed[i * 4] = (j.v[i * 2] - j.x0) / w; fixed[i * 4 + 1] = (j.v[i * 2 + 1] - j.y0) / h; fixed[i * 4 + 2] = j.v[i * 2 + 1] > 700 ? 0 : Math.max(0, Math.min(1, (e - 1) / 15)); fixed[i * 4 + 3] = e; }
-  net = { ...j, n, inf: new Float32Array(inf), rows: j.palm.map((r) => (r ? new Float32Array(r) : null)), tri, runs, fixed, out: new Float32Array(n * 4) }; return net;
+  net = { ...j, n, own, inf: new Float32Array(inf), rows: j.palm.map((r) => (r ? new Float32Array(r) : null)), tri, runs, fixed, out: new Float32Array(n * 4) }; return net;
 }
 export async function loadDesign(name) {
   const b = await createImageBitmap(new Blob([await bytes(`khel/${name}.webp`)], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), gl = stage.gl, t = gl.createTexture();
@@ -60,34 +63,39 @@ function gpu() {
 }
 
 const step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-const lie = { folded: [] };
+const lie = { folded: 0, all: new Float32Array(40), fat: new Float32Array(10), thumb: 0, n: 0 }, root = [1, 1, 1, 1, 1], WIDTH = [25, 24, 23, 20, 22];
 /** Lays the net on the hand as engine/outline.js found it. */
 export function follow(fit) {
   const P = fit.pts, T = net.p, d0 = (a, b) => Math.hypot(T[a][0] - T[b][0], T[a][1] - T[b][1]), { k, m, face, arm } = fit;
-  // bones: a straight map each
+  // bones: a straight map each. A finger that shows its inside while the back of the hand is seen is folded away behind it
+  const front = step(-0.3, 0.05, face[PALM]);
   net.bones.forEach(([a, b], i) => {
     let ax, ay, dx, dy, nx, ny, tx, ty, L, X, Y, len;
     if (i === ARM) { ax = 490; ay = 650; dx = 0; dy = 1; X = arm.x; Y = arm.y; tx = arm.dx * k; ty = arm.dy * k; nx = m * k * arm.wide * -arm.dy; ny = m * k * arm.wide * arm.dx; len = k; }
     else { const w = fit.wide[i < 2 ? 4 : ((i - 2) / 3) | 0]; ax = T[a][0]; ay = T[a][1]; L = d0(a, b); dx = (T[b][0] - ax) / L; dy = (T[b][1] - ay) / L; X = P[a][0]; Y = P[a][1]; tx = (P[b][0] - X) / L; ty = (P[b][1] - Y) / L; len = Math.hypot(tx, ty) || 1e-6; nx = (m * k * w * -ty) / len; ny = (m * k * w * tx) / len; }
     const o = i * 6, ex = -dy, ey = dx; M[o] = dx * tx + ex * nx; M[o + 1] = dy * tx + ey * nx; M[o + 2] = X - M[o] * ax - M[o + 1] * ay; M[o + 3] = dx * ty + ex * ny; M[o + 4] = dy * ty + ey * ny; M[o + 5] = Y - M[o + 3] * ax - M[o + 4] * ay;
-    const short = i === ARM ? 1 : step(0.16, 0.42, len / k), f = face[i]; see[0][i] = step(0.06, 0.34, f) * short; see[1][i] = step(0.06, 0.34, -f) * short;
+    const short = i === ARM ? 1 : step(0.16, 0.42, len / k), f = face[i]; see[0][i] = step(0.06, 0.34, f) * short * front; see[1][i] = step(0.06, 0.34, -f) * short; if (i < ARM && (i === 0 || i % 3 === 2)) root[i ? ((i - 2) / 3) | 0 : 4] = short;
   });
   see[0][15] = step(0.06, 0.34, face[PALM]); see[1][15] = step(0.06, 0.34, -face[PALM]);
   net.extra.forEach(([x, y], i) => { const o = ARM * 6; extra[i][0] = M[o] * x + M[o + 1] * y + M[o + 2]; extra[i][1] = M[o + 3] * x + M[o + 4] * y + M[o + 5]; });
-  const { n, inf, v, rows, out } = net, C = [...CTRL.map((i) => P[i]), ...extra];
+  const { n, inf, v, rows, out, own } = net, C = [...CTRL.map((i) => P[i]), ...extra];
   for (let i = 0; i < n; i++) {
-    const x = v[i * 2], y = v[i * 2 + 1]; let X = 0, Y = 0, a = 0, b = 0;
+    const x = v[i * 2], y = v[i * 2 + 1], near = own[i] < 0 ? 1 : root[own[i]]; let X = 0, Y = 0, a = 0, b = 0;
     for (let j = 0; j < 3; j++) {
       const q = inf[i * 6 + j * 2], s = inf[i * 6 + j * 2 + 1]; if (!s) continue;
-      if (q < 0) { const r = rows[i]; let px = 0, py = 0; for (let c = 0; c < 9; c++) { px += r[c] * C[c][0]; py += r[c] * C[c][1]; } X += s * px; Y += s * py; a += s * see[0][15]; b += s * see[1][15]; }
+      if (q < 0) { const r = rows[i]; let px = 0, py = 0; for (let c = 0; c < 9; c++) { px += r[c] * C[c][0]; py += r[c] * C[c][1]; } X += s * px; Y += s * py; a += s * see[0][15] * near; b += s * see[1][15] * near; }
       else if (q === ARM) { const d = y - 650, w = m * k * armWide(d), e = x - 490; X += s * (arm.x + arm.dx * d * k + w * e * arm.dy); Y += s * (arm.y + arm.dy * d * k - w * e * arm.dx); a += s * see[0][q]; b += s * see[1][q]; }
       else { const o = q * 6; X += s * (M[o] * x + M[o + 1] * y + M[o + 2]); Y += s * (M[o + 3] * x + M[o + 4] * y + M[o + 5]); a += s * see[0][q]; b += s * see[1][q]; }
     }
     out[i * 4] = X; out[i * 4 + 1] = Y; out[i * 4 + 2] = a; out[i * 4 + 3] = b;
   }
   net.fresh = true;
-  // fingers that lie over the palm cover what is painted there
-  lie.folded = []; lie.fit = fit; if (fit.solid) FINGERS.forEach((f, i) => { if (face[2 + i * 3 + 1] * Math.sign(face[PALM] || 1) < 0.35) lie.folded.push(i); });
+  // fingers that lie over the palm, and the thumb over both, cover what is painted there
+  lie.n = lie.thumb = 0; if (!fit.solid || face[PALM] < 0.2) return;
+  const put = (i, j, f, g = 0.92) => { const r = WIDTH[f] * k * fit.wide[f] * g, o = lie.n++; lie.all.set([P[i][0], P[i][1], P[j][0], P[j][1]], o * 4); lie.fat[o] = r; };
+  const cx = (P[0][0] + P[5][0] + P[17][0]) / 3, cy = (P[0][1] + P[5][1] + P[17][1]) / 3, folded = FINGERS.filter((f, i) => face[2 + i * 3 + 1] < 0.3);
+  if (folded.length || Math.hypot(P[4][0] - cx, P[4][1] - cy) < 150 * k) { put(3, 4, 4); lie.thumb = 1; }
+  const bent = (i) => i >= 0 && i < 4 && face[2 + i * 3 + 1] < 0.3; FINGERS.forEach((f, i) => { if (bent(i)) { const g = bent(i - 1) || bent(i + 1) ? 1.3 : 1; put(f[1], f[2], i, g); put(f[2], f[3], i, g); } });      // side by side they leave no gap
 }
 /** Where a place of the template is on the screen now, e.g. for crumbs. */
 export function place(x, y, o = [0, 0]) {
@@ -106,13 +114,10 @@ export function paintHenna(inside, back, state, paint = null, alpha = 1) {
   tilt[0] += (g.dx * 0.7 - tilt[0]) * 0.3; tilt[1] += ((1 - Math.abs(f)) * 0.9 - (1 - g.dy) * 0.3 - tilt[1]) * 0.3;                                   // the mirrored room moves over the gold when the hand turns
   const set = () => { gl.useProgram(prog.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.d, 0); gl.uniform1i(u.s, 1); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform4f(u.state, state.drawn, state.dry, state.gone, state.deep); if (tone) gl.uniform4f(u.tone, tone[0], tone[1], tone[2], 1); else gl.uniform4f(u.tone, 0, 0, 0, 0); gl.uniform4f(u.paint, ...(paint || [0, 0, 0, 0])); gl.uniform2f(u.lean, tilt[0], tilt[1]); gl.uniform1f(u.px, 1.5 * stage.S); };
   const run = (from, count) => { for (const [d, s] of [[inside, 0], [back, 1]]) { if (!d?.t) continue; let some = false; for (let i = 0; i < 16; i++) if (see[s][i] > 0.01) some = true; if (!some) continue; gl.uniform2f(u.side, s ? 0 : alpha, s ? alpha : 0); gl.bindTexture(gl.TEXTURE_2D, d.t); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, from * 2); } };
-  set(); if (!lie.folded.length) run(0, net.tri.length);
-  else { const p = net.runs[-1]; run(p[0], p[1]); forget(); fingers(foldedBones()); set(); run(p[0] + p[1], net.tri.length - p[1]); }
+  set(); gl.uniform1i(u.overs, lie.n);
+  if (!lie.n) run(0, net.tri.length);
+  else { const p = net.runs[-1], h = net.runs[4]; gl.uniform4fv(u.over, lie.all); gl.uniform1fv(u.fat, lie.fat); run(p[0], p[1]); gl.uniform1i(u.overs, lie.thumb); run(p[1], h[0] - p[1]); gl.uniform1i(u.overs, 0); run(h[0], h[1]); }                  // palm, fingers, thumb
   gl.bindVertexArray(null); forget();
-}
-function foldedBones() {
-  const P = fit.pts, r = fit.k * 27, all = [], b = (i, j, k = 1) => all.push([P[i][0], P[i][1], P[j][0], P[j][1], r * k, r * k]); for (const i of lie.folded) { const f = FINGERS[i]; b(f[1], f[2]); b(f[2], f[3]); }
-  const c = [0, 0]; for (const i of [0, 5, 9, 13, 17]) { c[0] += P[i][0] / 5; c[1] += P[i][1] / 5; } all.skin = new Float32Array([c[0], c[1], c[0], c[1], c[0], c[1], c[0], c[1], c[0], c[1]]); all.tone = skinTone(); all.a = 1; all.core = 1; return all;
 }
 /** Some places of a design where there is henna, for the crumbs. */
 export const crumbs = (name) => net.crumbs?.[name.slice(2)] || [];
