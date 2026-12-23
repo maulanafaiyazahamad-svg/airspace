@@ -93,7 +93,7 @@ function split() {                                          // a very long line 
 }
 function stop(opened) {
   const c = cur, S = way.seen; cur = null; c.m = c.at = null;
-  if (opened) { const min = c.from ? c.from + 1 : 1; while (S.length > min && !S[S.length - 1][3]) S.pop(); const t = S[S.length - 1][2]; while (S.length > min + 1 && S[S.length - 1][2] > t - 0.05 && S[S.length - 1][2] > time - 0.2 - ptr.every) S.pop(); }   // the finger moves a little while the hand opens: leave that out
+  if (opened) { const min = c.from ? c.from + 1 : 1; while (S.length > min && !S[S.length - 1][3]) S.pop(); const t = S[S.length - 1][2]; let off = 0; const step = () => Math.hypot(S[S.length - 1][0] - S[S.length - 2][0], S[S.length - 1][1] - S[S.length - 2][1]); while (S.length > min + 1 && S[S.length - 1][2] > t - 0.05 && S[S.length - 1][2] > time - 0.2 - ptr.every && (off += step()) < 18 * near()) S.pop(); }   // the finger moves a little while the hand opens: leave that little out, but not more
   c.pts = c.long ? c.lead.concat(way.all().slice(-Math.max(1, way.tail(...S[S.length - 1]).length))) : way.all();
   if (lengthOf(c.pts) < 9 && !c.long) { const [x, y] = c.pts[0]; if (time - c.born < 0.22) { past.pop(); paintTray(); return; } c.pts = [[x, y], [x + 0.6, y]]; add(c); sfx.pop(1.2); save(); return; }
   pen.start(c.R); c.pts.forEach((q) => pen.add(q[0], q[1])); const raw = c.pts = pen.points(), f = c.long || quality.neat === false ? null : perfect(raw);
