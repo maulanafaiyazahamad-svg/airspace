@@ -8,3 +8,5 @@ $BL sheet.py k2 $OUT/aam 1024 84 daal:1016 tokri_back+tokri_front:500 patte1:290
 mkdir -p skins caps g1; $BL skins.py; $BL caps.py; $BL phalsheet.py $OUT/phal3d 82
 $BL gilas.py g1 gilas ras nali; $BL gpost.py; $BL chheenta.py g1
 $BL sheet.py g1 $OUT/phal 1024 90 gilas2+ras2:240 nali:130 chheenta1:250 chheenta2:250 chheenta3:250 chheenta4:250 soft:64
+# ball: the balls of Ball Uchhalo. 3D too (js/games/balls.js), only their skins are painted
+$BL balls.py; $BL ballsheet.py $OUT/ball3d 84 2 gubbara beach football basket tennis leather safed=ffffff

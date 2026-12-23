@@ -13,9 +13,9 @@ let P = null, light = null;
 const VS = HEAD + `layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 s; layout(location=3) in vec2 t;
 uniform mat3 R; uniform vec4 view; uniform vec3 at; uniform vec2 edge; out vec3 N; out vec2 uv; out vec2 e;
 void main(){ vec3 q=R*p; N=R*n.xyz; uv=t; e=vec2(n.w, edge.x>.5 ? 1. : edge.y>.5 ? smoothstep(.12,-.06,(R*s.xyz).z) : 0.); vec2 c=at.xy+vec2(q.x,-q.y)*at.z*(1.+q.z*.09); gl_Position=vec4(c*view.xy+view.zw,0.,1.); }`;
-// g: sharp shine, wide shine, how much the pattern stands out, two-sided. tint: colour laid over it, and how much. lamp: how strong the light is, and how bright the dark side
-const FS = HEAD + `in vec3 N; in vec2 uv; in vec2 e; uniform sampler2D s, l; uniform vec4 g, tint; uniform vec2 lamp; uniform float al; out vec4 o;
-void main(){ vec3 c=texture(s,uv).rgb, n=normalize(N); if(g.w>.5 && n.z<0.) n=-n; float a=g.w>.5 ? 1. : clamp(n.z/max(fwidth(n.z),.002),0.,1.);
+// g: sharp shine, wide shine, how much the pattern stands out, two-sided. tint: colour laid over it, and how much. lamp: how strong the light is, and how bright the dark side. dye: colours a white skin
+const FS = HEAD + `in vec3 N; in vec2 uv; in vec2 e; uniform sampler2D s, l; uniform vec4 g, tint; uniform vec3 dye; uniform vec2 lamp; uniform float al; out vec4 o;
+void main(){ vec3 c=texture(s,uv).rgb*dye, n=normalize(N); if(g.w>.5 && n.z<0.) n=-n; float a=g.w>.5 ? 1. : clamp(n.z/max(fwidth(n.z),.002),0.,1.);
   a*=mix(1.,clamp(e.x/max(fwidth(e.x),.0005),0.,1.),e.y); if(g.z>0.){ float h=dot(c,vec3(.3,.5,.2)); n.xy-=clamp(vec2(dFdx(h),dFdy(h))*g.z,-.5,.5); n=normalize(n); }
   vec4 m=texture(l,n.xy*.47+.5); c*=c; vec3 q=c*mix(vec3(.62,.74,.98),vec3(1.12,1.03,.90),m.r)*(m.r*lamp.x+lamp.y)+vec3(1.,.98,.94)*(m.g*g.x+m.b*g.y)*(.55+.45*m.a)+c*m.a*.35;
   q=sqrt(q/(1.+max(max(q.r,q.g),q.b)*.10)); q=mix(q,tint.rgb,tint.a); a*=al; o=vec4(q*a,a); }`;
@@ -108,24 +108,24 @@ export function dropSkins(s) { if (s?.t) { stage.gl.deleteTexture(s.t); s.t = nu
 export function dropSolids(m) { if (!m) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); }
 
 /* ---------- drawing ---------- */
-let now = null;
+let now = null; const LAMP = [2.1, 0.13];
 /** Between solids(set) and solidsEnd() only solid() may draw. */
 export function solids(set) {
   const gl = stage.gl; flush(); P ||= program(VS, FS); light ||= studio(); now = set; gl.useProgram(P.p); gl.bindVertexArray(set.vao);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, light); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, set.t); gl.uniform1i(P.u.s, 0); gl.uniform1i(P.u.l, 1); viewUniform(P.u.view); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW);
 }
 export function solidsEnd() { const gl = stage.gl; gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); now = null; forget(); }
-/** which: 0 the whole thing, -1 or 1 one half. R: see turned(). gloss = [sharp, wide, pattern stands out], tint = [r, g, b, amount] */
-export function solid(thing, which, x, y, size, R, gloss, alpha = 1, tint = null) {
+/** which: 0 the whole thing, -1 or 1 one half. R: see turned(). gloss = [sharp, wide, pattern stands out], tint = [r, g, b, amount], dye = 0xrrggbb, lamp = [light, dark side] */
+export function solid(thing, which, x, y, size, R, gloss, alpha = 1, tint = null, dye = 0xffffff, lamp = LAMP) {
   const gl = stage.gl, u = P.u, run = ([a, n]) => gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, a * 2), bump = quality.level > 0 ? gloss[2] || 0 : 0;
-  gl.uniformMatrix3fv(u.R, false, R); gl.uniform3f(u.at, x, y, size); gl.uniform1f(u.al, alpha); if (tint) gl.uniform4f(u.tint, tint[0], tint[1], tint[2], tint[3]); else gl.uniform4f(u.tint, 0, 0, 0, 0); gl.uniform2f(u.lamp, 2.1, 0.13);
+  gl.uniformMatrix3fv(u.R, false, R); gl.uniform3f(u.at, x, y, size); gl.uniform1f(u.al, alpha); if (tint) gl.uniform4f(u.tint, tint[0], tint[1], tint[2], tint[3]); else gl.uniform4f(u.tint, 0, 0, 0, 0); gl.uniform3f(u.dye, ((dye >> 16) & 255) / 255, ((dye >> 8) & 255) / 255, (dye & 255) / 255); gl.uniform2f(u.lamp, lamp[0], lamp[1]);
   const extra = which <= 0 && thing.parts[1] > 0, parts = () => { gl.uniform4f(u.g, 0.12, 0.10, 0, 1); gl.uniform2f(u.edge, 1, 0); gl.disable(gl.CULL_FACE); run(thing.parts); gl.enable(gl.CULL_FACE); };
   if (extra && R[8] < 0) parts();                    // the stem points away: it is behind
   if (which === 0) { gl.uniform4f(u.g, gloss[0], gloss[1], bump, 0); gl.uniform2f(u.edge, 0, 0); run([thing.skinL[0], thing.skinL[1] + thing.skinR[1]]); }
   else {
     const open = -which * R[2] > 0;                  // does the cut face look at us?
     if (open) { gl.uniform4f(u.g, 0.05, 0.07, bump * 0.5, 0); gl.uniform2f(u.lamp, 1.35, 0.5); gl.uniform2f(u.edge, 0, 1); run(which < 0 ? thing.capL : thing.capR); }
-    gl.uniform4f(u.g, gloss[0], gloss[1], bump, 0); gl.uniform2f(u.lamp, 2.1, 0.13); gl.uniform2f(u.edge, open ? 0 : 1, 0); run(which < 0 ? thing.skinL : thing.skinR);
+    gl.uniform4f(u.g, gloss[0], gloss[1], bump, 0); gl.uniform2f(u.lamp, lamp[0], lamp[1]); gl.uniform2f(u.edge, open ? 0 : 1, 0); run(which < 0 ? thing.skinL : thing.skinR);
   }
   if (extra && R[8] >= 0) parts();
 }

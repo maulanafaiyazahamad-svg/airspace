@@ -32,3 +32,17 @@ export function glug(k = 1) { const t = T(); if (t < 0) return; thump(t, 210 * k
 /** the last bit through a straw */
 export function slurp() { const t = T(); if (t < 0) return; for (let i = 0; i < 9; i++) noise(t + i * 0.036, 0.03, "bandpass", 900 + i * 190 + rnd(-120, 120), 3, 0.5, 0.004); }
 export function sizzle() { const t = T(); if (t < 0) return; noise(t, 0.55, "highpass", 5200, 0, 0.28, 0.02); for (let i = 0; i < 7; i++) noise(t + rnd(0, 0.35), 0.015, "bandpass", rnd(2500, 6000), 2, 0.3, 0.001); }
+/** a ball on the hand or the floor, each with its own sound */
+export function tap(n, v = 1) {
+  const t = T(); if (t < 0) return;
+  if (n === "gubbara") { thump(t, 250, 150, 0.08, 0.5 * v); noise(t, 0.03, "bandpass", 1000, 1, 0.28 * v, 0.002); }
+  else if (n === "beach") { thump(t, 205, 104, 0.13, 0.7 * v); noise(t, 0.025, "bandpass", 1300, 1, 0.35 * v, 0.001); }
+  else if (n === "football") { thump(t, 165, 62, 0.12, 0.95 * v); noise(t, 0.03, "lowpass", 1700, 0, 0.6 * v, 0.001); }
+  else if (n === "basket") { thump(t, 138, 72, 0.15, 0.95 * v); ping(t, 392, 0.14, 0.05 * v); noise(t, 0.02, "lowpass", 1100, 0, 0.5 * v, 0.001); }
+  else if (n === "tennis") { thump(t, 640, 330, 0.05, 0.65 * v); noise(t, 0.018, "bandpass", 2700, 1, 0.6 * v, 0.0008); }
+  else { noise(t, 0.012, "highpass", 2300, 0, 0.7 * v, 0.0006); thump(t, 760, 310, 0.045, 0.75 * v); }
+}
+/** tight rubber */
+export function squeak() { const t = T(); if (t < 0) return; const f = noise(t + 0.02, 0.13, "bandpass", 1150, 14, 0.9, 0.02); f?.frequency?.exponentialRampToValueAtTime(1750, t + 0.13); }
+/** air leaving a balloon */
+export function phuss() { const t = T(); if (t < 0) return; const f = noise(t, 0.34, "bandpass", 3400, 1.2, 0.5, 0.01); f?.frequency?.exponentialRampToValueAtTime(1500, t + 0.32); }

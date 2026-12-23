@@ -279,4 +279,20 @@ test("phal: the first one waits for the hand, a full glass is drunk, then it goe
   await app.until(() => { const d = window.shahzad.game.debug(); return d.level === 1 && d.mode === "fill" && d.fruit.length > 2; }, null, "the next round did not start", 15000); await app.wait(500); await app.shot("next round");
 });
 
+const thrown = (app, code) => app.page.evaluate(`(() => { const G = window.shahzad.game, t = G.test; ${code} })()`);
+test("ball: the balloon waits, a touch sends it up and counts", "ball", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the balls did not load"); await app.wait(1900); let d = await game(app); check(d.waiting && d.balls.length === 1 && d.balls[0][0] === "gubbara", "no balloon is waiting: " + JSON.stringify(d)); await app.shot("shown");
+  const y = d.balls[0][2]; check(y > 200 && y < 560, "it waits in a bad place: " + y); await app.show("open", 206, 760); await app.wait(200); await app.glide(206, y + 60, 260); await app.wait(60); d = await game(app); check(d.count === 1 && !d.waiting, "the touch did not count: " + JSON.stringify(d)); await app.glide(60, 780, 250);
+  await app.until((q) => window.shahzad.game.debug().balls[0][2] < q - 60, y, "it did not fly up"); await app.shot("up"); await app.until(() => window.shahzad.game.debug().balls[0][5], null, "it never came down", 15000); d = await game(app); check(d.count === 0, "the count did not start anew"); await app.until(() => !window.shahzad.game.debug().balls[0][5], null, "it did not hop up again", 8000);
+});
+test("ball: at ten the balloon bursts and the next ball comes, the record stays", "ball", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the balls did not load"); await app.show("open", 206, 800); await app.wait(200); await thrown(app, "t.count(9); t.put(206, 430)"); await app.wait(120); await app.shot("big"); await app.glide(206, 500, 200); await app.wait(60); await app.glide(40, 800, 160); await app.shot("burst"); let d = await game(app); check(d.count === 10 && d.balls[0][0] === "beach", "no new ball at ten: " + JSON.stringify(d));
+  await app.until(() => window.shahzad.game.debug().balls[0][5], null, "it never came down", 15000); await app.wait(250); await app.shot("record"); d = await game(app); check(d.best === 10 && d.count === 0 && d.balls[0][0] === "beach", "the record or the ball is lost: " + JSON.stringify(d)); check(await app.page.evaluate(() => localStorage.getItem("shahzad.best.ball")) === "10", "the record is not kept");
+});
+test("ball: every kind comes, then two at once", "ball", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the balls did not load"); await app.show("open", 206, 800); await app.wait(200); const seen = [];
+  for (const n of [19, 29, 39, 49]) { await thrown(app, `t.count(${n}); t.put(206, 460)`); await app.glide(206, 540, 180); await app.until((k) => window.shahzad.game.debug().count > k, n, "the touch did not count"); await app.glide(40, 800, 180); await app.until((k) => { const d = window.shahzad.game.debug(); return d.kind === (k + 1) / 10 && d.balls[0][2] > 0 && d.balls[0][4] > 0; }, n, "the next ball did not come down", 8000); seen.push((await game(app)).balls[0][0]); await app.shot(seen[seen.length - 1]); }
+  check(seen.join() === "football,basket,tennis,leather", "not the kinds expected: " + seen); await thrown(app, "t.count(59); t.put(206, 460)"); await app.glide(206, 540, 180); await app.glide(40, 800, 200); await app.until(() => { const d = window.shahzad.game.debug(); return d.balls.length === 2 && d.balls.every((b) => b[2] > 60); }, null, "no second ball", 8000); await app.shot("two");
+});
+
 main();

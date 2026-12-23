@@ -9,4 +9,5 @@ GINTI={str(i+1):f"{EN[i]}, {HI[i]}" for i in range(20)}
 COUNT={"n"+str(i+1):w for i,w in enumerate(HI+HI2)}
 WAH=dict(wah1="वाह!",wah2="शाबाश!",wah3="बहुत बढ़िया!",wah4="कमाल कर दिया!",wah5="ज़बरदस्त!")
 PHAL={"phal_"+k:v for k,v in dict(tarbooz="तरबूज़!",santra="संतरा!",nimbu="नींबू!",kiwi="कीवी!",seb="सेब!",aam="आम!",nariyal="नारियल!",amrood="अमरूद!",papita="पपीता!",tamatar="टमाटर!",anar="अनार!",kela="केला!",mirchi1="उफ़! मिर्ची!",mirchi2="अरे! तीखी मिर्ची!",saath2="एक साथ दो!",saath3="एक साथ तीन!",saath4="एक साथ चार!",saath5="एक साथ पाँच!",saath6="एक साथ छह!",maza1="आह! मज़ा आ गया!",maza2="वाह! ताज़ा ताज़ा जूस!",toofan="आ गया फलों का तूफ़ान!").items()}
-PACKS=dict(phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,count=COUNT,wah=WAH)
+BALL={"ball_"+k:v for k,v in dict(gubbara="गुब्बारा!",beach="रंगीन गेंद!",football="फ़ुटबॉल!",basket="बास्केटबॉल!",tennis="टेनिस बॉल!",leather="क्रिकेट बॉल!",do="अब दो दो!",naya="नया रिकॉर्ड!",phir="फिर से!",gir="अरे, गिर गई!").items()}
+PACKS=dict(ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,count=COUNT,wah=WAH)
