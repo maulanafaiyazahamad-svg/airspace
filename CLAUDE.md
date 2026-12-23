@@ -6,9 +6,8 @@ Robot and Shakti. The code is plain HTML, CSS and JavaScript modules, with no bu
 **`main` is live.** The app on the phone loads its code from this repo and reloads itself within minutes of a push.
 Unfinished work goes on a branch named `wip`.
 
-This repo is public: no personal details, keys or passwords. The owner's notes (what they want, what they like, what
-is going on right now) are in the private repo `maulanafaiyazahamad-svg/Research-ideas`. If it isn't attached yet,
-attach it with `add_repo` and read its `CLAUDE.md` before you start.
+This repo is public: no personal details, keys, passwords or private notes. What the owner wants from the app is in this
+file.
 
 ## Commands
 
