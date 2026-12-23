@@ -22,3 +22,13 @@ export function bat() { const t = T(); if (t < 0) return; noise(t, 0.014, "bandp
 export function rustle(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 6; i++) noise(t + rnd(0, 0.2), rnd(0.03, 0.08), "bandpass", rnd(3200, 7000), 0.9, 0.17 * v * rnd(0.5, 1), 0.006); }
 /** wood or cane under strain */
 export function creak(v = 1, f = 1) { const t = T(); if (t < 0) return; for (const d of [0, 0.028, 0.05]) noise(t + d, 0.02, "bandpass", rnd(700, 1100) * f, 9, 0.7 * v, 0.002); }
+/** a fruit cut in two: a dry edge, then wet; hard = a coconut */
+export function chop(v = 1, hard = false) { const t = T(); if (t < 0) return; noise(t, 0.016, "highpass", 4200, 0, 0.5 * v, 0.0008); if (hard) { thump(t, 380, 170, 0.06, 0.8 * v); noise(t, 0.03, "bandpass", 1500, 2, 0.8 * v, 0.001); } const f = noise(t + 0.012, 0.15, "lowpass", rnd(1900, 2500), 4, 0.6 * v, 0.003); f.frequency.exponentialRampToValueAtTime(300, t + 0.15); thump(t, rnd(210, 260), 85, 0.09, 0.5 * v); }
+let dripT = 0;
+/** a drop falling into a glass, higher the fuller it is (k 0..1) */
+export function drip(k = 0) { const t = T(); if (t < 0 || t - dripT < 0.045) return; dripT = t; const f = 520 + 900 * k + rnd(-30, 30); thump(t, f, f * 1.7, 0.045, 0.16); }
+/** a gulp */
+export function glug(k = 1) { const t = T(); if (t < 0) return; thump(t, 210 * k, 470 * k, 0.075, 0.5); thump(t + 0.07, 430 * k, 230 * k, 0.05, 0.3); noise(t, 0.06, "lowpass", 700, 2, 0.25, 0.01); }
+/** the last bit through a straw */
+export function slurp() { const t = T(); if (t < 0) return; for (let i = 0; i < 9; i++) noise(t + i * 0.036, 0.03, "bandpass", 900 + i * 190 + rnd(-120, 120), 3, 0.5, 0.004); }
+export function sizzle() { const t = T(); if (t < 0) return; noise(t, 0.55, "highpass", 5200, 0, 0.28, 0.02); for (let i = 0; i < 7; i++) noise(t + rnd(0, 0.35), 0.015, "bandpass", rnd(2500, 6000), 2, 0.3, 0.001); }

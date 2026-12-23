@@ -15,11 +15,12 @@ file.
     node tools/test.js            plays the real app with a scripted hand, in about two minutes
     node tools/test.js robot      only the tests with "robot" in the name
     node tools/look.js out.png drawing "await wait(500)"     one picture of a game after running a line of code in it
+    node tools/film.js out.png phal "<scene>" "<hand at t>" 0 700 100     a row of pictures of something that moves
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
 
-To release a change: edit, bump `js/version.js` ("v27"), commit, run `tools/release.sh`.
+To release a change: edit, bump `js/version.js` ("v28"), commit, run `tools/release.sh`.
 
 The tests save a picture after every step and print where. **Look at the pictures.** They show whether something looks
 good, which no test can. They don't cover a real hand in front of a real camera, speed on a phone, or sound, so say
@@ -65,6 +66,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud, ten fill the basket |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
+| Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. Its juice fills the glass, a full glass is drunk and the next round is faster. A chilli costs juice. Missed fruit costs nothing |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
 | | fist, held 0.4 s / pinch on the text box | carries the keyboard / the text box |
 | | keys ◈ and ◐ | change skin (hacker, clean) and colour |
@@ -88,10 +90,12 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
     and shadows. `fingers()` puts the real fingers in front of a thing
     that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it.
+  - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
-- `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`.
+- `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
+  `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -135,5 +139,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Repeated jsDelivr purges get this machine blocked for a while (HTTP 429). `release.sh` purges each file once.
 - Hands pass fast and close by things on their way to one of them. Only a real slap may move a thing, or the thing swings
   away before it is grabbed.
+- All spoken words come from one voice, `hf_beta` in `tools/voice/pack.py`. One pack was made with another by mistake.
 - The tracker misreads the back of the rendered hand in `tools/art` when it points: it puts the fingertip too low. The palm
   side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.

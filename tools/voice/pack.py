@@ -12,10 +12,10 @@ def trim(a,sr):
     f=int(.03*sr); a[:f]*=np.linspace(0,1,f); g=int(.05*sr); a[-g:]*=np.linspace(1,0,g); return a
 idx={}; parts=[]; t=0.
 for n,(i,text) in enumerate(PACKS[name].items()):
-    ph=OWN.get(i) or k.tokenizer.phonemize(text,'hi')
+    ph=OWN.get(i) or k.tokenizer.phonemize(text,'hi'); own=f'w/{name}/clear/{i}.wav'                    # made by clear.py
     if i not in OWN:
         for a,b in FIX.items(): ph=ph.replace(a,b)
-    a,sr=k.create(ph,voice=voice,speed=speed,lang='hi',is_phonemes=True); a=trim(np.asarray(a,dtype=np.float32),sr)
+    a,sr=sf.read(own) if os.path.exists(own) else k.create(ph,voice=voice,speed=speed,lang='hi',is_phonemes=True); a=trim(np.asarray(a,dtype=np.float32),sr)
     loud=np.sqrt(np.mean(a[np.abs(a)>.01]**2)); a=np.tanh(a*(.17/loud)*1.05)/1.05; sf.write(f'w/{name}/{n:02d}.wav',a,sr)
     gap=np.zeros(int(.12*sr),np.float32); idx[i]=[round(t+.12,3),round(len(a)/sr,3)]; parts+= [gap,a]; t+=(len(gap)+len(a))/sr
 sf.write(f'w/{name}.wav',np.concatenate(parts+[np.zeros(int(.2*sr),np.float32)]),sr)

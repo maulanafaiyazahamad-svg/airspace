@@ -259,4 +259,24 @@ test("aam: shaking the branch, carrying the basket, a full basket", "aam", async
   await app.page.evaluate(() => window.shahzad.game.test.fill(10)); await app.wait(900); await app.shot("full"); check((await game(app)).basket[4] === "full", "ten do not fill it"); await app.until(() => { const q = window.shahzad.game.debug().basket; return q[4] === "stay" && q[3] === 0; }, null, "no empty basket came"); await app.shot("empty again");
 });
 
+const G2 = (app, code) => app.page.evaluate(`(() => { const G = window.shahzad.game, t = G.test; ${code} })()`);
+const knife = async (app) => { await app.until(() => window.shahzad.game.debug().ready, null, "the fruit did not load"); await G2(app, "t.quiet(); t.still()"); };
+test("phal: a fast hand cuts, a slow one doesn't, the juice runs into the glass", "phal", async (app) => {
+  await knife(app); await G2(app, "t.put('tarbooz', 210, 330)"); await app.wait(200); await app.shot("whole");
+  await app.show("point", 60, 420); await app.wait(200); await app.glide(200, 340, 2600); let d = await game(app); check(d.cuts === 0 && d.fruit.length === 1, "a slow finger cut it"); await app.glide(60, 420, 900);
+  await app.wait(200); await app.glide(390, 210, 300); d = await game(app); check(d.cuts === 1 && d.halves === 2 && !d.fruit.length, "the swing did not cut it: " + JSON.stringify(d)); await app.shot("cut");
+  await app.until(() => window.shahzad.game.debug().juice > 0.13, null, "no juice in the glass"); await app.wait(400); await app.shot("juice");
+});
+test("phal: three with one swing, a chilli costs juice", "phal", async (app) => {
+  await knife(app); await G2(app, "t.fill(0.5); t.put('santra', 90, 330); t.put('kela', 210, 300); t.put('anar', 330, 330)"); await app.show("open", 20, 420); await app.wait(150); await app.glide(400, 400, 330);
+  let d = await game(app); check(d.cuts === 3 && d.halves === 6, "not all three were cut: " + JSON.stringify(d)); await app.until(() => window.shahzad.game.debug().juice > 0.75, null, "three at once give no extra juice"); await app.shot("three");
+  await app.wait(700); const was = (await game(app)).juice; await G2(app, "t.put('mirchi', 210, 330)"); await app.wait(100); await app.glide(20, 420, 300); await app.wait(120); await app.shot("chilli"); d = await game(app); check(d.cuts === 4 && d.juice < was - 0.1, `the chilli took nothing: ${was} then ${d.juice}`);
+});
+test("phal: the first one waits for the hand, a full glass is drunk, then it goes on", "phal", async (app) => {
+  await app.until(() => window.shahzad.game.debug().hover, null, "the first fruit does not wait in the air", 15000); await app.wait(900); await app.shot("shown"); const f = (await game(app)).fruit[0]; check(f[0] === "tarbooz" && f[2] > 150 && f[2] < 600, "it waits in a bad place: " + f);
+  await app.wait(1500); check((await game(app)).hover, "it did not keep waiting"); await app.show("point", 30, f[2] + 90); await app.wait(150); await app.glide(400, f[2] - 90, 300); check((await game(app)).cuts === 1, "it can't be cut"); await app.show(null);
+  await app.until(() => window.shahzad.game.debug().made > 2, null, "no more fruit comes"); await G2(app, "t.fill(1)"); await app.until(() => window.shahzad.game.debug().mode === "drink", null, "a full glass is not drunk"); await app.wait(700); await app.shot("drunk");
+  await app.until(() => { const d = window.shahzad.game.debug(); return d.level === 1 && d.mode === "fill" && d.fruit.length > 2; }, null, "the next round did not start", 15000); await app.wait(500); await app.shot("next round");
+});
+
 main();
