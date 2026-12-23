@@ -1,0 +1,210 @@
+#!/usr/bin/env node
+// Plays the real app in Chromium with a scripted hand: no phone, camera or real hand needed.
+//
+//   node tools/test.js              everything (about a minute)
+//   node tools/test.js robot        only tests whose name contains "robot"
+//   node tools/test.js --live       the same tests against what phones get from GitHub Pages
+//   node tools/test.js --shots DIR  where the pictures go (default: a folder in the temp directory)
+//
+// A picture is saved after every step. Look at them too: the tests can't see whether something looks good.
+const fs = require("fs"), http = require("http"), os = require("os"), path = require("path");
+const { chromium } = require("playwright");
+
+const LIVE = "https://maulanafaiyazahamad-svg.github.io/airspace/";
+const ROOT = path.resolve(__dirname, "..");
+const args = process.argv.slice(2);
+const take = (flag) => { const i = args.indexOf(flag); return i < 0 ? null : args.splice(i, 2)[1]; };
+const shotDir = path.resolve(take("--shots") || path.join(os.tmpdir(), "shahzad-shots"));
+const live = args.includes("--live");
+const only = args.find((a) => !a.startsWith("--"));
+
+/* ---------- hand poses: 21 points around the middle of the hand, fingers up ---------- */
+const OPEN = [[0,0],[-30,-20],[-55,-45],[-75,-70],[-90,-95],[-20,-90],[-25,-135],[-28,-165],[-30,-192],[5,-95],[5,-145],[5,-178],[5,-206],[28,-90],[32,-135],[34,-165],[36,-190],[48,-78],[56,-112],[60,-136],[64,-158]];
+const FIST = [[0,0],[-30,-20],[-50,-45],[-45,-70],[-25,-80],[-20,-90],[-30,-120],[-22,-100],[-15,-88],[5,-95],[2,-125],[8,-105],[12,-92],[28,-90],[28,-118],[32,-100],[34,-88],[48,-78],[52,-102],[54,-88],[55,-78]];
+const put = (base, points) => base.map((p, i) => points[i] || p);
+const some = (from, ids) => Object.fromEntries(ids.map((i) => [i, from[i]]));
+const POSES = {
+  open:  { pts: OPEN, sign: "open", ext: [1, 1, 1, 1], open: 1.95, thumbOut: true },
+  fist:  { pts: FIST, sign: "fist", ext: [0, 0, 0, 0], open: 1.05 },
+  point: { pts: put(FIST, some(OPEN, [5, 6, 7, 8])), sign: "point", ext: [1, 0, 0, 0], open: 1.28 },
+  v:     { pts: put(FIST, { 5: [-20,-90], 6: [-32,-133], 7: [-38,-162], 8: [-44,-190], 10: [10,-145], 11: [14,-178], 12: [17,-206] }), sign: "v", ext: [1, 1, 0, 0], open: 1.5 },
+  rock:  { pts: put(FIST, some(OPEN, [5, 6, 7, 8, 17, 18, 19, 20])), sign: "rock", ext: [1, 0, 0, 1], open: 1.45 },
+  three: { pts: put(FIST, some(OPEN, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])), sign: "three", ext: [1, 1, 1, 0], open: 1.7 },
+  // finger and thumb apart, and touching. The app reads both at the point midway between the two tips.
+  hover: { pts: put(OPEN, { 4: [-55,-125], 8: [-15,-125] }), sign: "other", ext: [0, 1, 1, 1], open: 1.6, pinch: 0.3 },
+  pinch: { pts: put(OPEN, { 4: [-37,-125], 8: [-33,-125] }), sign: "other", ext: [0, 1, 1, 1], open: 1.6, pinch: 1, pinched: true },
+};
+// which part of the hand sits at the given spot: a fingertip, the pinch, or the middle of the palm
+const ANCHOR = { point: [-30, -192], hover: [-35, -125], pinch: [-35, -125] };
+
+function handDriver(POSES, ANCHOR) {
+  window.__demo = true; // skips loading the real tracker
+  const S = 1.25; let cur = null;
+  const pose = () => {
+    const p = POSES[cur.name], a = ANCHOR[cur.name] || [8, -90];
+    return { pinch: 0, pinched: false, ...p, ext: p.ext.map(Boolean), pts: p.pts.map(([x, y]) => [cur.x + (x - a[0]) * S, cur.y + (y - a[1]) * S]) };
+  };
+  const send = () => { if (window.__hand) window.__hand.inject(cur && pose()); };
+  setInterval(send, 30);
+  // resolves once the app has drawn with the new pose, however slow this machine is
+  window.__show = (name, x, y) => new Promise((done) => { cur = name ? { name, x, y } : null; send(); requestAnimationFrame(() => requestAnimationFrame(() => done())); });
+  window.__glide = (x, y, ms) => new Promise((done) => {
+    const x0 = cur.x, y0 = cur.y, t0 = performance.now();
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / ms); cur.x = x0 + (x - x0) * k; cur.y = y0 + (y - y0) * k; k < 1 ? setTimeout(step, 15) : done(); };
+    step();
+  });
+}
+
+/* ---------- running ---------- */
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2" };
+const serve = () => new Promise((ready) => {
+  const server = http.createServer((q, r) => {
+    const file = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html"));
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(r);
+  }).listen(0, "127.0.0.1", () => ready([`http://127.0.0.1:${server.address().port}/`, server]));
+});
+
+const tests = [];
+const test = (name, mode, run) => tests.push({ name, mode, run });
+const check = (ok, what) => { if (!ok) throw new Error(what); };
+
+async function main() {
+  const [base, server] = live ? [LIVE, null] : await serve();
+  fs.mkdirSync(shotDir, { recursive: true });
+  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+  let failed = 0;
+  const queue = tests.filter((t) => !only || t.name.includes(only)), lanes = Math.max(1, Math.min(3, Math.floor(os.cpus().length / 2)));
+  await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) if (!await play(queue.shift())) failed++; }));
+  await browser.close(); if (server) server.close();
+  console.log(`\n${failed ? failed + " failed" : "All passed"}. Pictures: ${shotDir}`);
+  process.exit(failed ? 1 : 0);
+
+  async function play(t) {
+    const context = await browser.newContext({ viewport: { width: 412, height: 915 }, permissions: ["camera"] });
+    const page = await context.newPage(), errors = [];
+    page.on("pageerror", (e) => errors.push(String(e.stack || e).split("\n").slice(0, 3).join(" ")));
+    let shots = 0;
+    const app = {
+      page, base, wait: (ms) => page.waitForTimeout(ms),
+      show: (name, x, y) => page.evaluate(([n, x, y]) => window.__show(n, x, y), [name, x, y]),
+      glide: (x, y, ms = 400) => page.evaluate(([x, y, ms]) => window.__glide(x, y, ms), [x, y, ms]),
+      until: (fn, arg, what, timeout = 12000) => page.waitForFunction(fn, arg, { timeout, polling: 50 }).catch(() => { throw new Error(what); }),
+      shot: (what) => page.screenshot({ path: path.join(shotDir, `${t.name.replace(/\W+/g, "-")}-${++shots}-${what}.png`) }),
+      robot: () => page.evaluate(() => window.shahzad.robot.debug()),
+      part: (n) => page.evaluate((n) => window.shahzad.robot.screenOf(n), n),
+    };
+    const t0 = Date.now(); let problem = "";
+    try {
+      if (t.mode) {
+        await page.addInitScript(`(${handDriver})(${JSON.stringify(POSES)}, ${JSON.stringify(ANCHOR)})`);
+        await page.goto(base + "?u=1");
+        await page.evaluate((m) => document.querySelector(`[data-go=${m}]`).click(), t.mode);
+        await app.until(() => document.getElementById("cam").videoWidth > 0 && !document.getElementById("bar").hidden, null, "the mode did not open");
+        if (t.mode === "robot") await app.until(() => { const p = window.shahzad.robot.screenOf("head"); return Math.abs(p[1] - innerHeight / 2) > 20; }, null, "the robot's pictures did not load", 30000);
+        await app.wait(700);
+      }
+      await t.run(app);
+      await app.wait(300);
+      check(!errors.length, "error in the app: " + errors[0]);
+    } catch (e) { problem = errors.length ? "error in the app: " + errors[0] : e.message; await app.shot("FAILED").catch(() => {}); }
+    console.log(`${problem ? "FAIL" : "ok  "}  ${t.name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)${problem ? "\n        " + problem : ""}`);
+    await context.close();
+    return !problem;
+  }
+}
+
+/* ---------- start ---------- */
+const glassBreaks = (app, what) => app.until(() => {
+  const c = document.getElementById("glass"); if (!c.width) return false;
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 997) if (d[i]) return true; return false;
+}, null, what);
+
+test("home opens and shows the version", null, async (app) => {
+  await app.page.goto(app.base);
+  await app.until(() => document.getElementById("spName").textContent === "SHAHZAD", null, "the name is not whole");
+  await app.until(() => document.getElementById("splash").classList.contains("done"), null, "the opening never ended");
+  await app.wait(800); await app.shot("home");
+  const [shown, file] = await app.page.evaluate(async () => [document.getElementById("ver").textContent, (await (await fetch("js/version.js", { cache: "no-store" })).text()).match(/"(.+)"/)[1]]);
+  check(shown.includes(file), `home shows "${shown}", version.js says ${file}`);
+});
+test("real hand tracker loads", null, async (app) => {
+  await app.page.goto(app.base + "?u=1");
+  await app.page.evaluate(() => document.querySelector("[data-go=kb]").click());
+  await app.until(() => document.getElementById("lamp").dataset.s === "off", null, "the tracker did not load", 120000);
+});
+
+/* ---------- keyboard ---------- */
+const typed = (app) => app.page.evaluate(() => JSON.parse(localStorage.getItem("shahzad.text2") || '""'));
+async function pinchKey(app, key, hold = 130) {
+  const [x, y] = await app.page.evaluate((k) => { const r = document.querySelector(`.key[data-k="${k}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, key);
+  await app.show("hover", x, y); await app.until((k) => document.querySelector(".key.hover")?.dataset.k === k, key, `the hand is not over "${key}"`); await app.wait(220);
+  await app.show("pinch", x, y); await app.wait(hold); await app.show("hover", x, y); await app.wait(120);
+}
+test("keyboard types, deletes and changes skin", "kb", async (app) => {
+  for (const k of ["h", "i", "space", "o", "k"]) await pinchKey(app, k);
+  check(await typed(app) === "Hi ok", `typed "${await typed(app)}" instead of "Hi ok"`); await app.shot("typed");
+  await pinchKey(app, "⌫"); check(await typed(app) === "Hi o", "⌫ did not delete one letter");
+  await pinchKey(app, "⌫", 1300); check((await typed(app)).length < 3, "holding ⌫ does not repeat");
+  await pinchKey(app, "◈"); check(await app.page.evaluate(() => document.getElementById("kbMode").classList.contains("skin-clean")), "◈ did not change the skin");
+  await app.wait(400); await app.shot("clean-skin");
+});
+test("keyboard is carried by a fist, text by a pinch", "kb", async (app) => {
+  const top = (id) => app.page.evaluate((i) => document.getElementById(i).getBoundingClientRect().top, id);
+  const k0 = await top("kb"); await app.show("fist", 200, 750); await app.wait(700); await app.glide(200, 600); await app.wait(300);
+  await app.show(null); await app.wait(300); check(k0 - await top("kb") > 80, "the fist did not carry the keyboard"); await app.shot("carried");
+  const box = await app.page.evaluate(() => { const r = document.getElementById("term").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const t0 = await top("term"); await app.show("hover", ...box); await app.wait(400); await app.show("pinch", ...box); await app.wait(150);
+  await app.glide(box[0], box[1] + 120); await app.wait(300); await app.show(null); check(await top("term") - t0 > 60, "the pinch did not carry the text");
+});
+
+/* ---------- robot ---------- */
+const left = async (app) => (await app.robot()).intactCount;
+const broken = async (app, n, what) => { await app.until((n) => window.shahzad.robot.debug().intactCount <= n, n, what); check(await left(app) === n, `${6 - await left(app)} parts came off instead of ${6 - n}`); };
+// A hand that leaves and comes back within two seconds counts as open, fist, open. Stay away longer than that.
+const handAway = async (app) => { await app.show(null); await app.wait(2200); };
+test("robot bursts on open, fist, open and comes back", "robot", async (app) => {
+  await app.shot("standing"); await app.show("open", 206, 620); await app.wait(700); await app.show("fist", 206, 620); await app.wait(500); await app.show("open", 206, 620);
+  await broken(app, 0, "it did not burst"); await glassBreaks(app, "the screen glass did not break"); await app.wait(350); await app.shot("burst");
+  await app.show(null); await app.until(() => window.shahzad.robot.debug().intactCount === 6, null, "it did not come back"); await app.wait(1500); await app.shot("back");
+});
+test("robot bursts when the fist drops out of view", "robot", async (app) => {
+  await app.show("open", 206, 620); await app.wait(700); await app.show(null); await app.wait(400); await app.show("open", 206, 620); await broken(app, 0, "it did not burst");
+});
+test("robot does not burst from pointing or V", "robot", async (app) => {
+  for (const sign of ["point", "v"]) { await app.show("open", 40, 860); await app.wait(700); await app.show(sign, 14, 860); await app.wait(600); await app.show("open", 40, 860); await app.wait(600); check(await left(app) === 6, `open, ${sign}, open broke it`); }
+});
+test("robot loses a limb to a finger and to the laser", "robot", async (app) => {
+  await app.show("point", ...await app.part("armL")); await broken(app, 5, "pointing did not break the arm"); await app.shot("finger"); await app.show(null);
+  await app.until(() => window.shahzad.robot.debug().intactCount === 6, null, "it did not come back"); await app.wait(1200);
+  const [x, y] = await app.part("legR"); await app.show("v", x + 20, y + 260); await broken(app, 5, "the laser did not cut the leg"); await app.shot("laser");
+});
+test("robot is ripped, moved and turned by a pinch", "robot", async (app) => {
+  const chest = await app.part("torso"); await app.show("hover", ...chest); await app.wait(300); await app.show("pinch", ...chest); await app.wait(250); await app.glide(chest[0] + 50, chest[1] + 90); await app.wait(500);
+  const now = await app.part("torso"); check(now[0] - chest[0] > 20 && now[1] - chest[1] > 45, "the chest did not follow the pinch"); check(await left(app) === 6, "moving it broke it"); await app.shot("moved"); await handAway(app);
+  const arm = await app.part("armL"); await app.show("pinch", 25, 880); await app.wait(250); await app.glide(165, 880); await app.wait(500);
+  check(Math.abs((await app.part("armL"))[0] - arm[0]) > 6, "a pinch on empty space did not turn it"); await app.shot("turned"); await handAway(app);
+  const limb = await app.part("armR"); await app.show("hover", ...limb); await app.wait(250); await app.show("pinch", ...limb); await broken(app, 5, "the pinch did not rip the arm off");
+  await app.glide(limb[0] + 60, limb[1] - 220, 250); await app.shot("ripped"); await app.show("hover", limb[0] + 60, limb[1] - 220); await app.wait(500);
+});
+
+/* ---------- Shakti ---------- */
+const lit = (app) => app.page.evaluate(() => { const c = document.getElementById("fx"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; return n / (d.length / 4); });
+test("shakti orb is thrown and explodes", "power", async (app) => {
+  await app.show("open", 206, 640); await app.wait(900); await app.shot("orb"); await app.show("fist", 206, 640); await app.wait(600); await app.show("open", 206, 640);
+  await glassBreaks(app, "no explosion"); await app.wait(250); await app.shot("explosion");
+});
+test("shakti black hole and supernova", "power", async (app) => {
+  // the supernova only happens when the black hole had grown, so it proves both
+  await app.show("fist", 206, 560); await app.wait(1700); await app.shot("black-hole"); await app.show("open", 206, 560); await glassBreaks(app, "no supernova"); await app.wait(250); await app.shot("supernova");
+});
+test("shakti writes with light", "power", async (app) => {
+  await app.show("point", 80, 420); await app.wait(200); await app.glide(330, 320, 700); await app.glide(120, 520, 700); await app.show(null); await app.wait(900);
+  check(await lit(app) > 0.003, "the writing did not stay"); await app.shot("writing");
+});
+test("shakti lightning, fire, shield and vortex", "power", async (app) => {
+  for (const sign of ["v", "rock", "three", "pinch"]) { await app.show(sign, 206, 640); await app.wait(1100); check(await lit(app) > 0.02, `${sign} draws nothing`); await app.shot(sign); await app.show(null); await app.wait(1500); }
+});
+
+main();
