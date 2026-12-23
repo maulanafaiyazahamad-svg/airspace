@@ -4,7 +4,7 @@
 //
 // On the screen a model stands at x, y (pixels) and z (pixels towards the player); size = pixels per metre of the model.
 // Its own space: x right, y forward, z up. Q = how it is turned, a quaternion, see turn() and facing().
-import { program, HEAD, FULL, flush, forget, stage, draw, cameraPicture } from "./gl.js";
+import { program, HEAD, FULL, flush, forget, stage, canvas, draw, cameraPicture } from "./gl.js";
 import { bytes } from "./assets.js";
 import { quality } from "./quality.js";
 
@@ -27,7 +27,7 @@ void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(); N
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;
 const NONE = HEAD + `void main(){}`;
 // One look into the surroundings per pixel. ghost: only the rim, as light. room = how much of the camera's picture is mirrored, dark = how strong shadows are
-const FS = HEAD + `centroid in vec3 N, E, S; in vec4 C, K; centroid in float ao; uniform samplerCube sky; uniform sampler2D cam; uniform highp sampler2DShadow sh; uniform vec4 ghost, tint; uniform float room, al, dark, px; out vec4 o;
+const FS = HEAD + `centroid in vec3 N, E, S; in vec4 C, K; centroid in float ao; uniform samplerCube sky; uniform sampler2D cam; uniform highp sampler2DShadow sh; uniform vec4 ghost, tint; uniform vec3 sweep; uniform float room, al, dark, px; out vec4 o;
 const vec3 L=vec3(-.449,.719,.530);
 vec3 around(vec3 d, float l){ vec3 c=textureLod(sky,d,l).rgb; return c*c*8.; }
 void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; float nv=clamp(dot(n,v),.0,1.), f=1.-nv; f=f*f*f*f*f;
@@ -41,14 +41,21 @@ void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; floa
   vec3 F0=mix(vec3(.04),c,metal), F=F0+(max(vec3(1.-rough),F0)-F0)*f, x;
   if(coat>.5){ float w=.06+.74*f, a=max(dot(r,L),0.); a*=a; a*=a; a*=a; x=c*lit*(1.-metal*.3)+c*metal*(a*3.4*sun+.4*key); x=x*(1.-w)+m*w*so; }
   else x=c*(1.-metal)*lit+m*F*so*mix(1.,.5,rough*(1.-metal));
-  float a=K.w>0. ? clamp(K.w+f*.8,0.,1.) : 1.; x+=C.rgb*K.z; x=mix(x,tint.rgb,tint.a); x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); a*=al; o=vec4(x*a,a); }`;
+  float a=K.w>0. ? clamp(K.w+f*.8,0.,1.) : 1.; x+=C.rgb*K.z; if(sweep.z>0.){ float b=1.-smoothstep(0.,sweep.y,abs(E.y*.42-E.x*.91-sweep.x)); x+=(c*1.5+.2+F*.9)*vec3(1.,.96,.88)*b*b*sweep.z; } x=mix(x,tint.rgb,tint.a); x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); a*=al; o=vec4(x*a,a); }`;
+// The floor: nothing but the shadow that falls on it. A disc: blades that turn too fast to be seen one by one.
+const PLANE = HEAD + `uniform vec4 at, eye; uniform vec3 U_, V_; uniform vec2 deep; uniform mat3 sun; uniform vec4 around_; out vec2 q; out vec3 S; void main(){ q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 w=at.xyz+U_*q.x+V_*q.y;
+  S=(sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w)*.5+.5; float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
+const FLOOR = HEAD + `in vec2 q; in vec3 S; uniform highp sampler2DShadow sh; uniform float a, px; out vec4 o; void main(){ float s=0., z=min(S.z,.999); for(int i=0;i<12;i++){ float r=sqrt((float(i)+.5)/12.), t=float(i)*2.4; s+=texture(sh,vec3(S.xy+vec2(cos(t),sin(t))*r*px,z)); }
+  vec2 e=abs(S.xy-.5); s=max(e.x,e.y)>.5 ? 1. : s/12.; float f=1.-smoothstep(.55,1.,length(q)); o=vec4(0.,0.,0.,(1.-s)*f*a); }`;
+const DISC = HEAD + `in vec2 q; uniform vec4 c; uniform float a, turn, n; out vec4 o; void main(){ float d=length(q), g=atan(q.y,q.x), b=pow(abs(cos(.5*n*(g-turn))),9.), e=1.-smoothstep(.985,1.,d), r=smoothstep(.915,.935,d)*(1.-smoothstep(.970,.985,d));
+  float k=smoothstep(.04,.12,d)*(.12+.24*b)*(1.2-.45*d), w=k*(1.-r)+r*(.20+.30*b); o=vec4(mix(vec3(.035),c.rgb,r)*w,w)*e*a; }`;
 // The surroundings: a photo studio with a long soft lamp above, a big window left, a narrow one right, a bright horizon and a floor
 const SKY = HEAD + `in vec2 uv; uniform mat3 F; out vec4 o; float box(vec3 d, vec3 c, vec3 t, vec2 h, float s){ c=normalize(c); t=normalize(t-c*dot(t,c)); vec3 b=cross(c,t); float k=dot(d,c); if(k<.05) return 0.; vec2 p=abs(vec2(dot(d,t),dot(d,b))/k); return (1.-smoothstep(h.x-s,h.x+s,p.x))*(1.-smoothstep(h.y-s,h.y+s,p.y)); }
 void main(){ vec3 d=normalize(F*vec3(uv*2.-1.,1.)); float y=d.y; vec3 c=mix(vec3(.10,.095,.09),vec3(.05,.052,.056),smoothstep(0.,-.8,y)); c=mix(c,mix(vec3(.62,.66,.72),vec3(.10,.115,.14),smoothstep(0.,.55,y)),smoothstep(-.03,.03,y));
   c+=vec3(5.2,5.1,4.9)*box(d,vec3(-.10,1.,.22),vec3(1.,0.,0.),vec2(1.05,.20),.035); c+=vec3(3.4,3.3,3.1)*box(d,vec3(-.86,.42,.50),vec3(0.,1.,0.),vec2(.40,.34),.03)*(.75+.25*step(.02,abs(fract(d.y*3.1)-.5)));
   c+=vec3(1.7,1.9,2.2)*box(d,vec3(.95,.25,.25),vec3(0.,1.,0.),vec2(.62,.10),.03); c+=vec3(1.1,1.2,1.35)*box(d,vec3(.3,.35,-1.),vec3(1.,0.,0.),vec2(.9,.12),.08); o=vec4(sqrt(c/8.),1.); }`;
 
-let P = null, D_ = null, sky = null, buf = null, roomT = null, roomAt = -1e9, skyP = null, shadow = null;
+let P = null, D_ = null, sky = null, buf = null, roomT = null, roomAt = -1e9, skyP = null, shadow = null, floorP = null, discP = null, none = null, most = 0;
 const FACES = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]];
 function surroundings() {
   const gl = stage.gl, n = 128, t = gl.createTexture(), f = gl.createFramebuffer(); skyP = program(FULL, SKY); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
@@ -69,11 +76,11 @@ export async function loadModel(name) {
   gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; warmUp(); return m;
 }
 export function dropModel(m) { if (!m || !m.vao) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); m.vao = null; }
-function warmUp() { P ||= program(VS, FS); D_ ||= program(SHADE, NONE); sky ||= surroundings(); }
+function warmUp() { P ||= program(VS, FS); D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
 
 /* ---------- the picture the models are drawn into ---------- */
 function canvasFor(w, h) {
-  const gl = stage.gl, many = quality.level > 0 ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES)) : 0, key = w + "x" + h + "x" + many; if (buf?.key === key) return buf; dropPicture();
+  const gl = stage.gl, many = Math.min(4, most), key = w + "x" + h + "x" + many; if (buf?.key === key) return buf; dropPicture();
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const plain = gl.createFramebuffer(), z = gl.createRenderbuffer(); let f = plain, c = null; gl.bindFramebuffer(gl.FRAMEBUFFER, plain); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
   if (many) { f = gl.createFramebuffer(); c = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, many, gl.RGBA8, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c); }
@@ -109,15 +116,19 @@ function dyed(dye, glow, clear) {
   NAMES.forEach((k, i) => { const [c, metal, rough, coat] = MATS[k], d = dye?.[k], q = d === undefined ? c : [linear((d >> 16) & 255), linear((d >> 8) & 255), linear(d & 255)]; A.set([q[0], q[1], q[2], metal], i * 4); B.set([rough, coat, glow?.[k] || 0, k === "glass" ? clear : 0], i * 4); });
 }
 /** Draws all of them into one picture and lays it over the screen.
- *  things = [{ m: model, part, x, y, z, size, Q, dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount] }, …] */
-export function models(things, now, alpha = 1) {
+ *  things = [{ m: model, part, x, y, z, size, Q, dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows }, …]
+ *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
+ *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
+ *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
+export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null } = {}) {
   if (!things.length) return; const gl = stage.gl, W = stage.W, H = stage.H; warmUp(); mirrorRoom(now); flush();
-  const b = canvasFor(gl.drawingBufferWidth, gl.drawingBufferHeight), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
+  const b = canvasFor(canvas.width, canvas.height), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
   // only the part of the picture where something is
   let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const t of things) { const p = t.m.parts[t.part], c = rotate(t.Q, p.mid), q = seen(t.x + c[0] * t.size, t.y - c[1] * t.size, t.z + c[2] * t.size), r = p.r * t.size * q[2] * 1.12 + 3; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
+  const flat = (f) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const q = seen(f.x + f.u[0] * i + f.v[0] * j, f.y - f.u[1] * i - f.v[1] * j, f.z + f.u[2] * i + f.v[2] * j); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } }; if (floor) flat(floor); discs?.forEach(flat);
   const s = b.w / W, X0 = Math.max(0, Math.floor(x0 * s)), Y0 = Math.max(0, Math.floor(y0 * s)), X1 = Math.min(b.w, Math.ceil(x1 * s)), Y1 = Math.min(b.h, Math.ceil(y1 * s)); if (X1 <= X0 || Y1 <= Y0) return;
   // first from the lamp, only the depth
-  const solid = things.filter((t) => !t.ghost), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
+  const solid = things.filter((t) => !t.ghost && !t.far), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
   if (dark) {
     const L = lampView(); let c = [0, 0, 0], n = 0, r = 1; const at = solid.map((t) => { const p = t.m.parts[t.part], q = rotate(t.Q, p.mid); return [t.x + q[0] * t.size, -(t.y - q[1] * t.size), t.z + q[2] * t.size, p.r * t.size]; });
     for (const q of at) { const w = q[3]; c[0] += q[0] * w; c[1] += q[1] * w; c[2] += q[2] * w; n += w; } c = c.map((v) => v / n); for (const q of at) r = Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) + q[3]); all = [...c, r * 1.02];
@@ -127,21 +138,26 @@ export function models(things, now, alpha = 1) {
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.BLEND);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(P.p); gl.uniform4f(P.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(P.u.deep, a, 1 - a / wf); gl.uniform1i(P.u.sky, 0); gl.uniform1i(P.u.cam, 1); gl.uniform1i(P.u.sh, 2); gl.uniformMatrix3fv(P.u.sun, false, SUN); gl.uniform4fv(P.u.around_, all); gl.uniform1f(P.u.dark, dark ? 0.92 : 0); gl.uniform1f(P.u.px, dark ? 1.1 / shadow.n : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dark ? shadow.t : null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, roomT ? roomT.t : null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, sky); gl.uniform1f(P.u.room, roomT && quality.level > 1 ? 0.8 : 0); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
+  gl.useProgram(P.p); gl.uniform4f(P.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(P.u.deep, a, 1 - a / wf); gl.uniform1i(P.u.sky, 0); gl.uniform1i(P.u.cam, 1); gl.uniform1i(P.u.sh, 2); gl.uniformMatrix3fv(P.u.sun, false, SUN); gl.uniform4fv(P.u.around_, all); gl.uniform1f(P.u.px, dark ? 1.1 / shadow.n : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dark ? shadow.t : null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, roomT ? roomT.t : null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, sky); gl.uniform1f(P.u.room, roomT && quality.level > 1 ? 0.8 : 0); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
+  const plane = (p, f, x) => { gl.useProgram(p.p); gl.bindVertexArray(none); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform4f(p.u.at, f.x, f.y, f.z, 0); gl.uniform3f(p.u.U_, f.u[0], -f.u[1], f.u[2]); gl.uniform3f(p.u.V_, f.v[0], -f.v[1], f.v[2]); gl.uniform1f(p.u.a, f.a); x(p.u); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); };
+  if (floor && dark) { gl.disable(gl.DEPTH_TEST); plane(floorP, floor, (u) => { gl.uniform1i(u.sh, 2); gl.uniform1f(u.px, 9 / 1024); gl.uniformMatrix3fv(u.sun, false, SUN); gl.uniform4fv(u.around_, all); }); gl.enable(gl.DEPTH_TEST); gl.useProgram(P.p); }
+  if (sweep) gl.uniform3fv(P.u.sweep, sweep); else gl.uniform3f(P.u.sweep, 0, 1, 0);
   let vao = null, look = null; const set = (t) => {
     if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
-    if (look !== (t.dye || t.glow || 0) || t.glow) { look = t.dye || t.glow || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
-    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
+    if (t.glow || look !== (t.dye || 0)) { look = t.glow ? null : t.dye || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
+    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
   for (const t of things) if (!t.ghost) { set(t); run(t.m.parts[t.part].solid); }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show
   for (const t of things) if (t.ghost) { const p = t.m.parts[t.part]; set(t); gl.depthMask(true); gl.colorMask(false, false, false, false); run([p.solid[0], p.solid[1] + p.glass[1]]); gl.colorMask(true, true, true, true); gl.depthMask(false); run([p.solid[0], p.solid[1] + p.glass[1]]); }
+  if (discs) { gl.depthMask(false); for (const d of discs) plane(discP, d, (u) => { gl.uniform4f(u.c, d.c[0], d.c[1], d.c[2], 1); gl.uniform1f(u.turn, d.turn); gl.uniform1f(u.n, d.n); }); }
   gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.bindVertexArray(null);
   if (b.many) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, b.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.plain); gl.blitFramebuffer(X0, Y0, X1, Y1, X0, Y0, X1, Y1, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); } else gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
   gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, b.w, b.h); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); forget();
-  const r = { t: b.t, u0: X0 / b.w, v0: Y0 / b.h, u1: X1 / b.w, v1: Y1 / b.h, w: X1 - X0, h: Y1 - Y0 }; draw(r, (X0 + X1) / 2 / s, (Y0 + Y1) / 2 / s, (X1 - X0) / s, (Y1 - Y0) / s, 0, alpha); flush();
+  // one pixel less on every side: next to the wiped part still lies the last picture
+  const e0 = X0 + (X0 > 0), f0 = Y0 + (Y0 > 0), e1 = X1 - (X1 < b.w), f1 = Y1 - (Y1 < b.h); draw({ t: b.t, u0: e0 / b.w, v0: f0 / b.h, u1: e1 / b.w, v1: f1 / b.h, w: e1 - e0, h: f1 - f0 }, (e0 + e1) / 2 / s, (f0 + f1) / 2 / s, (e1 - e0) / s, (f1 - f0) / s, 0, alpha); flush();
 }
 
 /* ---------- turning: quaternions [x, y, z, w] ---------- */

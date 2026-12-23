@@ -77,3 +77,26 @@ export function khanak(v = 1, metal = 0) {
 export function crumble(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 9; i++) noise(t + rnd(0, 0.32), rnd(0.006, 0.016), "bandpass", rnd(2200, 5200), 2.2, 0.22 * v * rnd(0.3, 1), 0.001); }
 /** the soft press of a button that brings something new */
 export function soft() { const t = T(); if (t < 0) return; ping(t, 1250, 0.05, 0.05); noise(t, 0.05, "bandpass", 2600, 1, 0.12, 0.006); }
+/** steel on steel: something heavy sits */
+export function clunk(v = 1) { const t = T(); if (t < 0) return; thump(t, 210, 58, 0.16, 0.95 * v); thump(t, 520, 190, 0.05, 0.5 * v); noise(t, 0.016, "highpass", 2600, 0, 0.75 * v, 0.0006); noise(t + 0.004, 0.09, "bandpass", 820, 2.5, 0.6 * v, 0.001); for (const [f, l, a] of [[437, 0.26, 0.055], [1163, 0.2, 0.05], [1910, 0.12, 0.035], [2870, 0.08, 0.02]]) ping(t, f * rnd(0.97, 1.03), l, a * v); }
+/** a wheel nut going tight */
+export function ratchet() { const t = T(); if (t < 0) return; for (let i = 0; i < 9; i++) { const at = t + 0.06 + i * 0.03; noise(at, 0.012, "bandpass", rnd(2300, 2900), 3, 0.6, 0.0006); thump(at, 330, 210, 0.018, 0.22); } }
+/** a piece is taken */
+export function pick() { const t = T(); if (t < 0) return; noise(t, 0.012, "highpass", 3000, 0, 0.35, 0.0006); ping(t, 1480, 0.09, 0.045); thump(t, 330, 200, 0.03, 0.22); }
+/** An engine for a moment: pitch and strength follow a line of [second, turns, loudness], then silence. */
+function engine(line, rough = 1) {
+  const t = T(); if (t < 0) return; const c = audio(), end = line[line.length - 1][0], o = c.createOscillator(), o2 = c.createOscillator(), shape = c.createWaveShaper(), low = c.createBiquadFilter(), g = c.createGain(), mix = c.createGain(), curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(x * 3.2 + 0.35 * x * x); } shape.curve = curve; o.type = "sawtooth"; o2.type = "square"; low.type = "lowpass"; low.Q.value = 2.2; mix.gain.value = 0.55 * rough;
+  for (const [i, [at, f, v]] of line.entries()) { const set = i ? "exponentialRampToValueAtTime" : "setValueAtTime"; o.frequency[set](f, t + at); o2.frequency[set](f * 0.503, t + at); low.frequency[set](260 + f * 9, t + at); g.gain[i ? "linearRampToValueAtTime" : "setValueAtTime"](v * 0.34, t + at); }
+  o.connect(shape); o2.connect(mix).connect(shape); shape.connect(low).connect(g).connect(out()); for (const s of [o, o2]) { s.start(t); s.stop(t + end + 0.03); }
+}
+/** the starter turns, the engine catches and growls once */
+export function starter() { const t = T(); if (t < 0) return; for (let i = 0; i < 4; i++) { noise(t + i * 0.085, 0.05, "bandpass", 620 + i * 40, 5, 0.75, 0.008); thump(t + i * 0.085, 120, 80, 0.06, 0.4); } setTimeout(() => { engine([[0, 38, 0.2], [0.1, 120, 1], [0.24, 74, 0.7], [0.52, 58, 0.4], [0.62, 160, 1], [0.95, 215, 1], [1.2, 70, 0.35], [1.42, 46, 0]]); noise(T(), 0.5, "lowpass", 500, 0, 0.5, 0.03); }, 350); }
+/** off it goes: the engine races up, twice through the gears, and is gone */
+export function vroom(v = 1) { engine([[0, 70, 0.5 * v], [0.3, 205, v], [0.42, 130, 0.8 * v], [0.95, 235, 0.9 * v], [1.08, 150, 0.6 * v], [1.7, 220, 0.35 * v], [2.1, 170, 0]]); }
+/** tyres that slide */
+export function screech(v = 1) { const t = T(); if (t < 0) return; for (const [f, q, a] of [[1040, 16, 1], [1390, 20, 0.6], [2150, 14, 0.3]]) { const n = noise(t, rnd(0.32, 0.44), "bandpass", f * rnd(0.95, 1.05), q, 1.5 * a * v, 0.03); n?.frequency?.linearRampToValueAtTime(f * rnd(0.84, 0.93), t + 0.4); } }
+/** a rocket leaves: one great blast that rolls away into silence */
+export function launch() { const t = T(); if (t < 0) return; boom(1, 1.1); const f = noise(t, 4.6, "lowpass", 900, 0.5, 1.15, 0.12); f?.frequency?.exponentialRampToValueAtTime(130, t + 4.4); const h = noise(t + 0.05, 2.6, "bandpass", 1900, 0.6, 0.34, 0.2); h?.frequency?.exponentialRampToValueAtTime(420, t + 2.6); for (let i = 0; i < 26; i++) noise(t + 0.2 + i * 0.09 + rnd(0, 0.05), 0.05, "lowpass", rnd(300, 1100), 1, 0.6 * (1 - i / 30), 0.003); }
+/** blades that begin to turn, faster and faster, and then only wind */
+export function chopper() { const t = T(); if (t < 0) return; let at = 0, gap = 0.34; for (let i = 0; at < 4.2; i++) { const v = Math.min(1, at / 1.6 + 0.25) * (at > 2.7 ? Math.max(0, 1 - (at - 2.7) / 1.5) : 1); noise(t + at, 0.05, "lowpass", 420, 1.5, 0.95 * v, 0.006); noise(t + at + 0.012, 0.045, "bandpass", 1150, 0.9, 0.24 * v, 0.008); at += gap; gap = Math.max(0.072, gap * 0.9); } }

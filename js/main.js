@@ -36,7 +36,7 @@ async function load(entry) {
   return {
     async enter() { openStage(); canvas.hidden = false; fx.hidden = true; resetPointer(); last = performance.now(); rest(2500); app.game = g; await g.open(entry.opt || {}); },
     exit() { g.close(); clearHud(); canvas.hidden = true; fx.hidden = false; app.game = null; },
-    frame(now) { const gap = now - last, dt = Math.min(0.05, Math.max(0.001, gap / 1000)); last = now; track(now, dt); airTouch(now, dt); g.frame(now, dt); watchSpeed(now, gap); },
+    frame(now) { const gap = now - last, dt = Math.min(0.05, Math.max(0.001, gap / 1000)); last = now; watchSpeed(now, gap); track(now, dt); airTouch(now, dt); g.frame(now, dt); },
     resize() { g.resize?.(); },
   };
 }
