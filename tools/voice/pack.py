@@ -3,7 +3,7 @@ import sys, json, os, re, subprocess, warnings; warnings.filterwarnings('ignore'
 import numpy as np, soundfile as sf
 from say import k
 from words import PACKS
-name=sys.argv[1]; voice=sys.argv[2] if len(sys.argv)>2 else 'hf_alpha'; speed=float(sys.argv[3]) if len(sys.argv)>3 else .9
+name=sys.argv[1]; voice=sys.argv[2] if len(sys.argv)>2 else 'hf_beta'; speed=float(sys.argv[3]) if len(sys.argv)>3 else .9
 OUT=os.environ.get('OUT','out'); os.makedirs(OUT,exist_ok=True); os.makedirs('w/'+name,exist_ok=True)
 FIX={'keː ':'kˈeː ','jə ':'jˈə ','r.h':'ɽʰ','r.':'ɽ'}                    # small corrections of the phonemes
 OWN={'अः':'ˈʌhə','ङ':'ˈʌŋə','ण':'ˈʌɳə','ञ':'ˈɪjã','क्ष':'kʃˈə'}

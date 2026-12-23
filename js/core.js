@@ -6,6 +6,8 @@ import { FilesetResolver, HandLandmarker } from "../vendor/mediapipe/vision_bund
 export const video = document.getElementById("cam");
 export const view = { W: innerWidth, H: innerHeight, dpr: Math.min(devicePixelRatio || 1, 1.5), facing: "environment" };
 addEventListener("resize", () => { view.W = innerWidth; view.H = innerHeight; });
+/** How sharp the robot and the keyboard are drawn. 1.5 is as good as it gets on a phone. */
+export function sharpness(d) { view.dpr = Math.min(devicePixelRatio || 1, d); }
 
 /* ---------- camera ---------- */
 let stream = null;
@@ -52,7 +54,7 @@ export async function setTorch(on) {
 const meter = document.createElement("canvas"); meter.width = 32; meter.height = 24;
 const mctx = meter.getContext("2d", { willReadFrequently: true });
 setInterval(() => {
-  if (!stream || !video.videoWidth) return;
+  if (!stream || !video.videoWidth || tracker.rest) return;
   try {
     mctx.drawImage(video, 0, 0, 32, 24); const d = mctx.getImageData(0, 0, 32, 24).data; let sum = 0;
     for (let i = 0; i < d.length; i += 4) sum += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
@@ -77,7 +79,7 @@ export const cameraOn = () => !!stream;
 /* ---------- tracker ---------- */
 // The tracker runs in a worker when the phone allows it. If that fails it runs here, as it used to.
 let landmarker = null, loading = null, worker = null, busyAt = 0;
-export const tracker = { ready: false, fps: 0, latency: 0, delegate: "", where: "", gap: 0 };
+export const tracker = { ready: false, fps: 0, latency: 0, delegate: "", where: "", gap: 0, rest: false };   // rest: nobody needs the hand, for example on the home screen
 const OPTIONS = { runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4 };
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 async function download(url, onProgress = () => {}, size = 0) {
@@ -126,9 +128,21 @@ function fromWorker({ data: m }) {
   if (m.error) { errRun++; return; }
   errRun = 0; count(m.t, performance.now() - m.t);
   if (!m.points) { hand.update({}, m.t); return; }
+  if (!proven) { proven = true; remember("shahzad.worker", "1"); }
   const f = m.points, a = [], w = [];
   for (let i = 0; i < 126; i += 6) { a.push({ x: f[i], y: f[i + 1], z: f[i + 2] }); w.push({ x: f[i + 3], y: f[i + 4], z: f[i + 5] }); }
   hand.update({ landmarks: [a], worldLandmarks: [w], side: m.side }, m.t);
+}
+// Until the worker has found its first hand on this phone, nobody knows whether it really sees the camera. If it finds
+// none for ten seconds, a second tracker looks from this thread. If that one sees a hand, the worker has to go.
+let proven = remember("shahzad.worker") === "1", doubt = 0;
+async function secondOpinion() {
+  let t, n = 0, ts = performance.now(); try { t = await HandLandmarker.createFromOptions(filesets, { ...OPTIONS, baseOptions: { modelAssetBuffer: modelBuf.slice(), delegate: "CPU" } }); } catch { return; }
+  for (; n < 24 && worker && !proven; n++) {
+    let sees = false; if (!tracker.rest && !document.hidden) try { sees = !!t.detectForVideo(trackerInput(), (ts += 500)).landmarks?.[0]; } catch {}
+    await new Promise((k) => setTimeout(k, sees ? 1500 : 500)); if (sees && !proven && worker) { rebuilding = true; try { t.close(); t = null; await leaveWorker(); } catch {} rebuilding = false; break; }
+  }
+  try { t?.close(); } catch {}
 }
 // The worker stopped answering: put the tracker on this thread, and start there next time.
 async function leaveWorker() {
@@ -154,6 +168,7 @@ async function watchdog() {
   if (video.paused) { try { await video.play(); } catch {} }
   if (worker && !document.hidden && (errRun > 8 || (busyAt && performance.now() - busyAt > 9000))) { rebuilding = true; try { await leaveWorker(); } catch {} rebuilding = false; }
   else if (errRun > 8) { rebuilding = true; useCpu = true; remember("shahzad.cpu", "1"); try { await build("CPU"); } catch {} rebuilding = false; }
+  if (worker && !proven && !tracker.rest && !document.hidden && (doubt += 0.5) === 10) secondOpinion();
   if (performance.now() - lastDetect > 1200) schedule();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); video.play().catch(() => {}); setTimeout(watchdog, 300); } });
@@ -170,7 +185,7 @@ function count(ts, ms) {
 function detect() {
   const now = performance.now(); lastDetect = now;
   // tracker.gap: a weak phone looks at fewer camera frames, so the drawing gets its share of the chip
-  if (!rebuilding && video.readyState >= 2 && video.videoWidth && now - lastTs >= tracker.gap - 4) {
+  if (!rebuilding && !tracker.rest && video.readyState >= 2 && video.videoWidth && now - lastTs >= tracker.gap - 4) {
     if (worker) {
       if (!busyAt) {
         lastVT = video.currentTime; lastTs = busyAt = now;
@@ -309,7 +324,7 @@ export const hand = window.__hand = {
     }
     this.present = true; this.seen = t; this.detT = t;
     this.palm = dist(this.pts[0], this.pts[9]) || 1;
-    this.ext = pose.ext.slice(); this.open = pose.open; this.thumbOut = !!pose.thumbOut; this.sign = pose.sign || "other";
+    this.ext = pose.ext.slice(); this.open = pose.open; this.thumbOut = !!pose.thumbOut; this.sign = this._signCand = pose.sign || "other";
     this.pinch = pose.pinch; this.pinched = pose.pinched;
     this.finish(t, first, was);
   },

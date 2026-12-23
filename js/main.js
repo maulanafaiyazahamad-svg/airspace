@@ -1,4 +1,4 @@
-import { view, startCamera, cameraOn, loadTracker, tracker, audio, light, setTorch } from "./core.js";
+import { view, startCamera, cameraOn, loadTracker, tracker, audio, light, setTorch, sharpness } from "./core.js";
 import { VERSION } from "./version.js";
 import { find } from "./catalog.js";
 import { buildHome } from "./home.js";
@@ -18,8 +18,20 @@ const OLD = {
   kb: async () => (await import("./keyboard.js")).createKeyboard($("#kbMode"), fx),
   robot: async () => (await import("./robot.js")).createRobot($("#rbMode"), $("#gl"), fx),
 };
+// They keep their look. Only a phone that can't keep up with them gets them a little less sharp, and remembers it.
+const SHARP = [1.5, 1.25, 1, 0.8]; let soft = 0, gaps = [], lastT = 0, waitT = 0;
+try { soft = Math.min(3, +localStorage.getItem("shahzad.soft") || 0); } catch {}
+sharpness(SHARP[soft]);
+function watchOld(now) {
+  const gap = now - lastT; lastT = now; if (now < waitT || gap > 400) return; gaps.push(gap); if (gaps.length < 120) return;
+  const mid = gaps.sort((a, b) => a - b)[60]; gaps = []; if (mid < 24 || soft > 2) return;
+  sharpness(SHARP[++soft]); waitT = now + 1500; try { localStorage.setItem("shahzad.soft", soft); } catch {} dispatchEvent(new Event("resize"));
+}
 async function load(entry) {
-  if (entry.mode) return (app[entry.mode] ||= await OLD[entry.mode]());
+  if (entry.mode) {
+    const m = (app[entry.mode] ||= await OLD[entry.mode]());
+    return { enter() { gaps = []; waitT = performance.now() + 4000; return m.enter(); }, exit: m.exit, frame(now) { m.frame(now); watchOld(now); } };
+  }
   const g = await import(`./games/${entry.game}.js`); let last = 0;
   return {
     async enter() { openStage(); canvas.hidden = false; fx.hidden = true; resetPointer(); last = performance.now(); rest(2500); app.game = g; await g.open(entry.opt || {}); },
@@ -58,19 +70,22 @@ async function go(id) {
   if (turn !== opening) return;
   history.pushState({ m: 1 }, "");
   document.body.classList.remove("at-home"); $("#home").hidden = true; $("#bar").hidden = false;
-  active?.exit(); active = next;
+  active?.exit(); active = next; tracker.rest = false;
   if (!tracker.ready && !window.__demo) {
     const box = $("#loading"), bar = $("#loadBar"); box.hidden = false; box.classList.remove("done");
     loadTracker((f) => { bar.style.width = Math.round(f * 100) + "%"; })
       .then(() => { rest(2500); box.classList.add("done"); setTimeout(() => (box.hidden = true), 500); })
       .catch(() => { $("#loadMsg").textContent = "Haath pehchanne wala system load nahi hua. App band karke dobara kholo."; });
   }
-  try { await active.enter(); } catch (e) { setTimeout(() => { throw e; }); }
+  try { await active.enter(); } catch (e) {
+    setTimeout(() => { throw e; }); if (active !== next) return; home(); err.hidden = false; err.scrollIntoView({ block: "center" });
+    err.textContent = e.name === "NoGL" ? "Is phone mein ye nahi chal payega. Baaki cheezein dabake dekho." : "Ye abhi khula nahi. Internet dekho aur dobara dabao.";
+  }
 }
 let pendingUpdate = false;
 function home() {
   if (pendingUpdate) { location.replace(location.pathname + "?u=" + Date.now()); return; }
-  opening++; active?.exit(); active = null;
+  opening++; active?.exit(); active = null; tracker.rest = true;
   document.body.classList.add("at-home"); $("#home").hidden = false; $("#bar").hidden = true;
 }
 buildHome(go);

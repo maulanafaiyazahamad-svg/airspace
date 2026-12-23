@@ -1,19 +1,13 @@
-// real tracker + fake camera film: which sign does the app see in each part of the film?
-const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path");
-const ROOT = "/home/user/airspace", film = process.argv[2], worker = process.argv[3] !== "page", secs = +(process.argv[4] || 9);
-const T = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png" };
+// Plays the app with the REAL hand tracker on a film of a hand (tools/art/mkplay.py makes such films).
+// node tools/track-film.js film.mjpeg <go id> <seconds> <picture folder> [worker|page] : reports what the tracker saw and what the game did, with a picture every second. FRONT=1 uses the front camera
+const { serve, launch } = require("./lib.js"), [,, film, go = "abc", secs = "12", out = ".", mode = "worker"] = process.argv;
 (async () => {
-  const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html")); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": T[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); }).listen(0);
-  const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + film, "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
-  const p = await (await b.newContext({ viewport: { width: 412, height: 915 }, permissions: ["camera"] })).newPage();
-  p.on("pageerror", (e) => console.log("ERR", String(e).slice(0, 300))); p.on("console", (m) => { if (/error|fail/i.test(m.text()) && !/INFO|XNNPACK/.test(m.text())) console.log("LOG", m.text().slice(0, 200)); });
-  await p.addInitScript((w) => { if (!w) localStorage.setItem("shahzad.worker", "0"); localStorage.setItem("shahzad.cpu", "1"); }, worker);
-  const t0 = Date.now(); await p.goto(`http://127.0.0.1:${srv.address().port}/?u=1`); await p.evaluate(() => document.querySelector("[data-go=kb]").click());
-  await p.waitForFunction(() => ["on", "off"].includes(document.getElementById("lamp").dataset.s), null, { timeout: 60000 }); console.log("tracker ready after", Date.now() - t0, "ms");
-  await p.evaluate(async () => { const c = await import("./js/core.js"); window.__c = c; window.__log = []; let last = performance.now(), worst = 0, n = 0; const f = (t) => { worst = Math.max(worst, t - last); last = t; n++; requestAnimationFrame(f); }; requestAnimationFrame(f); window.__frames = () => [n, Math.round(worst)]; c.hand.on((type) => { if (type === "frame") window.__log.push((c.hand.pinched ? "PINCH/" : "") + c.hand.sign); if (type === "lost") window.__log.push("LOST"); }); });
-  await p.waitForTimeout(secs * 1000);
-  const r = await p.evaluate(() => ({ log: window.__log, where: window.__c.tracker, fr: window.__frames(), side: window.__c.hand.side }));
-  let runs = []; for (const s of r.log) { const l = runs[runs.length - 1]; if (l && l[0] === s) l[1]++; else runs.push([s, 1]); }
-  console.log(JSON.stringify(r.where), "side", r.side, "| frames, longest gap ms:", r.fr.join(", ")); console.log(runs.map(([s, n]) => s + "x" + n).join("  "));
-  await p.screenshot({ path: process.argv[5] || "track.png" }); await b.close(); srv.close();
-})();
+  const s = await serve(), b = await launch(film), p = await (await b.newContext({ viewport: { width: 412, height: 915 }, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).slice(0, 300)));
+  // a phone held upright turns the camera picture by itself; the pretend camera doesn't, so ask it for an upright one, or it cuts the film
+  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; });
+  await p.addInitScript((w) => { if (!w) localStorage.setItem("shahzad.worker", "0"); localStorage.setItem("shahzad.cpu", "1"); localStorage.setItem("shahzad.quality", "1"); }, mode !== "page"); await p.goto(s.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); if (process.env.FRONT) await p.click("[data-cam=user]"); await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go);
+  await p.waitForFunction(() => window.shahzad.tracker.ready, null, { timeout: 60000 }); await p.evaluate(async () => { const c = await import("./js/core.js"); window.__log = []; let n = 0; const f = () => { n++; requestAnimationFrame(f); }; f(); window.__n = () => n; c.hand.on((t) => { if (t === "frame") window.__log.push((c.hand.pinched ? "pinch+" : "") + c.hand.sign); if (t === "lost") window.__log.push("LOST"); }); });
+  let was = ""; for (let i = 0; i < +secs * 4; i++) { await p.waitForTimeout(250); const d = await p.evaluate(() => { const g = window.shahzad.game?.debug(); return g && (g.phase ? `${g.phase} ${g.letter} stroke ${g.stroke}` : `lines ${g.strokes.length}${g.drawing ? " +drawing" : ""}${g.held ? " +held" : ""}`); }); if (d !== was) { console.log(`${(i / 4).toFixed(2)} s: ${d}`); was = d; } if (i % 4 === 3) await p.screenshot({ path: `${out}/film-${String((i + 1) / 4).padStart(2, "0")}.png` }); }
+  const r = await p.evaluate(() => ({ log: window.__log, t: window.shahzad.tracker, n: window.__n() })), runs = []; for (const x of r.log) { const l = runs[runs.length - 1]; if (l && l[0] === x) l[1]++; else runs.push([x, 1]); }
+  console.log(JSON.stringify(r.t), "| screen", (r.n / +secs).toFixed(0), "frames a second, hand", (r.log.length / +secs).toFixed(0), "times a second"); console.log(runs.map(([x, n]) => x + "x" + n).join("  ")); await b.close(); s.close();
+})().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

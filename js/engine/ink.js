@@ -116,7 +116,7 @@ export function mesh(lines, R, { live = false, wide = null, into = null, s0 = 0,
  * out again on each frame, so a long line costs no more than a short one.
  */
 const SOFT = [[1], [2, 1], [6, 4, 1], [20, 15, 6, 1], [70, 56, 28, 8, 1]].map((w) => { const t = w[0] + 2 * w.slice(1).reduce((x, y) => x + y, 0); return w.map((v) => v / t); });
-export function growing(max = 470) {
+export function growing(max = 640) {
   const m = { m: null }, X = new Float32Array(max), Y = new Float32Array(max), SX = new Float32Array(max), SY = new Float32Array(max), D = new Float32Array(max), buf = new Float32Array((max * 2 + 8) * FL); let n = 0, set = 0, at = 0, R = 8, wide = null, s0 = 0, capA = true;
   const soft = (i, n) => { const r = Math.min(4, i, n - 1 - i), w = SOFT[r]; let x = X[i] * w[0], y = Y[i] * w[0]; for (let k = 1; k <= r; k++) { x += (X[i - k] + X[i + k]) * w[k]; y += (Y[i - k] + Y[i + k]) * w[k]; } SX[i] = x; SY[i] = y; D[i] = i ? D[i - 1] + Math.hypot(x - SX[i - 1], y - SY[i - 1]) : s0; };
   const put = (x, y, kx, ky, nx, ny, s) => { buf[at] = x; buf[at + 1] = y; buf[at + 2] = kx; buf[at + 3] = ky; buf[at + 4] = nx; buf[at + 5] = ny; buf[at + 6] = s; at += FL; };
@@ -131,12 +131,12 @@ export function growing(max = 470) {
   let known = 0;                                            // how many smoothed points will not change any more
   return Object.assign(m, {
     start(radius, o2 = {}) { R = radius; wide = o2.wide || null; s0 = o2.s0 || 0; capA = o2.capA !== false; n = set = at = known = 0; },
-    add(x, y) { if (n < max - 2) { X[n] = x; Y[n] = y; n++; } }, get n() { return n; }, get full() { return n > max - 40; },
-    /** x, y: where the pen is now. */
-    mesh(x, y) {
-      const gl = stage.gl; m.m ||= shelf(buf.byteLength, gl.DYNAMIC_DRAW); let c = n; if (!c || Math.hypot(x - X[c - 1], y - Y[c - 1]) > 0.6) { X[c] = x; Y[c] = y; c++; } if (c === 1) { X[1] = X[0] + 0.6; Y[1] = Y[0]; c = 2; }
+    add(x, y) { if (n < max - 2) { X[n] = x; Y[n] = y; n++; } }, get n() { return n; }, get full() { return n > 430; },
+    /** tail: points that are not certain yet, up to where the pen is now. */
+    mesh(tail) {
+      const gl = stage.gl; m.m ||= shelf(buf.byteLength, gl.DYNAMIC_DRAW); let c = n; for (const [x, y] of tail) if (c < max && (!c || Math.hypot(x - X[c - 1], y - Y[c - 1]) > 0.6)) { X[c] = x; Y[c] = y; c++; } if (c === 1) { X[1] = X[0] + 0.6; Y[1] = Y[0]; c = 2; }
       for (let i = known; i < c; i++) soft(i, c); known = Math.max(0, n - 5);
-      const keep = Math.max(set, n - 6 - (wide ? Math.ceil((R * 2.6) / 4) : 0)), a0 = at; if (keep > set) { rows(set, keep, 1e6); set = keep; } const fixed = at; rows(set, c, c);
+      const keep = Math.max(set, n - 6 - (wide ? Math.ceil((R * 4) / 4) : 0)), a0 = at; if (keep > set) { rows(set, keep, 1e6); set = keep; } const fixed = at; rows(set, c, c);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.m.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, a0 * 4, buf, a0, at - a0); m.m.n = at / FL; m.m.R = R; at = fixed; return m.m;
     },
     /** The finished line, exactly as it was seen. */

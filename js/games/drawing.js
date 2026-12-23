@@ -3,7 +3,8 @@
 // wipes everything. Undo brings anything back. A rough heart, circle or star tidies itself up.
 import { stage, begin, end, room, shine, glow, draw, pic, into, lay, layLight, surface, dropSurface, chain, soften, shade, drop } from "../engine/gl.js";
 import { mesh, drawMesh, dropMesh, growing, even, bend, lengthOf } from "../engine/ink.js";
-import { ptr, near, holding } from "../engine/pointer.js";
+import { ptr, near, sighted, tips } from "../engine/pointer.js";
+import { penLine } from "../engine/pen.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK, DUST } from "../engine/parts.js";
 import { perfect, pairUp } from "../engine/shapes.js";
 import { picture } from "../engine/assets.js";
@@ -24,7 +25,7 @@ let strokes = [], past = [], cur = null, held = null, melting = null, brush = "n
 let ink = null, halo = null, haloKey = "", version = -1, stale = true, baked = 0, lights = [], pointT = 0, offT = 0, overT = 0, time = 0, wave = null, alive = false, tray = null, more = null, stamps = new Map(), nextId = 1, quiet = 0, opt = {};
 
 /* ---------- lines ---------- */
-const width = (kind) => (kind === "paint" || kind === "chalk" ? (i, n, R) => { const q = Math.min(1, (Math.min(i, n - 1 - i) * 5) / (R * 2.6)); return 0.42 + 0.58 * Math.sqrt(1 - (1 - q) * (1 - q)); } : null);
+const width = (kind) => (kind === "paint" || kind === "chalk" ? (i, n, R) => { const q = Math.min(1, (Math.min(i, n - 1 - i) * 5) / (R * 4)); return 0.68 + 0.32 * q * (2 - q); } : null);
 const thick = () => BRUSH[brush].R * [0.6, 1, 1.75][size] * clamp(stage.W / 412, 0.9, 1.5) * (sym ? 0.62 : 1);
 function finish(s) {                                       // works out what a line needs to be drawn: its shape and its middle
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of s.pts) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
@@ -71,13 +72,16 @@ function blow(list, vx, vy) {                              // a line falls apart
 }
 
 /* ---------- drawing a line ---------- */
-function start() {
-  const c = brush === "rainbow" ? 0xffffff : colour; cur = { id: nextId++, gid: nextId, kind: brush, c0: c, c1: WARM[c] ?? c, R: thick(), pts: [[ptr.x, ptr.y]], bx: ptr.x, by: ptr.y, x: 0, y: 0, s0: 0, t: time, born: time, n: 0, when: [time] }; pen.start(cur.R, { wide: width(brush) }); pen.add(ptr.x, ptr.y); keep(); if (BRUSH[brush].shines) sfx.glint(0.2);
+function start() {                                          // the finger was already moving while the tracker made sure of it: begin where it began
+  let i = tips.length; const now = i ? tips[i - 1][2] : 0; while (i > 0 && tips[i - 1][3] === "point" && now - tips[i - 1][2] < 450 && tips[i - 1][2] >= since) i--;
+  const seen = tips.slice(i).map(([x, y]) => [x, y, time, true]), c = brush === "rainbow" ? 0xffffff : colour; if (!seen.length) seen.push([ptr.x, ptr.y, time, true]);
+  cur = { id: nextId++, gid: nextId, kind: brush, c0: c, c1: WARM[c] ?? c, R: thick(), pts: way.start([seen[0]]), bx: ptr.x, by: ptr.y, x: 0, y: 0, s0: 0, t: time, born: time, n: 0 };
+  pen.start(cur.R, { wide: width(brush) }); pen.add(seen[0][0], seen[0][1]); for (const p of seen.slice(1)) sight(p); keep(); if (BRUSH[brush].shines) sfx.glint(0.2);
 }
-function extend(dt) {
-  const r = 7 * near(), dx = ptr.x - cur.bx, dy = ptr.y - cur.by, d = Math.hypot(dx, dy); if (d <= r) return;   // the pen hangs on a short string: shaking doesn't reach it
-  cur.bx += (dx * (d - r)) / d; cur.by += (dy * (d - r)) / d; const l = cur.pts[cur.pts.length - 1], q = Math.hypot(cur.bx - l[0], cur.by - l[1]); if (q < 4) return;
-  for (let i = 1, m = Math.max(1, Math.round(q / 5)); i <= m; i++) { const x = l[0] + ((cur.bx - l[0]) * i) / m, y = l[1] + ((cur.by - l[1]) * i) / m; cur.pts.push([x, y]); cur.when.push(time); pen.add(x, y); } cur.n += q;
+function sight(p) { const l = way.seen[way.seen.length - 1], q = Math.hypot(p[0] - l[0], p[1] - l[1]); if (q <= 5.5 * near()) return; for (const a of way.add(p)) { cur.pts.push(a); pen.add(a[0], a[1]); } cur.n += q; }
+function extend() {
+  if (ptr.fresh) { const [x, y] = sighted(8); sight([x, y, time, ptr.sure]); }
+  const d = Math.hypot(ptr.x - cur.bx, ptr.y - cur.by), r = 5 * near(); if (d <= r) return; const q = d - r; cur.bx += ((ptr.x - cur.bx) * q) / d; cur.by += ((ptr.y - cur.by) * q) / d;   // the tip hangs on a short string: shaking doesn't reach it
   if (BRUSH[cur.kind].stamps) { const k = Math.floor(cur.n / (cur.R * BRUSH[cur.kind].gap)); if (k !== cur.k) { cur.k = k; sfx.pop(0.9 + ((k * 7) % 5) * 0.08); burst(cur.bx, cur.by, 4, 120, [0xffffff, 0xffd58a], { life: 0.4, size: 1.6 }); } }
   else if (BRUSH[cur.kind].shines) for (let i = 0; i < 1 + q * 0.1; i++) part(cur.bx, cur.by, rand(-150, 150), rand(-190, 60), rand(0.25, 0.7), rand(1.2, 2.6), cur.kind === "rainbow" ? COLOURS[1 + ((Math.random() * 8) | 0)] : cur.c0, SPARK, 900, 1.4);
   else if (cur.kind === "chalk" && Math.random() < 0.5) part(cur.bx, cur.by, rand(-24, 24), rand(0, 60), rand(0.5, 0.9), rand(1, 2.2), cur.c0, DUST, 160, 2);
@@ -85,12 +89,14 @@ function extend(dt) {
 }
 function split() {                                          // a very long line is kept in pieces; the pieces join without a seam
   const p = pen.points(), cut = p.length - 24, a = p.slice(0, cut + 1), rest = p.slice(cut); add({ ...cur, id: nextId++, pts: a, joinA: cur.joinA, joinB: true, m: null, at: null, long: true });
-  Object.assign(cur, { pts: rest, when: rest.map(() => time), s0: (cur.s0 || 0) + lengthOf(a), joinA: true, long: true, at: null, id: nextId++ }); pen.start(cur.R, { wide: width(cur.kind), s0: cur.s0, capA: false }); rest.forEach((q) => pen.add(q[0], q[1]));
+  Object.assign(cur, { pts: rest, lead: rest.slice(), from: way.seen.length - 2, s0: (cur.s0 || 0) + lengthOf(a), joinA: true, long: true, at: null, id: nextId++ }); pen.start(cur.R, { wide: width(cur.kind), s0: cur.s0, capA: false }); rest.forEach((q) => pen.add(q[0], q[1]));
 }
-function stop(cut) {
-  const c = cur; cur = null; c.m = c.at = null; if (cut) { while (c.when.length > 2 && c.when[c.when.length - 1] > time - cut) { c.when.pop(); c.pts.pop(); } }
-  if (c.pts.length < 3) { const [x, y] = c.pts[0]; if (time - c.born > 0.75 || !c.long && c.pts.length === 1 && time - c.born < 0.2) { if (!c.long) past.pop(); paintTray(); return; } c.pts = [[x, y], [x + 0.6, y]]; add(c); sfx.pop(1.2); save(); return; }
-  pen.start(c.R); c.pts.forEach((q) => pen.add(q[0], q[1])); const raw = c.pts = pen.points(); const f = c.long ? null : perfect(raw);
+function stop(opened) {
+  const c = cur, S = way.seen; cur = null; c.m = c.at = null;
+  if (opened) { const min = c.from ? c.from + 1 : 1; while (S.length > min && !S[S.length - 1][3]) S.pop(); const t = S[S.length - 1][2]; while (S.length > min + 1 && S[S.length - 1][2] > t - 0.05 && S[S.length - 1][2] > time - 0.2 - ptr.every) S.pop(); }   // the finger moves a little while the hand opens: leave that out
+  c.pts = c.long ? c.lead.concat(way.all().slice(-Math.max(1, way.tail(...S[S.length - 1]).length))) : way.all();
+  if (lengthOf(c.pts) < 9 && !c.long) { const [x, y] = c.pts[0]; if (time - c.born < 0.22) { past.pop(); paintTray(); return; } c.pts = [[x, y], [x + 0.6, y]]; add(c); sfx.pop(1.2); save(); return; }
+  pen.start(c.R); c.pts.forEach((q) => pen.add(q[0], q[1])); const raw = c.pts = pen.points(), f = c.long || quality.neat === false ? null : perfect(raw);
   if (!f) { add(c); save(); return; }
   // it looks like a heart, a star, a circle ...: let it melt into a perfect one. Undo gives the rough one back.
   const rough = { ...c, id: nextId++ }; add(rough); keep(); strokes.pop(); past[past.length - 1].list = strokes.concat(rough); past[past.length - 1].pos = past[past.length - 1].list.map((s) => [s.x, s.y]);
@@ -115,7 +121,7 @@ function rubOut(X, Y) {
   }
   if (hit) { strokes = out; stale = true; for (let i = 0; i < 3; i++) part(X + rand(-10, 10), Y + rand(-10, 10), rand(-80, 80), rand(-40, 120), rand(0.3, 0.7), rand(1, 2.4), 0xffffff, DUST, 500, 1.5); if (time - scrub > 0.09) { scrub = time; sfx.knock(0.12, 2.2); } }
 }
-let rubbing = false, rubAt = null, scrub = 0; const pen = growing();
+let rubbing = false, rubAt = null, scrub = 0, ready = true, rest = 0, since = 0; const pen = growing(), way = penLine();
 const gapTo = (s, x, y) => { let d = 1e9; for (let i = 0; i < s.pts.length; i += 2) d = Math.min(d, Math.hypot(s.pts[i][0] + s.x - x, s.pts[i][1] + s.y - y)); return d - s.R; };
 function pick() {
   let b = null, bd = 44 * near() * (ptr.fist ? 1.9 : 1); for (let i = strokes.length - 1; i >= 0; i--) { const d = gapTo(strokes[i], ptr.gx, ptr.gy); if (d < bd) { bd = d; b = strokes[i]; } } if (!b) return;
@@ -142,9 +148,11 @@ function waving(dt) {                                       // an open hand goin
 export function frame(now, dt) {
   time += dt; quiet += dt; const W = stage.W, H = stage.H; moveParts(dt); if (stage.version !== version) { version = stage.version; stale = true; }
   overT = ui.busy && ptr.tipV < 150 ? overT + dt : 0;
-  const draws = ptr.on && ptr.sign === "point" && !held && !melting && (!ui.busy || cur && overT < 0.3); pointT = draws ? pointT + dt : 0; offT = draws ? 0 : offT + dt;
+  // after touching a button in the air, the finger has to come to rest first: the way from the button to the paper is not a line
+  const points = ptr.on && ptr.sign === "point"; if (!points) { ready = true; rest = 0; since = 0; } else if (ui.busy && !cur) { ready = false; rest = 0; } else if (!ready) { rest = ptr.tipV < 110 * near() ? rest + dt : 0; if (rest > 0.15) { ready = true; since = now - 120; } }
+  const draws = points && ready && !held && !melting && (!ui.busy || cur && overT < 0.3); pointT = draws ? pointT + dt : 0; offT = draws ? 0 : offT + dt;
   if (rub) { if (draws && pointT > 0.05) erase(); else { rubAt = null; if (offT > 0.2 && rubbing) { rubbing = false; save(); } } }
-  else if (cur) { if (draws) extend(dt); else if (offT > (ptr.on ? 0.09 : 0.24)) stop(ptr.on ? 0.17 : 0.12); }
+  else if (cur) { if (draws) extend(dt); else if (offT > (ptr.on ? Math.max(0.09, ptr.every * 1.1) : 0.24)) stop(ptr.on); }
   else if (draws && pointT > 0.07) start();
   if (held) carry(dt); else if (ptr.down && !cur && !sym && !ui.busy) pick();
   if (melting) melt(dt); waving(dt);
@@ -154,7 +162,7 @@ export function frame(now, dt) {
   const glowNow = cur && BRUSH[cur.kind].shines, L = glowNow ? lights.concat([[cur.bx, cur.by, 170, cur.kind === "rainbow" ? 0xffffff : cur.c0, 0.6]]) : lights;
   begin(now); room(dim, L);
   if (baked) lay(ink); else for (const s of strokes) if (!held?.set.has(s)) paintLine(s, false);
-  if (cur) { cur.m = pen.mesh(cur.bx, cur.by); paintLine(cur, false); }
+  if (cur) { const T = way.tail(cur.bx, cur.by); if (BRUSH[cur.kind].stamps) { const p = cur.pts; cur.pts = p.concat(T); paintLine(cur, false); cur.pts = p; } else { cur.m = pen.mesh(T); paintLine(cur, false); } }
   if (melting && melting.s.m) paintLine(melting.s, false); if (halo?.on) layLight(halo[0], sym ? 0.8 : 1.3);
   if (held) for (const s of held.set) paintLine(s, false, s.x + held.dx, s.y + held.dy);
   for (const f of flying) { f.t += dt; f.vy += 1500 * dt; f.x += f.vx * dt; f.y += f.vy * dt; for (const s of f.list) paintLine(s, false, s.x + f.x, s.y + f.y, Math.max(0, 1 - f.t / 0.9)); if (Math.random() < 0.8) { const s = f.list[(Math.random() * f.list.length) | 0], q = s.pts[(Math.random() * s.pts.length) | 0]; part(q[0] + s.x + f.x, q[1] + s.y + f.y, f.vx * 0.3 + rand(-90, 90), f.vy * 0.3 + rand(-90, 90), rand(0.3, 0.8), rand(1.2, 2.8), s.c0, SPARK, 500, 1); } }
@@ -165,7 +173,7 @@ export function frame(now, dt) {
 function tip() {
   if (!ptr.on || held) return; const x = cur ? cur.bx : ptr.x, y = cur ? cur.by : ptr.y;
   if (rub) { glow(ptr.x, ptr.y, 30, 0xffffff, 0.5); draw(pic.dot, ptr.x, ptr.y, 60 * near(), 60 * near(), 0, 0.25); return; }
-  if (ptr.sign !== "point" || ui.busy) return; const c = brush === "rainbow" ? 0xffffff : colour, k = cur ? 1.25 : 0.85, f = 0.88 + 0.12 * Math.sin(stage.t * 0.045);
+  if (ptr.sign !== "point" || ui.busy) return; const c = brush === "rainbow" ? 0xffffff : colour, k = cur ? 1.25 : ready ? 0.85 : 0.35 + rest * 3, f = 0.88 + 0.12 * Math.sin(stage.t * 0.045);
   glow(x, y, 26 * k * f, c, 0.8); glow(x, y, 8 * k, 0xffffff, 1);
 }
 
@@ -201,12 +209,12 @@ function restore() {
   try { const o = JSON.parse(localStorage.getItem(KEY()) || "null"); if (!o) return; const k = stage.W / o.w; for (const [kind, c0, c1, R, gid, s0, j, f] of o.d) { if (!BRUSH[kind]) continue; const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([(f[i] / 2) * k, (f[i + 1] / 2 - o.h / 2) * k + stage.H / 2]); if (pts.length < 2) continue; add({ id: nextId++, gid, kind, c0, c1, R: R * k, pts, s0, joinA: !!(j & 1), joinB: !!(j & 2), t: 0 }); nextId = Math.max(nextId, gid + 1); if (BRUSH[kind].stamps) want(kind); } } catch {}
 }
 export async function open(o) {
-  opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; cur = held = melting = null; flying = []; rub = false; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts();
+  opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; cur = held = melting = null; flying = []; rub = false; ready = true; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts();
   if (sym && brush === "neon") colour = COLOURS[4]; buildTray(); restore(); paintTray();
 }
 export function close() {
-  if (cur) stop(0); if (melting) { add(melting.s); melting = null; } put(); alive = false; hud.classList.remove("drawing"); all.forEach((s) => dropMesh(s.m)); all.clear(); strokes = []; past = []; flying = []; held = null; pen.drop(); dropSurface(ink); ink = null; halo?.forEach(dropSurface); halo = null; haloKey = ""; stamps.forEach(drop); stamps.clear(); tray = more = null;
+  if (cur) stop(false); if (melting) { add(melting.s); melting = null; } put(); alive = false; hud.classList.remove("drawing"); all.forEach((s) => dropMesh(s.m)); all.clear(); strokes = []; past = []; flying = []; held = null; pen.drop(); dropSurface(ink); ink = null; halo?.forEach(dropSurface); halo = null; haloKey = ""; stamps.forEach(drop); stamps.clear(); tray = more = null;
 }
 /** For the tests. */
 export const debug = () => ({ strokes: strokes.map((s) => ({ kind: s.kind, n: s.pts.length, box: s.box.map((v, i) => Math.round(v + (i % 2 ? s.y : s.x))), len: Math.round(s.len) })), drawing: !!cur, held: !!held, past: past.length, brush, colour, baked });
-export const test = { use: (b, c, z) => { if (b) { brush = b; if (BRUSH[b].stamps) want(b); } if (c != null) colour = c; if (z != null) size = z; paintTray(); }, put: (pts, neat = true) => { start(); cur.pts = even(pts, 5); cur.when = cur.pts.map(() => 0); cur.bx = pts[pts.length - 1][0]; cur.by = pts[pts.length - 1][1]; if (!neat) cur.long = true; stop(0); }, dark: (d) => { dark = d; } };
+export const test = { use: (b, c, z) => { if (b) { brush = b; if (BRUSH[b].stamps) want(b); } if (c != null) colour = c; if (z != null) size = z; paintTray(); }, put: (pts, neat = true) => { start(); way.start(pts.map(([x, y]) => [x, y, 0, true])); const k = quality.neat; quality.neat = neat; stop(false); quality.neat = k; }, dark: (d) => { dark = d; } };

@@ -54,7 +54,6 @@ export function createRobot(root, glCanvas, fx) {
   /* ---------------- setup ---------------- */
   function init() {
     renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     scene = new THREE.Scene();
@@ -73,7 +72,7 @@ export function createRobot(root, glCanvas, fx) {
   }
   function resize() {
     if (!renderer) return;
-    renderer.setSize(view.W, view.H, false);
+    renderer.setPixelRatio(view.dpr); renderer.setSize(view.W, view.H, false);
     camera.aspect = view.W / view.H;
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const dist = Math.max((3.0 / 0.76) / 2 / tan, (2.25 / 0.92) / (2 * tan * camera.aspect));

@@ -30,6 +30,7 @@ fi
 git fetch -q origin main
 git merge-base --is-ancestor origin/main HEAD || { echo "main has work that is not here. Run: git merge origin/main"; exit 1; }
 mapfile -t files < <(git diff --name-only --diff-filter=d origin/main HEAD -- "${APP[@]}")
+mapfile -t changed < <(git diff --name-only --diff-filter=M origin/main HEAD -- "${APP[@]}")
 if [ ${#files[@]} -gt 0 ]; then
   printf '%s\n' "${files[@]}" | grep -qx js/version.js || { echo "The app changed but js/version.js did not, so phones would not load it. Bump the version."; exit 1; }
   node tools/test.js || { echo "Not released."; exit 1; }
@@ -37,8 +38,8 @@ fi
 git push -q origin HEAD:main
 if [ ${#files[@]} -eq 0 ]; then echo "Pushed. The app itself did not change."; exit 0; fi
 
-# once per file: jsDelivr stops answering when the same file is purged again and again
-for f in "${files[@]}"; do curl -fsS --max-time 30 -o /dev/null "$PURGE/$f" || echo "jsDelivr was not refreshed for $f. GitHub Pages is asked first, so that is fine."; done
+# Only files that phones may still have in an old version. Once per file: jsDelivr stops answering when the same file is purged again and again.
+for f in "${changed[@]}"; do curl -fsS --max-time 30 -o /dev/null "$PURGE/$f" || echo "jsDelivr was not refreshed for $f. GitHub Pages is asked first, so that is fine."; done
 reachable || { echo "Pushed. This machine can't open $SITE to confirm it, but phones will get it within minutes."; exit 0; }
 for _ in $(seq 60); do
   old=$(stale "${files[@]}")

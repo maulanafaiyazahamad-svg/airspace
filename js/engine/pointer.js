@@ -4,7 +4,7 @@
 import { hand, view } from "../core.js";
 
 const N = 21, P = Array.from({ length: N }, () => [0, 0]), err = Array.from({ length: N }, () => [0, 0]), prev = Array.from({ length: N }, () => [0, 0]), q = [0, 0];
-let det = 0, was = false, grabN = 0, trail = [], lostT = 0;
+let det = 0, was = false, grabN = 0, trail = [], lastDet = 0;
 export const ptr = {
   on: false, pts: P, seen: 0,              // seen: seconds since the hand came
   x: 0, y: 0,                              // tip of the first finger
@@ -16,16 +16,21 @@ export const ptr = {
   sign: "none", pinch: 0, open: 2,
   grab: false, down: false, up: false,     // down / up are true for one frame
   fist: false,
+  every: 0.05, fresh: false, sure: true,   // seconds between two sightings; a new one came in this frame; its sign is certain
   tipV: 0,                                 // speed of the fingertip
   key: false,
 };
 const PALM = [0, 5, 9, 13, 17];
+/** The last places where the tracker saw the fingertip, oldest first: [x, y, time, the sign it looked like]. */
+export const tips = [];
+/** Where the tracker last saw point i, without any guessing ahead. */
+export const sighted = (i) => hand.pts[i];
 export function resetPointer() { ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; }
 
 export function track(now, dt) {
   ptr.down = ptr.up = false;
   if (!hand.present) {
-    if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; trail = []; }
+    if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; trail = []; tips.length = 0; }
     was = false; return ptr;
   }
   const fresh = !was, moved = hand.detT !== det, k = Math.exp(-dt / 0.042), max = hand.palm * 1.1;
@@ -48,9 +53,11 @@ export function track(now, dt) {
   ptr.sign = hand.sign; ptr.pinch = hand.pinch; ptr.open = hand.open;
 
   // grab: a pinch, or the whole hand closed
-  const fist = hand.sign === "fist" && hand.open < 1.36, want = hand.pinched || fist; ptr.fist = fist;
-  if (want === ptr.grab) grabN = 0;
-  else if (hand.pinched || ++grabN * dt > 0.05) { ptr.grab = want; ptr[want ? "down" : "up"] = true; grabN = 0; }
+  // Pointing or an open hand can look like a pinch for a moment, so those must be seen more than once.
+  const fist = hand.sign === "fist" && hand.open < 1.36, want = fist || hand.pinch > (ptr.grab ? 0.72 : 0.96); ptr.fist = fist;
+  if (moved || fresh) { if (want === ptr.grab) grabN = 0; else if (++grabN >= (!want ? 1 : hand.sign === "point" ? 4 : hand.sign === "open" ? 2 : 1)) { ptr.grab = want; ptr[want ? "down" : "up"] = true; grabN = 0; } }
+  if (moved) { const g = Math.min(0.3, (hand.detT - lastDet) / 1000); if (lastDet && g > 0) ptr.every += (g - ptr.every) * 0.12; lastDet = hand.detT; } ptr.fresh = moved || fresh; ptr.sure = hand._signCand === hand.sign;
+  if (ptr.fresh) { tips.push([hand.pts[8][0], hand.pts[8][1], now, hand._signCand || hand.sign]); if (tips.length > 12) tips.shift(); }
   // a closed hand also counts as pinched, so the fist decides
   const fistK = fist ? 1 : 0; ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
   const px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4;

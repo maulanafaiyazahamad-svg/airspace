@@ -32,7 +32,7 @@ let vao, vbo, spr, blurP, camP, layP, n = 0, tex = null, white, dot, noTex, boun
 export function openStage() {
   if (gl) return gl;
   gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", desynchronized: false });
-  if (!gl) throw new Error("webgl2");
+  if (!gl) throw Object.assign(new Error("webgl2"), { name: "NoGL" });
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); });
   canvas.addEventListener("webglcontextrestored", () => location.replace(location.pathname + "?u=" + Date.now()));
   spr = program(VS, HEAD + `in vec2 uv; in vec4 col; uniform sampler2D s; out vec4 o; void main(){ o=texture(s,uv)*col; }`);

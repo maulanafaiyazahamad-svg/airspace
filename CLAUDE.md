@@ -1,7 +1,8 @@
 # Shahzad
 
-A camera app for Android. The back camera sees the user's hand, and the hand controls three modes: Air Keyboard,
-Robot and Shakti. The code is plain HTML, CSS and JavaScript modules, with no build step.
+A camera app for Android. The camera sees the user's hand, and people write, draw and play in the air. It is for
+everyone: children first, grown-ups too. The code is plain HTML, CSS and JavaScript modules, with no build step and no
+server. The name will change later.
 
 **`main` is live.** The app on the phone loads its code from this repo and reloads itself within minutes of a push.
 Unfinished work goes on a branch named `wip`.
@@ -11,85 +12,119 @@ file.
 
 ## Commands
 
-    node tools/test.js            plays the real app with a scripted hand, in about a minute
+    node tools/test.js            plays the real app with a scripted hand, in about two minutes
     node tools/test.js robot      only the tests with "robot" in the name
-    node tools/test.js --live     the same tests against what phones get now
+    node tools/look.js out.png drawing "await wait(500)"     one picture of a game after running a line of code in it
+    node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
 
-To release a change: edit, bump `js/version.js` ("v26"), commit, run `tools/release.sh`.
+To release a change: edit, bump `js/version.js` ("v27"), commit, run `tools/release.sh`.
 
 The tests save a picture after every step and print where. **Look at the pictures.** They show whether something looks
 good, which no test can. They don't cover a real hand in front of a real camera, speed on a phone, or sound, so say
 that when you report. A new account's network settings may block `maulanafaiyazahamad-svg.github.io`,
 `purge.jsdelivr.net` and `cdn.jsdelivr.net`. A release works without them, only the confirmation is missing.
 
+`tools/README.md` lists the other tools (pictures, letters, voices) and where everything came from.
+
 ## Rules the owner set
 
-- Gestures stay exactly as they are. They have been practised.
-- Show a picture of a new look, as it will be in the app, before it goes live. A sheet of drawings is not enough: a
-  hand design picked from one was disliked once it was in the app, and was undone.
-- It should look dangerous and professional, never like a demo or a cartoon. Original designs only, no film characters.
-- Nothing to read on a mode's screen: no hints, no labels. Text elsewhere is simple Hinglish, without foreign words.
-- `assets/robot/*.png` is the owner's own picture, cut into six parts. Use it unchanged.
-- The robot moves only when the hand moves it: no swaying, no reacting to the phone's tilt.
-- Sound is one big hit, then silence. `laser()` in `robot.js` returns silence on purpose, and `rumble` and `hum` in
-  `core.js` are unused. Leave it so.
-- The name SHAHZAD always appears whole. The app opens on the back camera every time.
+- Smooth comes before pretty. It has to run on a phone with 2 GB of memory, every game on 4 GB, and look richer on a
+  strong phone.
+- So easy that nobody needs an explanation. Nothing to read on a game's screen: no hints, no labels. A game may show what
+  to do without words. Text elsewhere is simple Hinglish, without foreign words.
+- What is written or drawn stays exactly where it is until someone removes it.
+- No magic, spells or superpowers as a theme (Shakti was removed for that in v26). No songs or music. Short sounds and
+  spoken words are fine. One big hit, then silence: `laser()` in `robot.js` returns silence on purpose, and `rumble` and
+  `hum` in `core.js` are unused. Leave it so.
+- It should look professional, never like a demo or a cartoon. Original designs only, no film characters. All pictures,
+  letters and voices are our own or free to use, see `tools/README.md`.
+- Show a picture of a new look, as it will be in the app, before changing something people already use.
+- Robot and Air Keyboard stay as they are, and so do their gestures. They have been practised.
+  `assets/robot/*.png` is the owner's own picture, cut into six parts. Use it unchanged. The robot moves only when the
+  hand moves it.
+- Both cameras: the back one with the phone in the hand, the front one with the phone standing. The app opens on the back
+  camera every time.
+- The name SHAHZAD always appears whole.
 - Updates arrive by themselves. Reinstalling is the last resort.
+- The home screen shows only what works. No "coming soon".
 
-## Gestures
+## What the hand does
 
-| Mode | Hand | What happens |
+| Where | Hand | What happens |
 |---|---|---|
+| Everywhere | fingertip held on a round button, half a second | presses it. Touching the screen works too |
+| Likho (writing) | one finger along the glass letter | fills it with light. Any stroke may come first |
+| | finished letter | lights up, says its word, and a thing pops out. It stays |
+| | pinch or fist on the letter or the thing, let go with a swing | throws it. A thrown letter brings the next one |
+| Drawing, Design | one finger | draws. Rough hearts, rings, stars and so on turn perfect, undo brings back the rough one |
+| | open hand | stops drawing |
+| | pinch on a line / fist on a drawing | picks up the line / everything it touches. Letting go with a swing throws it away |
+| | open hand left and right three times | clears everything |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
-| | fist, held 0.4 s | carries the keyboard |
-| | pinch on the text box | carries the text box |
+| | fist, held 0.4 s / pinch on the text box | carries the keyboard / the text box |
 | | keys ◈ and ◐ | change skin (hacker, clean) and colour |
 | Robot | open, fist, open | bursts, and the screen glass breaks |
-| | point at a limb, 0.25 s | the limb comes off. The chest only sparks |
-| | V | laser, cuts a limb in about half a second |
+| | point at a limb, 0.25 s / V | the limb comes off / laser, cuts a limb in about half a second. The chest only sparks |
 | | pinch a limb / the chest / empty space | rip it off and throw it / move the robot / turn it |
 | | (nothing) | it rebuilds itself 3.6 s after the last break |
-| Shakti | open, fist, open | a charged orb flies off and explodes, and the screen glass breaks |
-| | fist from the start, held | black hole. Opening the hand sets off the supernova |
-| | point / pinch | writes with light / vortex, bursts on release |
-| | V / index and little finger / three fingers | lightning / fire / shield |
 
 ## Code
 
-- `js/core.js`: camera, light meter and torch, MediaPipe tracking with a watchdog that restarts it, the `hand` object,
-  `drawHand`, all sounds. `hand.sign` (open, fist, point, v, rock, three, other) and `hand.pinched` are what the modes
-  read. A sign needs two frames in a row, and the pinch thresholds adapt to each hand.
-- `js/keyboard.js`, `js/robot.js`, `js/power.js` (Shakti): one mode each, with `enter()`, `exit()` and `frame(now)`.
-- `js/glass.js`: `shatterScreen(x, y, power)`, the breaking screen.
-- `js/main.js`: home screen, switching modes, the update check every 30 s. `window.shahzad` holds the modes, and
-  `shahzad.robot.debug()` shows the robot's state.
-- Layers, back to front: camera 0, 3D 1, mode 2, `#fx` drawing 3, top bar 5, glass 6.
+- `js/catalog.js`: everything on the home screen. **A new game** is one file `js/games/<game>.js` with `open(opt)`,
+  `close()`, `frame(now, dt)` and `debug()`, one line in the catalog and a picture `assets/tiles/<id>.webp`
+  (`tools/tiles.js`). Games load only when they are opened.
+- `js/main.js`: opens and closes games, the drawing loop, the update check every 30 s. `window.shahzad` holds the running
+  game and the hand for the tests.
+- `js/core.js`: camera, light meter and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
+  watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly.
+- `js/engine/`: what the games share.
+  - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist.
+  - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
+    and shadows. `fingers()` puts the real fingers in front of a thing that is held.
+  - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
+  - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
+  - `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
+- `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`.
+- `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
+- `assets/`: `things/` objects, `voice/` one mp3 and one index per pack, `letters.json` the letters as pen strokes.
+  `assets.js` keeps them on the phone. **A changed file needs a new name or a higher `PACK` there**, or phones keep the old.
+- Layers, back to front: camera 0, stage or 3D 1, mode 2, `#fx` drawing 3, buttons and top bar 5, glass 6.
 - `gallery.html`: old robot designs. The app doesn't use it.
-- `android/`: a WebView around the site. It tries GitHub Pages, then jsDelivr, then raw GitHub, then its own last copy.
-  `vendor/`, `icons/` and the hand model always come from inside the APK, so changing those needs a new APK.
 
 `window.__hand.inject(pose)` feeds a hand pose through the same path as the camera. With `window.__demo = true` the real
 tracker isn't loaded. `tools/test.js` has ready-made poses.
+
+## The Android app around it
+
+`android/` is a WebView around the site. It tries GitHub Pages, then jsDelivr, then raw GitHub, then its own last copy.
+
+- `vendor/`, `icons/` and the hand model always come from inside the APK, so changing those needs a new APK. New libraries
+  and fonts go into `assets/`.
+- It gives webp and mp3 files no type, so load them through `assets.js`. It has no file saving, no sharing, no
+  `speechSynthesis`, and the screen stays upright. Those wait for a new APK.
+- `Shahzad.apk` is version 4.0. The key that signed it is lost, so a new APK can't update the installed one: the owner
+  would have to uninstall and install once. If it must be: make a new key, pass it with `SHAHZAD_KEYSTORE` and
+  `SHAHZAD_KEY_PASS` (never rely on the password in `build.gradle`, it is public), give the owner the key file and password
+  to keep, raise `versionCode`, and add `../assets` to the copy line in `android/build-apk.sh`, because the pictures are not
+  inside the APK today. The Android SDK isn't installed on cloud machines.
 
 ## Mistakes already made once
 
 - `const blast = <element>` in `robot.js` hid the imported `blast()`, and the robot didn't break for five versions. The
   sound is imported as `blastSound`.
-- An error inside `frame()` stops the drawing loop for good. The robot returns early until its pictures have loaded.
 - A pointing hand counted as a fist and set off the burst. Test `hand.sign`, not how many fingers are curled.
 - The tracker often loses a fist seen from behind. That is why "open, gone, open" within 2 seconds also bursts.
-- Closing an open hand made an orb instead of a black hole. The orb goes back to 0 when the hand leaves.
-- A gradient per particle was slow on the phone. Particles are cached sprites with fixed limits, and Shakti draws at 1x.
+- A pointing or open hand can read as pinched for a moment. `ptr.grab` waits for it to be seen more than once.
+- On a cheap phone the finger is seen about 10 times a second. Straight lines between the sightings turned a heart into a
+  polygon, so lines go through `pen.js`. Test with few sightings, not only with the smooth scripted hand.
+- After choosing a colour in the air, the way from the button to the paper was drawn too. The finger has to rest first.
+- Working out a whole line again on every frame got slower the longer it was. `growing()` in `ink.js` only does the end.
+- A deleted mesh that was drawn again showed garbage on the whole screen. Set it to null where it is dropped.
+- Light that is added on light burns out to white. `DIM` and `layLight` in `gl.js` keep the colour.
+- A gradient per particle was slow on the phone. Particles are sprites with fixed limits.
 - A minimum frame rate in the camera request makes some cameras fail.
 - Repeated jsDelivr purges get this machine blocked for a while (HTTP 429). `release.sh` purges each file once.
-
-## The APK
-
-`Shahzad.apk` is version 4.0. The key that signed it is lost, so a new APK can't update the installed one: the owner
-would have to uninstall and install once. Avoid it unless something in `android/`, `vendor/` or the model must change.
-If it must: make a new key, pass it with `SHAHZAD_KEYSTORE` and `SHAHZAD_KEY_PASS` (never rely on the password in
-`build.gradle`, it is public), give the owner the key file and password to keep, raise `versionCode`, and add
-`../assets` to the copy line in `android/build-apk.sh`, because the robot's pictures are not inside the APK today. The
-Android SDK isn't installed on cloud machines.
+- The tracker misreads the back of the rendered hand in `tools/art` when it points: it puts the fingertip too low. The palm
+  side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.
