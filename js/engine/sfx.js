@@ -46,3 +46,7 @@ export function tap(n, v = 1) {
 export function squeak() { const t = T(); if (t < 0) return; const f = noise(t + 0.02, 0.13, "bandpass", 1150, 14, 0.9, 0.02); f?.frequency?.exponentialRampToValueAtTime(1750, t + 0.13); }
 /** air leaving a balloon */
 export function phuss() { const t = T(); if (t < 0) return; const f = noise(t, 0.34, "bandpass", 3400, 1.2, 0.5, 0.01); f?.frequency?.exponentialRampToValueAtTime(1500, t + 0.32); }
+/** the machine lets a ball go */
+export function thup() { const t = T(); if (t < 0) return; thump(t, 260, 90, 0.07, 0.45); noise(t, 0.05, "bandpass", 900, 1, 0.35, 0.002); }
+/** stumps and bails knocked over: wood on wood, a few times, then quiet */
+export function wicket() { const t = T(); if (t < 0) return; [0, 0.05, 0.13, 0.24, 0.42, 0.55].forEach((d, i) => { const f = rnd(0.8, 1.5), v = [1, 0.8, 0.6, 0.45, 0.3, 0.2][i]; thump(t + d, 620 * f, 330 * f, 0.05, 0.75 * v); noise(t + d, 0.02, "bandpass", 2100 * f, 3, 0.8 * v, 0.0008); }); }

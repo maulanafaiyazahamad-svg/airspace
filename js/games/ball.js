@@ -1,9 +1,9 @@
 // Ball Uchhalo: keep the ball in the air with the hand, the voice counts. The balloon gets bigger with every touch and bursts
 // at ten, the next ball falls out of it. Every ten brings another ball, after the last kind two fly at once. A ball that
 // falls bounces and hops up again by itself: the count starts anew, nothing else is lost.
-import { stage, begin, end, room, draw, quad, glow, shade, line, drop, pic, region, paint, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, quad, glow, shade, line, drop, pic, region, paint } from "../engine/gl.js";
+import { openScore, closeScore, number, crownAt } from "../engine/score.js";
 import { ptr } from "../engine/pointer.js";
-import { quality } from "../engine/quality.js";
 import { solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
 import { burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import * as sfx from "../engine/sfx.js";
@@ -14,7 +14,7 @@ import { buzz } from "../core.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 const DYES = [0xff2338, 0x2a8bff, 0xffb400, 0x22c65b, 0xff4fa8, 0x9b4dff], PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KEY = "shahzad.best.ball", KNOWS = "shahzad.knows.ball";
-let O = null, digits = null, crown = null, ring = null, alive = false, W = 0, H = 0, U = 1, G = 1250, floor = 0, time = 0, real = 0;
+let O = null, ring = null, alive = false, W = 0, H = 0, U = 1, G = 1250, floor = 0, time = 0, real = 0;
 let balls = [], rings = [], count = 0, best = 0, kind = 0, pace = 1, slow = 0, pop = 0, fallen = null, medal = null, waiting = true, idle = 0, shows = false, later = [], drops = 0, hops = 0, record = 0, newBest = false;
 const was = { on: false, lost: 9, p: Array.from({ length: 6 }, () => [0, 0]) };
 
@@ -114,10 +114,6 @@ function sway(o, dt) {
 /* ---------- drawing ---------- */
 const M = new Float32Array(9);
 function squeezed(o) { if (Math.abs(o.sq) < 0.004) return o.R; const s = 1 + o.sq, p = 1 / Math.sqrt(s), x = o.dx, y = -o.dy; for (let i = 0; i < 9; i += 3) { const d = (o.R[i] * x + o.R[i + 1] * y) * (s - p); M[i] = o.R[i] * p + x * d; M[i + 1] = o.R[i + 1] * p + y * d; M[i + 2] = o.R[i + 2] * p; } return M; }
-function number(n, x, y, size, a, rot = 0, rgb = 0xffffff) {
-  const s = String(n), z = size / digits.h; let w = 0; for (const c of s) w += digits.d[c].adv; let px = -w / 2; const c = Math.cos(rot), q = Math.sin(rot);
-  for (const ch of s) { const d = digits.d[ch], m = (px + d.adv / 2) * z; draw(d.r, x + m * c, y + m * q, d.r.w * z, d.r.h * z, rot, a, rgb); px += d.adv; }
-}
 const lights = [];
 export function frame(t, dt) {
   real = Math.min(dt, 0.05); time += real; begin(t); if (!O) { end(); return; }
@@ -125,9 +121,9 @@ export function frame(t, dt) {
   for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { say(later[i][1]); later.splice(i, 1); }
   const b = balls[0]; lights.length = 0; lights.push([W * 0.25, H * 0.06, H * 0.5, 0xfff0d6, 0.45], [b.x, b.y, 190 * U, 0xffffff, 0.24]); room(0.46, lights);
   // the count, big and quiet behind the ball
-  pop = Math.max(0, pop - real * 3.2); if (count) { const k = (count > 99 ? 0.74 : 1) * (1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop); number(count, W / 2, H * 0.4, 230 * U * k, 0.34 + 0.5 * pop); if (newBest) draw(crown, W / 2, H * 0.4 - 128 * U, 92 * U, (92 * U * crown.h) / crown.w, Math.sin(time * 3) * 0.05); }
+  pop = Math.max(0, pop - real * 3.2); if (count) { const k = (count > 99 ? 0.74 : 1) * (1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop); number(count, W / 2, H * 0.4, 230 * U * k, 0.34 + 0.5 * pop); if (newBest) crownAt(W / 2, H * 0.4 - 128 * U, 92 * U, Math.sin(time * 3) * 0.05); }
   if (fallen) { const f = fallen; f.t += real; f.vy += 1500 * U * real; f.y += f.vy * real; number(f.n, f.x, f.y, 230 * U, clamp(0.8 - f.t * 0.7, 0, 1), f.a * f.t * 1.6); if (f.t > 1.1) fallen = null; }
-  if (medal && !count) { const m = medal; m.t += real; const k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((2.6 - m.t) * 3, 0, 1); if (a <= 0) medal = null; else { const y = H * 0.36; if (m.gold) glow(W / 2, y, 190 * U * k, 0xffb21c, 0.5 * a); draw(crown, W / 2, y - 62 * U, 104 * U * k, (104 * U * k * crown.h) / crown.w, 0, a); number(m.n, W / 2, y + 34 * U, 116 * U * k, a, 0, 0xffe08a); } } else if (count) medal = null;
+  if (medal && !count) { const m = medal; m.t += real; const k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((2.6 - m.t) * 3, 0, 1); if (a <= 0) medal = null; else { const y = H * 0.36; if (m.gold) glow(W / 2, y, 190 * U * k, 0xffb21c, 0.5 * a); crownAt(W / 2, y - 62 * U, 104 * U * k, 0, a); number(m.n, W / 2, y + 34 * U, 116 * U * k, a, 0, 0xffe08a); } } else if (count) medal = null;
   for (const o of balls) { const h = clamp((floor - o.y) / H, 0, 1), r = radius(o); shade(o.x, floor + 2 * U, r * (1.5 - 0.5 * h), r * (0.24 - 0.06 * h), 0.62 * (1 - h) ** 1.3 + 0.1); }
   for (const o of balls) trail(o);
   for (const o of balls) if (o.string) thread(o.string);
@@ -150,18 +146,14 @@ function teach() {
 
 /* ---------- screen ---------- */
 function pictures() {
-  const px = 200, k = Math.min(2, (devicePixelRatio || 1)) * (quality.level < 2 ? 0.6 : 1), m = document.createElement("canvas").getContext("2d"), font = `700 ${px * k}px Baloo, Geist, sans-serif`; m.font = font; const wide = [...Array(10)].map((_, i) => m.measureText(String(i)).width), pad = 14 * k, cw = Math.ceil(Math.max(...wide) + pad * 2), ch = Math.ceil(px * k * 0.86);
-  const s = region(paint(cw * 5, ch * 2, (c) => { c.font = font; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 9 * k; for (let i = 0; i < 10; i++) c.fillText(String(i), (i % 5) * cw + cw / 2, ((i / 5) | 0) * ch + ch * 0.8); }), { mip: true });
-  digits = { all: s, h: ch, d: {} }; for (let i = 0; i < 10; i++) digits.d[i] = { r: cut(s, (i % 5) * cw, ((i / 5) | 0) * ch, cw, ch), adv: wide[i] - 2 * k };
-  crown = region(paint(192, 132, (c) => { const g = c.createLinearGradient(0, 10, 0, 124); g.addColorStop(0, "#fff3b8"); g.addColorStop(0.35, "#ffd24a"); g.addColorStop(0.75, "#f09a12"); g.addColorStop(1, "#b86a06"); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 7; c.fillStyle = g; c.beginPath(); c.moveTo(26, 118); c.lineTo(14, 44); c.quadraticCurveTo(40, 74, 58, 66); c.quadraticCurveTo(80, 52, 96, 18); c.quadraticCurveTo(112, 52, 134, 66); c.quadraticCurveTo(152, 74, 178, 44); c.lineTo(166, 118); c.quadraticCurveTo(96, 130, 26, 118); c.fill(); c.shadowBlur = 0; for (const [x, y, r] of [[14, 38, 9], [96, 14, 11], [178, 38, 9]]) { const q = c.createRadialGradient(x - r * 0.3, y - r * 0.4, 1, x, y, r); q.addColorStop(0, "#fffbe0"); q.addColorStop(0.5, "#ffcf3e"); q.addColorStop(1, "#c27808"); c.fillStyle = q; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.fillStyle = "rgba(120,60,0,.35)"; c.beginPath(); c.moveTo(27, 104); c.quadraticCurveTo(96, 116, 165, 104); c.lineTo(166, 109); c.quadraticCurveTo(96, 121, 26, 109); c.fill(); for (const [x, y, r, h] of [[96, 88, 10, "#e8233c"], [58, 90, 7, "#1f86ff"], [134, 90, 7, "#1f86ff"]]) { const q = c.createRadialGradient(x - r * 0.35, y - r * 0.4, 0.5, x, y, r); q.addColorStop(0, "#fff"); q.addColorStop(0.35, h); q.addColorStop(1, "#22060a"); c.fillStyle = q; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }), { mip: true });
   ring = region(paint(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 40, 64, 64, 63); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.72, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }), { mip: true });
 }
 export async function open() {
   alive = true; time = count = kind = drops = hops = pop = idle = taught = slow = 0; pace = 1; rings = []; later = []; fallen = medal = null; newBest = false; waiting = true; was.on = false; was.lost = 9; clearParts(); balls = []; best = record = 0; shows = true;
   try { best = record = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); loadVoice("gino"); loadVoice("ball"); loadVoice("wah");
-  const o = await loadBalls(() => alive); if (!alive || !o) { dropBalls(o); return; } O = o; W = 0; layout(); pictures(); balls = [make("gubbara", W / 2, -90 * U)];
+  const o = await loadBalls(() => alive); if (!alive || !o) { dropBalls(o); return; } O = o; W = 0; layout(); openScore(); pictures(); balls = [make("gubbara", W / 2, -90 * U)];
 }
-export function close() { alive = false; hush(); clearParts(); if (best > 4) try { localStorage.setItem(KEY, String(best)); } catch {} dropBalls(O); O = null; for (const r of [digits?.all, crown, ring]) drop(r); digits = crown = ring = null; dropDemo(); balls = []; rings = []; later = []; }
+export function close() { alive = false; hush(); clearParts(); if (best > 4) try { localStorage.setItem(KEY, String(best)); } catch {} dropBalls(O); O = null; drop(ring); ring = null; closeScore(); dropDemo(); balls = []; rings = []; later = []; }
 export function resize() { if (O) layout(); }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!O, balls: balls.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(radius(o)), Math.round(o.vy), !!o.low]), count, best, kind, waiting, pace: +pace.toFixed(2) });

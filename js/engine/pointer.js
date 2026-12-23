@@ -1,7 +1,7 @@
 // The hand as games use it. The tracker sees the hand 10 to 60 times a second; this keeps every
 // point moving smoothly on every drawn frame in between, and hides the small jump when a new
 // measurement arrives. It also turns "pinch" and "fist" into one thing a small child can do: grab.
-import { hand, view } from "../core.js";
+import { hand, view, video } from "../core.js";
 
 const N = 21, P = Array.from({ length: N }, () => [0, 0]), err = Array.from({ length: N }, () => [0, 0]), prev = Array.from({ length: N }, () => [0, 0]), q = [0, 0];
 let palmAt = null, lastV = 0, det = 0, was = false, grabN = 0, trail = [], lastDet = 0;
@@ -20,13 +20,14 @@ export const ptr = {
   tipV: 0,                                 // speed of the fingertip
   slap: 0, svx: 0, svy: 0,                 // speed of the whole hand as really seen: high only if it was fast in two sightings in a row
   key: false,
+  palm: 1,                                 // which side of the hand the camera sees: 1 the palm, -1 the back, in between while it turns
 };
 const PALM = [0, 5, 9, 13, 17];
 /** The last places where the tracker saw the fingertip, oldest first: [x, y, time, the sign it looked like]. */
 export const tips = [];
 /** Where the tracker last saw point i, without any guessing ahead. */
 export const sighted = (i) => hand.pts[i];
-export function resetPointer() { ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; }
+export function resetPointer() { tone = null; ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; }
 
 export function track(now, dt) {
   ptr.down = ptr.up = false;
@@ -52,6 +53,8 @@ export function track(now, dt) {
   const dx = P[9][0] - P[0][0], dy = P[9][1] - P[0][1], size = Math.hypot(dx, dy) || 1;
   ptr.size = fresh ? size : ptr.size + (size - ptr.size) * Math.min(1, dt * 10); ptr.angle = Math.atan2(dy, dx);
   ptr.sign = hand.sign; ptr.pinch = hand.pinch; ptr.open = hand.open;
+  const turn = ((P[5][0] - P[0][0]) * (P[17][1] - P[0][1]) - (P[5][1] - P[0][1]) * (P[17][0] - P[0][0])) / (size * size), seenAs = hand.side ? Math.max(-1, Math.min(1, turn * 4 * (hand.side === "Right" ? -1 : 1) * (view.facing === "user" ? -1 : 1))) : 1;
+  ptr.palm = fresh ? seenAs : ptr.palm + (seenAs - ptr.palm) * Math.min(1, dt * 7);
 
   // grab: a pinch, or the whole hand closed
   // Pointing or an open hand can look like a pinch for a moment, so those must be seen more than once.
@@ -70,6 +73,7 @@ export function track(now, dt) {
   ptr.gx = px + (kx - px) * ptr._f; ptr.gy = py + (ky - py) * ptr._f;
   trail.push(now, ptr.gx, ptr.gy); while (trail.length > 6 && now - trail[0] > 90) trail.splice(0, 3);
   const span = (now - trail[0]) / 1000; if (span > 0.02) { ptr.vx = (ptr.gx - trail[1]) / span; ptr.vy = (ptr.gy - trail[2]) / span; } else ptr.vx = ptr.vy = 0;
+  measure(now);
   // a throw: the hand opens a little after its fastest moment, so the fastest moment is remembered for a while
   const fade = Math.exp(-dt / 0.16); ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
   return ptr;
@@ -80,12 +84,28 @@ const W = 0.105;                                      // half a finger's width, 
 const bone = (a, b, r0 = 1, r1 = 1) => [P[a][0], P[a][1], P[b][0], P[b][1], W * ptr.size * r0, W * ptr.size * r1];
 const skin = new Float32Array(10);                    // five places in the middle of the hand, where its colour is taken from
 function skinAt() { const c = [ptr.cx, ptr.cy], to = (n, i, k) => { skin[n] = c[0] + (P[i][0] - c[0]) * k; skin[n + 1] = c[1] + (P[i][1] - c[1]) * k; }; to(0, 0, 0); to(2, 9, 0.5); to(4, 5, 0.45); to(6, 17, 0.45); to(8, 0, 0.4); return skin; }
+// The colour of the player's hand, measured while it is still. A fast hand is never exactly where it was seen, and then the
+// five places lie on the wall behind it. Only measured while a game shows the hand in front of something.
+const pad = document.createElement("canvas"), PW = 36, PH = 64; pad.width = PW; pad.height = PH; let ink = null, tone = null, toneT = 0, asked = 0;
+function measure(now) {
+  if (now < toneT || now - asked > 3000 || ptr.seen < 0.2 || Math.hypot(ptr.cvx, ptr.cvy) > view.W * 0.35 || !video.videoWidth) return; toneT = now + 400;
+  const vw = video.videoWidth, vh = video.videoHeight, k = Math.max(view.W / vw, view.H / vh), w = view.W / k, h = view.H / k; let d;
+  try { ink ||= pad.getContext("2d", { willReadFrequently: true }); ink.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, PW, PH); d = ink.getImageData(0, 0, PW, PH).data; } catch { return; }
+  const at = skinAt(), c = [0, 0, 0], all = []; for (let i = 0; i < 10; i += 2) { let x = Math.floor((at[i] / view.W) * PW); const y = Math.floor((at[i + 1] / view.H) * PH); if (view.facing === "user") x = PW - 1 - x; if (x < 0 || y < 0 || x >= PW || y >= PH) return; const o = (y * PW + x) * 4, q = [d[o] / 255, d[o + 1] / 255, d[o + 2] / 255]; all.push(q); for (let j = 0; j < 3; j++) c[j] += q[j] / 5; }
+  const hue = (q) => { const n = q[0] + q[1] + q[2] + 0.03; return [q[0] / n, q[1] / n]; }, m = hue(c); for (const q of all) { const p = hue(q); if (Math.hypot(p[0] - m[0], p[1] - m[1]) > 0.06) return; }      // not all of them on the hand
+  tone = tone ? tone.map((v, j) => v + (c[j] - v) * 0.5) : c; toneT = now + 2200;
+}
 /** The fingers that hold something: thumb and first finger, a little past their tips, or all of them for a fist. */
 export function holding() {
   const over = (a, b, k) => { const s = bone(a, b, 1.4, 1.3); s[2] += (s[2] - s[0]) * k; s[3] += (s[3] - s[1]) * k; return s; };
   const all = ptr._f > 0.5 ? [bone(5, 6, 1.4, 1.4), bone(6, 7, 1.4, 1.4), over(7, 8, 0.1), bone(9, 10, 1.4, 1.4), bone(10, 11, 1.4, 1.4), over(11, 12, 0.1), bone(13, 14, 1.4, 1.4), bone(14, 15, 1.4, 1.4), over(15, 16, 0.1), bone(17, 18, 1.3, 1.3), bone(18, 19, 1.3, 1.3), over(19, 20, 0.1), bone(2, 3, 1.5, 1.4), over(3, 4, 0.2)]
     : [bone(6, 7, 1.4, 1.4), over(7, 8, 0.32), bone(2, 3, 1.5, 1.4), over(3, 4, 0.3)];
-  all.skin = skinAt(); all.a = Math.max(0, Math.min(1, 1.7 - Math.hypot(ptr.vx, ptr.vy) / (view.W * 2.4))); return all;    // a hand that rushes by is not where it was seen
+  asked = performance.now(); all.tone = tone; all.skin = skinAt(); all.a = Math.max(0, Math.min(1, 1.7 - Math.hypot(ptr.vx, ptr.vy) / (view.W * 2.4))); return all;    // a hand that rushes by is not where it was seen
+}
+/** The whole hand, to show it in front of a picture that covers the room. */
+export function whole() {
+  const all = []; for (const [a, b] of BONES) all.push(a === 0 || (a >= 5 && b >= 9 && b - a === 4) ? bone(a, b, 2.5, 2.3) : bone(a, b, 1.35, 1.25));
+  const x = P[0][0] - P[9][0], y = P[0][1] - P[9][1]; all.push([P[0][0], P[0][1], P[0][0] + x * 0.5, P[0][1] + y * 0.5, W * ptr.size * 2.4, W * ptr.size * 2.3]); const v = Math.hypot(ptr.cvx, ptr.cvy) / view.W; asked = performance.now(); all.tone = tone; all.skin = skinAt(); all.core = Math.max(0, 1 - v * 2); all.a = Math.max(0, Math.min(1, 1.7 - v / 2.4)); return all;
 }
 /** Where the middle of a held thing of this height belongs: beyond the fingertips, so that they cover only its edge. */
 export function grip(h, out = [0, 0]) { const dx = ptr.gx - ptr.cx, dy = ptr.gy - ptr.cy, d = Math.hypot(dx, dy) || 1, k = (h * (0.21 + 0.2 * (ptr._f || 0))) / d; out[0] = ptr.gx + dx * k; out[1] = ptr.gy + dy * k; return out; }

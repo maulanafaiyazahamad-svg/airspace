@@ -45,7 +45,7 @@ function handDriver(POSES, ANCHOR) {
     const p = POSES[cur.name], a = ANCHOR[cur.name] || [8, -90];
     return { pinch: 0, pinched: false, ...p, ext: p.ext.map(Boolean), pts: p.pts.map(([x, y]) => [cur.x + (x - a[0]) * S, cur.y + (y - a[1]) * S]) };
   };
-  const send = () => { if (window.__hand) window.__hand.inject(cur && pose()); };
+  const send = () => { if (window.__hand && !window.__quiet) window.__hand.inject(cur && pose()); };       // film.js sets __quiet and moves the hand itself
   setInterval(send, 30);
   // resolves once the app has drawn with the new pose, however slow this machine is
   window.__show = (name, x, y) => new Promise((done) => { cur = name ? { name, x, y } : null; send(); requestAnimationFrame(() => requestAnimationFrame(() => done())); });

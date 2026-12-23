@@ -16,6 +16,7 @@ export const SECTIONS = [
     { id: "aam", name: "Aam Todo", game: "aam", wide: true },
     { id: "phal", name: "Phal Kaato", game: "phal", wide: true },
     { id: "ball", name: "Ball Uchhalo", game: "ball", wide: true },
+    { id: "cricket", name: "Cricket", game: "cricket", wide: true },
     { id: "robot", name: "Robot", mode: "robot" },
     { id: "kb", name: "Air Keyboard", mode: "kb" },
   ] },

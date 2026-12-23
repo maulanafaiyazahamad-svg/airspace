@@ -42,15 +42,18 @@ export function openStage() {
       c+=2.*(texture(s,uv+px)+texture(s,uv-px)+texture(s,uv+vec2(px.x,-px.y))+texture(s,uv+vec2(-px.x,px.y))); o=c/12.*up; } }`);
   layP = program(FULL, HEAD + `in vec2 uv; uniform sampler2D s; uniform float g; out vec4 o; void main(){ vec3 c=texture(s,vec2(uv.x,1.-uv.y)).rgb*g; float m=max(c.r,max(c.g,c.b)); o=vec4(m>.001?c*(1.-exp(-m))/m:c,0.); }`);
   // The camera's own pixels, inside capsules laid along finger bones: a = one bone (x0 y0 x1 y1), r = radii. Only what has the
-  // colour of the hand is shown (sk = places in the middle of the hand), because a fast hand is never exactly where it was seen.
-  camP = program(HEAD + `uniform vec4 view, a, cam; uniform vec3 r; uniform vec2 sk[5]; uniform sampler2D s; out vec2 q; out vec2 uv; flat out vec3 skin;
-    void main(){ vec2 d=a.zw-a.xy; float L=max(length(d),.001); d/=L; vec2 m=vec2(-d.y,d.x); float R=max(r.x,r.y)+r.z; skin=vec3(0.); for(int i=0;i<5;i++) skin+=textureLod(s,sk[i]*cam.xy+cam.zw,0.).rgb*.2;
+  // colour of the hand is shown (own = as measured, else from sk = places in the middle of the hand), because a fast hand is never exactly where it was seen.
+  camP = program(HEAD + `uniform vec4 view, a, cam, own; uniform vec3 r; uniform vec2 sk[5]; uniform sampler2D s; out vec2 q; out vec2 uv; flat out vec3 skin;
+    void main(){ vec2 d=a.zw-a.xy; float L=max(length(d),.001); d/=L; vec2 m=vec2(-d.y,d.x); float R=max(r.x,r.y)+r.z; skin=vec3(0.); for(int i=0;i<5;i++) skin+=textureLod(s,sk[i]*cam.xy+cam.zw,0.).rgb*.2; skin=mix(skin,own.rgb,own.a);
       vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); q=mix(a.xy-d*R,a.zw+d*R,k.x)+m*R*(k.y*2.-1.); uv=q*cam.xy+cam.zw; gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`,
-    HEAD + `in vec2 q; in vec2 uv; flat in vec3 skin; uniform vec4 a, cam; uniform vec3 r, clip; uniform float dim, al; uniform sampler2D s; out vec4 o;
+    HEAD + `in vec2 q; in vec2 uv; flat in vec3 skin; uniform vec4 a, cam; uniform vec3 r, clip; uniform float dim, al, core; uniform sampler2D s; out vec4 o;
     void main(){ vec2 p=q-a.xy, d=a.zw-a.xy; float h=clamp(dot(p,d)/max(dot(d,d),.001),0.,1.); float e=length(p-d*h)-mix(r.x,r.y,h); vec3 c=texture(s,uv).rgb;
       vec2 g=1.6*abs(cam.xy); vec3 n=(c+texture(s,uv+g).rgb+texture(s,uv-g).rgb+texture(s,uv+vec2(g.x,-g.y)).rgb+texture(s,uv+vec2(-g.x,g.y)).rgb)*.2;
-      vec3 w=vec3(.3,.6,.1); float far=length(n.rg/(n.r+n.g+n.b+.03)-skin.rg/(skin.r+skin.g+skin.b+.03)), lum=abs(log((dot(n,w)+.05)/(dot(skin,w)+.05)));
-      float m=(1.-smoothstep(-r.z,r.z*.35,e))*(1.-smoothstep(.04,.075,far))*(1.-smoothstep(.75,1.15,lum))*(1.-smoothstep(clip.z*.9,clip.z,distance(q,clip.xy)))*al; o=vec4(c*(1.-dim)*m,m); }`);
+      vec3 w=vec3(.3,.6,.1); float far=length(n.rg/(n.r+n.g+n.b+.03)-skin.rg/(skin.r+skin.g+skin.b+.03));
+      float R=mix(r.x,r.y,h), L=log((dot(n,w)+.05)/(dot(skin,w)+.05)), is=(1.-smoothstep(.04,.075,far))*(1.-smoothstep(.75,1.15,abs(L)));
+      vec2 dc=n.rg/(n.r+n.g+n.b+.03)-skin.rg/(skin.r+skin.g+skin.b+.03); float dk=smoothstep(.3,1.,-L); if(dc.x>0.) dc.x*=1.-.75*dk; if(dc.y<0.) dc.y*=1.-.6*dk;      // the folds between fingers are darker and redder
+      is=mix(is,(1.-smoothstep(.09,.15,length(dc)))*(1.-smoothstep(.8,1.2,L))*smoothstep(-2.4,-1.8,L),core*(1.-smoothstep(-R*.72,-R*.34,e)));
+      float m=(1.-smoothstep(-r.z,r.z*.35,e))*is*(1.-smoothstep(clip.z*.9,clip.z,distance(q,clip.xy)))*al; o=vec4(c*(1.-dim)*m,m); }`);
   vao = gl.createVertexArray(); gl.bindVertexArray(vao); vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, mem.byteLength, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 8);
@@ -135,6 +138,12 @@ export function quad(r, x0, y0, x1, y1, x2, y2, x3, y3, a = 1, rgb = 0xffffff, l
   if (r.t !== tex || n === MAX) { flush(); tex = r.t; }
   const c = colour(rgb, a, light), o = n * 4 * WORDS;
   vertex(o, x0, y0, u0, v0, c); vertex(o + 5, x1, y1, u1, v0, c); vertex(o + 10, x2, y2, u0, v1, c); vertex(o + 15, x3, y3, u1, v1, c); n++;
+}
+/** The same, but fading: a0 at the first end (corners 0 and 2), a1 at the other. For the trail behind something fast. */
+export function strip(r, x0, y0, x1, y1, x2, y2, x3, y3, a0, a1, rgb = 0xffffff, light = 0, u0 = r.u0, v0 = r.v0, u1 = r.u1, v1 = r.v1) {
+  if (r.t !== tex || n === MAX) { flush(); tex = r.t; }
+  const c = colour(rgb, a0, light), d = colour(rgb, a1, light), o = n * 4 * WORDS;
+  vertex(o, x0, y0, u0, v0, c); vertex(o + 5, x1, y1, u1, v0, d); vertex(o + 10, x2, y2, u0, v1, c); vertex(o + 15, x3, y3, u1, v1, d); n++;
 }
 export const glow = (x, y, r, rgb, a = 1) => draw(dot, x, y, r * 2, r * 2, 0, target?.light ? a * DIM : a, rgb, 1);
 export const shade = (x, y, rx, ry, a = 0.4) => draw(dot, x, y, rx * 2, ry * 2, 0, a, 0, 0);
@@ -235,8 +244,8 @@ export function fingers(bones, clip = null, soft = 5) {
   if (!quality.fingers || !bones.length || bones.a === 0) return; flush();
   if (!cameraFrame()) return; let d = stage.dim;
   if (lit) { let x = 0, y = 0; for (const b of bones) { x += b[2]; y += b[3]; } d = darkAt(x / bones.length, y / bones.length); }
-  gl.useProgram(camP.p); gl.bindVertexArray(noTex); viewUniform(camP.u.view); gl.uniform4f(camP.u.cam, cam.sx, cam.sy, cam.ox, cam.oy); gl.uniform1f(camP.u.dim, d); gl.uniform1f(camP.u.al, bones.a ?? 1);
-  gl.uniform2fv(camP.u.sk, bones.skin); if (clip) gl.uniform3f(camP.u.clip, clip[0], clip[1], clip[2]); else gl.uniform3f(camP.u.clip, 0, 0, 1e6);
+  gl.useProgram(camP.p); gl.bindVertexArray(noTex); viewUniform(camP.u.view); gl.uniform4f(camP.u.cam, cam.sx, cam.sy, cam.ox, cam.oy); gl.uniform1f(camP.u.dim, d); gl.uniform1f(camP.u.al, bones.a ?? 1); gl.uniform1f(camP.u.core, bones.core || 0);
+  gl.uniform2fv(camP.u.sk, bones.skin); const own = bones.tone; if (own) gl.uniform4f(camP.u.own, own[0], own[1], own[2], 1); else gl.uniform4f(camP.u.own, 0, 0, 0, 0); if (clip) gl.uniform3f(camP.u.clip, clip[0], clip[1], clip[2]); else gl.uniform3f(camP.u.clip, 0, 0, 1e6);
   for (const b of bones) { gl.uniform4f(camP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(camP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   forget();
 }

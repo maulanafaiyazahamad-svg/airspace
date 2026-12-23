@@ -85,3 +85,55 @@ def tokri():
         for o in b+f: o.hide_render=o in off
         shoot(f'{OUT}/{name}.png')
     return None
+
+# ---------- cricket ----------
+def strip(pts,mat,y=-.0345,t=.0012):                 # a flat sticker in front of the bat's face: pts = corners (x, z)
+    o=mesh([(x,y,z) for x,z in pts],[tuple(range(len(pts)))],mat,smooth=False); s=o.modifiers.new('k','SOLIDIFY'); s.thickness=t; return o
+@obj
+def balla():
+    """the bat, handle up, its face towards us"""
+    wood=M(0xecd0a0,.42,coat=.25,mix=(0xd3a767,7,1.3,(16,1,.55)),bump=(60,.05)); n,m=46,14; vs=[]; fs=[]; L=.63; z0=-.5
+    for i in range(n+1):
+        t=i/n; z=z0+L*t; w=.088*(1-.05*t)
+        if t<.05: w*=.72+.28*math.sin(pi/2*t/.05)
+        if t>.86: k=(t-.86)/.14; w=w*(1-k**1.7)+.030*k**1.7
+        for j in range(m): 
+            a=2*pi*j/m; c,s=math.cos(a),math.sin(a); x=w*math.copysign(abs(c)**.45,c); sp=.030+.030*math.exp(-((t-.32)/.24)**2)*(1-min(1,abs(x)/.088))        # a thick back, thickest where the ball is hit
+            y=-.032*abs(s)**.35 if s<0 else sp*abs(s)**.5; 
+            if t>.86: k=(t-.86)/.14; y*=1-.25*k
+            if t<.04: y*=.7+.3*t/.04
+            vs.append((x,y,z))
+    for i in range(n):
+        for j in range(m): fs.append((i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j))
+    fs+=[tuple(reversed(range(m))),tuple(n*m+j for j in range(m))]; blade=mesh(vs,fs,wood,sub=1)
+    grip=M(0x1746c8,.62,bump=(18,.3)); band=M(0xffffff,.5); top=M(0x0d1b45,.5)
+    h=lathe([(.001,.10),(.0265,.10),(.0265,.12)]+[(.0275+.0022*math.sin(i*1.9),.12+i*.0062) for i in range(58)]+[(.029,.484),(.024,.498),(.001,.5)],grip,n=40); h2=lathe([(.0285,.118),(.0300,.122),(.0300,.136),(.0285,.140)],band,n=40); h3=lathe([(.0300,.455),(.0325,.462),(.0325,.488),(.026,.500),(.001,.502)],top,n=40)
+    red=M(0xf2391f,.35,coat=.5); org=M(0xffa012,.35,coat=.5); navy=M(0x12235e,.35,coat=.5); y=-.0345; P=[blade,h,h2,h3]
+    for k,(c,z) in enumerate(((navy,-.035),(red,-.085),(org,-.119))): d=(.034,.022,.012)[k]; P.append(strip([(-.0835,z-.062),(.0835,z+.012),(.0835,z+.012+d),(-.0835,z-.062+d)],c))
+    P.append(strip([(-.083,-.462),(.083,-.462),(.083,-.448),(-.083,-.448)],navy)); P.append(strip([(-.083,-.442),(.083,-.442),(.083,-.437),(-.083,-.437)],red))
+    e=join(P); e.rotation_euler=(0,0,.30); return .02
+@obj
+def stump():
+    w=M(0xe9b872,.32,coat=.5,mix=(0xcf9550,9,1.4,(9,9,.7))); b=M(0xe5261f,.35,coat=.5); s=M(0xf6f6f6,.35,coat=.5); r=.052
+    a=lathe([(.001,-.5),(r,-.5)]+[(r,-.5+.05*i) for i in range(1,20)]+[(r*.98,.475),(r*.80,.496),(r*.45,.500),(.001,.488)],w,n=48); q=[lathe([(r+.0005,z),(r+.0022,z+.004),(r+.0022,z+h-.004),(r+.0005,z+h)],c,n=48) for c,z,h in ((b,.30,.085),(s,.265,.028),(s,.392,.028))]; join([a]+q); return .03
+@obj
+def gilli():
+    w=M(0xf0c587,.3,coat=.6); r=lathe([(.001,-.5),(.055,-.49),(.055,-.33),(.030,-.30),(.030,-.27),(.085,-.23),(.098,-.02),(.098,.02),(.085,.23),(.030,.27),(.030,.30),(.055,.33),(.055,.49),(.001,.5)],w,n=48); r.rotation_euler=(0,pi/2,0); return .05
+@obj
+def machine():
+    """the machine that throws the ball: two orange wheels on three legs"""
+    blk=M(0x1b1f27,.4,metal=.3); blu=M(0x1557d6,.3,coat=.6); ora=M(0xff7a12,.45); st=M(0xc9ced6,.25,metal=1); P=[]
+    for a in (-.62,.62,pi): x,y=math.sin(a)*.30,-math.cos(a)*.26; P+=[tube([(x*.12,y*.12,.02),(x,y,-.5)],.020,blk),ball(.032,(x,y,-.49),blk,seg=16)]
+    P.append(tube([(0,0,.0),(0,0,.16)],.034,st)); P.append(box((.30,.26,.13),(0,.02,.20),(0,0,0),blu,bevel=.03)); P.append(box((.16,.02,.05),(0,-.115,.20),(0,0,0),M(0x0b0e14,.2),bevel=.008))
+    for s in (-1,1): P.append(lathe([(.001,-.045),(.10,-.045),(.135,-.030),(.142,0),(.135,.030),(.10,.045),(.001,.045)],ora,n=64,loc=(s*.155,-.02,.345),rot=(.10,0,0))); P.append(lathe([(.001,.046),(.045,.046),(.04,.062),(.001,.064)],st,n=32,loc=(s*.155,-.02,.345),rot=(.10,0,0)))
+    P.append(tube([(0,.30,.50),(0,.16,.42),(0,.05,.37)],.045,st)); join(P); return .16
+@obj
+def khamba():
+    """a floodlight of a stadium"""
+    st=M(0x9aa6b5,.4,metal=.8); dk=M(0x39424f,.5,metal=.5); P=[]; W0,W1=.075,.034; z0,z1=-.5,.27
+    for s in (-1,1): P.append(tube([(s*W0,0,z0),(s*W1,0,z1)],.0085,st,kind='POLY',res=3))
+    for i in range(9): a,b=i/9,(i+1)/9; w=lambda t:W0+(W1-W0)*t; z=lambda t:z0+(z1-z0)*t; s=1 if i%2 else -1; P.append(tube([(-s*w(a),0,z(a)),(s*w(b),0,z(b))],.005,st,kind='POLY',res=2)); P.append(tube([(-w(b),0,z(b)),(w(b),0,z(b))],.005,st,kind='POLY',res=2))
+    P.append(box((.40,.03,.235),(0,.012,.375),(.10,0,0),dk,bevel=.006)); lamp=M(0xfff6df,.3,emit=9); rim=M(0xd5dae2,.3,metal=.9)
+    for i in range(6):
+        for j in range(4): x=-.163+i*.0652; z=.292+j*.0555; P.append(lathe([(.001,0),(.0205,0),(.0205,.004),(.001,.0045)],lamp,n=20,loc=(x,-.012-.004*j,z),rot=(pi/2+.10,0,0))); P.append(lathe([(.021,-.002),(.0255,.006),(.021,.008)],rim,n=20,loc=(x,-.008-.004*j,z),rot=(pi/2+.10,0,0)))
+    join(P); return .0

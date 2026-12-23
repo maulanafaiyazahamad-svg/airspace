@@ -26,9 +26,14 @@ def leather():
         for s in (1,-1):
             t=(np.arctan2(Y,X)/(2*np.pi)*n+r*.5+(s>0)*.5+s*(L-s*q)*2.2)%1; dash=smooth(.12,.22,t)*(1-smooth(.74,.86,t))*seam(np.abs(L-s*q),.0155,.35); i=mixc(i,flat(0xf3ead6)*(.86+.2*smooth(.2,.5,t))[...,None],dash)
     return i
+def safed():                                         # the white ball for matches at night
+    i=flat(0xf1eee4)*(.90+.13*fbm(4,3))[...,None]; i=lum(i,.95+.07*fbm(22,5)); i=mixc(i,flat(0xc9bfa6),smooth(.60,.78,fbm((5,5,5),9,4))*.5); L=np.arcsin(np.clip(Z,-1,1)); i=mixc(i,flat(0x9d9582),seam(np.abs(Y),.006)*(np.abs(Z)>.2)*.5); i=lum(i,1-.22*np.exp(-((np.abs(L)-.20)/.02)**2)); i=lum(i,1-.45*seam(np.abs(L),.010))
+    for r,(q,n) in enumerate(((.045,74),(.095,74),(.150,74))):
+        for s in (1,-1): t=(np.arctan2(Y,X)/(2*np.pi)*n+r*.5+(s>0)*.5+s*(L-s*q)*2.2)%1; dash=smooth(.12,.22,t)*(1-smooth(.74,.86,t))*seam(np.abs(L-s*q),.0165,.35); i=mixc(i,flat(0x1d5a3e)*(.86+.2*smooth(.2,.5,t))[...,None],dash)
+    return i
 def gubbara():
     k=1-.16*smooth(.35,1.,v)-.22*smooth(.86,1.,v); i=flat(0xffffff)*(k*(.985+.03*fbm(2,3)))[...,None]; return i
-F=dict(gubbara=gubbara,beach=beach,football=football,basket=basket,tennis=tennis,leather=leather)
+F=dict(safed=safed,gubbara=gubbara,beach=beach,football=football,basket=basket,tennis=tennis,leather=leather)
 if __name__=='__main__':
     os.makedirs('skins',exist_ok=True)
     for n in sys.argv[1:] or F: Image.fromarray((np.clip(F[n](),0,1)*255).astype(np.uint8)).save(f'skins/{n}.png')
