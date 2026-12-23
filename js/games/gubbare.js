@@ -6,7 +6,7 @@ import { stage, begin, end, room, draw, glow, shine, line, flush, forget, drop, 
 import { round, stalk, workshop, solids, solidsEnd, solid, dropSolids, spin } from "../engine/solid.js";
 import { mesh, drawMesh, dropMesh } from "../engine/ink.js";
 import { ptr } from "../engine/pointer.js";
-import { part, burst, moveParts, drawParts, clearParts, SHRED, DUST } from "../engine/parts.js";
+import { part, burst, moveParts, drawParts, clearParts, SHRED, RAG, DUST } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
 import { quality } from "../engine/quality.js";
 import { el, ui } from "../engine/ui.js";
@@ -90,7 +90,7 @@ function spawn(dt) {
 /** The hand burst it, or its fuse did. */
 function bang(o, loud = 1) {
   o.dead = true; const r = o.size; if (loud >= 1) sfx.burstPop(); else sfx.pop(rand(0.8, 1.5));
-  burst(o.x, o.y, 9 + 9 * loud, 760 * U, [o.dye, o.dye, 0xffffff], { life: 0.7, size: Math.max(2.4, r * 0.11), kind: SHRED, g: 900 * U, drag: 2.6 }); if (r > 30 * U) burst(o.x, o.y, 9, 620 * U, [o.dye, o.dye, 0xffffff], { life: 0.8, size: r * 0.21, kind: SHRED, g: 1100 * U, drag: 3 }); burst(o.x, o.y, 5 + 9 * loud, 780 * U, [0xffffff, 0xfff0b0], { life: 0.34, size: 2.2 * U }); rings.push({ x: o.x, y: o.y, r: r * 1.9, t: 0, c: 0xffffff }); if (rings.length > 8) rings.shift();
+  burst(o.x, o.y, 9 + 9 * loud, 760 * U, o.dye, { life: 0.7, size: Math.max(2.6, r * 0.13), kind: RAG, g: 900 * U, drag: 2.6 }); if (r > 30 * U) burst(o.x, o.y, 9, 620 * U, o.dye, { life: 0.8, size: r * 0.25, kind: RAG, g: 1100 * U, drag: 3 }); burst(o.x, o.y, 5 + 9 * loud, 780 * U, [0xffffff, 0xfff0b0], { life: 0.34, size: 2.2 * U }); rings.push({ x: o.x, y: o.y, r: r * 1.9, t: 0, c: 0xffffff }); if (rings.length > 8) rings.shift();
 }
 function hit(o, vx, vy, bySelf = false) {
   if (o.dead || o.whizz) return;
@@ -110,16 +110,16 @@ function arrive(f) {
 /** All five lamps are on. */
 function party() {
   phase = "party"; t0 = time; const o = all.filter((b) => !b.dead).sort((a, b) => a.y - b.y); o.forEach((b, i) => { b.fuse = 0.12 + i * 0.09; }); later = []; sfx.hitBig(); buzz(45); const it = items[at];
-  burst(sign.x, sign.y, 40, 760 * U, PARTY, { life: 1.6, size: 4.4 * U, kind: SHRED, g: 420 * U, drag: 2.4, up: 60 * U }); bunch = { state: 0, x: W / 2, y: H + 240 * U, vy: 0, r: it.count ? null : pics.get(it.pic) || null, n: it.count || 0, spoke: 0, leave: 1e9, off: 0, rot: 0 };
+  burst(sign.x, sign.y, 40, 760 * U, PARTY, { life: 1.6, size: 4.4 * U, kind: SHRED, g: 420 * U, drag: 2.4, up: 60 * U }); bunch = { state: 0, x: W / 2, y: H + 240 * U, vy: 0, r: null, n: it.count || 0, spoke: 0, leave: 1e9, off: 0, rot: 0 };
 }
 function partyStep(dt) {
   const t = time - t0, b = bunch, it = items[at]; sign.big += ((t > 0.3 ? 1 : 0) - sign.big) * Math.min(1, dt * 7);
-  if (b.state === 0 && t > 0.5) {
-    b.state = 1; if (b.n) { const n = b.n, cols = n <= 3 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5, rows = Math.ceil(n / cols), c = Math.min((W * 0.86) / cols, (H * 0.36) / rows, 118 * U); for (let i = 0; i < n; i++) { const row = (i / cols) | 0, inRow = Math.min(cols, n - row * cols), o = make("", W / 2 + ((i % cols) - (inRow - 1) / 2) * c, H + 80 * U, c * 0.37); Object.assign(o, { free: true, tx: o.x, ty: H * 0.69 + (row - (rows - 1) / 2) * c, hold: 0.1 + i * (n > 10 ? 0.11 : 0.24), i, dye: DYES[(i + row) % DYES.length], counted: false }); all.push(o); } b.wait = 0.1 + n * (n > 10 ? 0.11 : 0.24) + 0.5; }
+  if (b.state === 0 && t > 0.5 && (b.n || pics.get(it.pic) || !pics.has(it.pic) || t > 2.6)) {
+    b.state = 1; b.from = t; b.r = (!b.n && pics.get(it.pic)) || null; if (b.n) { const n = b.n, cols = n <= 3 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5, rows = Math.ceil(n / cols), c = Math.min((W * 0.86) / cols, (H * 0.36) / rows, 118 * U); for (let i = 0; i < n; i++) { const row = (i / cols) | 0, inRow = Math.min(cols, n - row * cols), o = make("", W / 2 + ((i % cols) - (inRow - 1) / 2) * c, H + 80 * U, c * 0.37); Object.assign(o, { free: true, tx: o.x, ty: H * 0.69 + (row - (rows - 1) / 2) * c, hold: 0.1 + i * (n > 10 ? 0.11 : 0.24), i, dye: DYES[(i + row) % DYES.length], counted: false }); all.push(o); } b.wait = 0.1 + n * (n > 10 ? 0.11 : 0.24) + 0.5; }
     else if (b.r) { [[-46, -132], [46, -128], [0, -176]].forEach(([x, y], i) => { const o = make("", W / 2, H + 300 * U, 36 * U); Object.assign(o, { free: true, ox: x * U, oy: y * U, tie: true, dye: DYES[(at + i * 2) % DYES.length] }); o.x = b.x + o.ox; o.y = b.y + o.oy; all.push(o); }); b.wait = 0; }
     else b.wait = 0;
   }
-  if (b.state === 1 && !b.spoke && t > 0.8 + b.wait) { b.spoke = 1; const n = say(it.say) || 1.3, more = won % (NEED * 5) === 0; b.leave = t + n + 0.8 + (more ? 0.9 : 0); if (more) later.push([n + 0.25, ["wah" + (1 + ((Math.random() * 5) | 0))]]); sign.flash = 0.45; }
+  if (b.state === 1 && !b.spoke && t > b.from + 0.3 + b.wait) { b.spoke = 1; const n = say(it.say) || 1.3, more = won % (NEED * 5) === 0; b.leave = t + n + 0.8 + (more ? 0.9 : 0); if (more) later.push([n + 0.25, ["wah" + (1 + ((Math.random() * 5) | 0))]]); sign.flash = 0.45; }
   if (b.state && b.r) {                                                          // the thing hangs from three balloons; without them it falls
     const up = all.filter((o) => o.tie && !o.dead).length; if (!up && b.y < H * 1.2) { b.vy += 1700 * U * dt; b.rot += 2.2 * dt; } else { const to = b.off > 0 ? -300 * U : H * 0.7 + (3 - up) * 40 * U + Math.sin(time * 1.6) * 5 * U; b.vy += ((to - b.y) * (b.off > 0 ? 5 : 22) - b.vy * (b.off > 0 ? 3 : 7.5)) * dt; } b.y += b.vy * dt;
   }
@@ -137,7 +137,7 @@ function hands(dt) {
     if (o.dead || o.whizz || o.y > H + o.size * 0.4 || o.hold > 0) continue; const r = o.size;
     for (let i = from; i < to; i++) {
       const ax = was.p[i][0], ay = was.p[i][1], bx = q[i][0], by = q[i][1], vx = (bx - ax) / span, vy = (by - ay) / span, v = Math.hypot(vx, vy), dx = bx - ax, dy = by - ay, t = clamp(((o.x - ax) * dx + (o.y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), px = ax + dx * t, py = ay + dy * t, fat = ptr.size * (i ? 0.08 : 0.4), ex = o.x - px, ey = (o.y - py) * 0.9, d = Math.hypot(ex, ey), deep = r + fat - d; if (deep <= 0) continue;
-      o.touch += dt * 2; if (v > (one ? 90 : 150) * U || (one && o.touch > 0.3) || deep > r * 0.75) { hit(o, vx, vy); break; }
+      o.touch += dt * 2; if (v > (one ? 90 : 150) * U || (one && o.touch > 0.3) || (v > 45 * U && deep > r * 0.75)) { hit(o, vx, vy); break; }
       const l = d || 1, nx = d > 1 ? ex / l : rand(-1, 1), ny = ey / l, f = Math.min(1, deep / (r * 0.5)); o.vx += nx * 900 * U * f * dt; o.vy += ny * 500 * U * f * dt; o.lane += nx * 60 * U * f * dt; o.dx = nx; o.dy = ny; o.sq += (-0.16 * f - o.sq) * Math.min(1, dt * 14); break;
     }
   }
@@ -223,14 +223,14 @@ function pictures() {
   }), { mip: true }); plate = [cut(sheet, 0, 0, 68, 224), cut(sheet, 68, 0, 184, 224), cut(sheet, 252, 0, 68, 224)]; plate.all = sheet;
 }
 function choose(n) {
-  if (n === name && phase === "play") { quiet = 0; later = []; sayAll(["=" + items[at].say, "?"]); return; } hush(); name = n; items = PLAY[n].items; PLAY[n].packs.forEach(loadVoice); for (const k in buttons) buttons[k].classList.toggle("on", k === n);
+  if (!ready) return; if (n === name && phase === "play") { quiet = 0; later = []; sayAll(["=" + items[at].say, "?"]); return; } hush(); name = n; items = PLAY[n].items; PLAY[n].packs.forEach(loadVoice); for (const k in buttons) buttons[k].classList.toggle("on", k === n);
   for (const o of all) if (!o.whizz) { if (o.free) o.dead = true; else o.fuse = rand(0.02, 0.3); } skill = Math.max(0.1, skill * 0.6); ask(places[n] || 0, 0.7);
 }
 export async function open() {
   alive = true; ready = false; W = 0; layout(); time = 0; skill = 0.1; all = []; flyers = []; rings = []; lamps = []; later = []; bunch = demo = null; phase = ""; won = 0; away = 9; clearParts(); name = "abc"; places = {}; knows = false;
   try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (PLAY[s.name]) name = s.name; places = s.places || {}; knows = !!s.knows; } catch {} items = PLAY[name].items;
   const box = el("div.sets"); buttons = {}; for (const k in PLAY) buttons[k] = el("button.round" + (k === name ? ".on" : ""), { air: () => choose(k), text: PLAY[k].face, label: PLAY[k].face }, box);
-  const voices = Promise.all(PLAY[name].packs.map(loadVoice)); loadVoice("wah"); loadPoint(); await Promise.all([loadGlyphs(), document.fonts.load('700 100px Baloo', "Aअ1")]); if (!alive) return;
+  const voices = Promise.all(PLAY[name].packs.map(loadVoice)); loadVoice("wah"); loadPoint(); want(items[(places[name] || 0) % items.length]); await Promise.all([loadGlyphs(), document.fonts.load('700 100px Baloo', "Aअ1")]); if (!alive) return;
   pictures(); sheetOpen(); await Promise.race([voices, new Promise((r) => setTimeout(r, 1500))]); if (!alive) return; ask(places[name] || 0, 0.65); ready = true;
 }
 export function close() {
@@ -238,6 +238,11 @@ export function close() {
 }
 export function resize() { layout(); if (sign) { const { on, y, big } = sign; light(at); Object.assign(sign, { on, y, big }); } }
 export const look = { dim: 0 };
+/** Balloons that stand still, for the picture on the home screen: [letter, x, y, size, colour, tilt] each. */
+export function still(list) {
+  U = 1; W = stage.W; H = stage.H; if (!S) sheetOpen(); const l = list.map(([g, x, y, size, dye, tilt]) => { const o = make(g, x, y, size); o.dye = dye; o.slot = slotFor(g); aim(o, tilt, 0, 0.16); for (let i = 0; i < 90; i++) sway(o, size, 1, i / 60 + x, 1 / 60); return o; });
+  for (const o of l) thread(o.string, 1.3); solids(S.set); for (const o of l) solid(S.things[o.slot], 0, o.x, o.y, o.size, o.R, GLOSS, 1, null, o.dye, LAMP); solidsEnd();
+}
 /** For the tests. */
 export const test = { ask: (i) => ask(i), place: (l) => { wait = 1e9; all = []; for (const [x, y, right] of l) { const g = typeof right === "string" ? right : right ? items[at].g : mates[0], slot = slotFor(g); all.push(Object.assign(make(g, x * W, y * H, size0()), { slot, right: g === items[at].g, still: true })); } }, choose, skill: (k) => { skill = k; }, win: () => { while (lamps.length < NEED) { lamps.push({ dye: any(DYES), t: 0 }); } won = NEED; party(); }, whizz: () => { const o = all.find((b) => !b.right && !b.whizz && !b.free); if (o) hit(o, 100, -300); }, hit: () => { const o = all.find((b) => b.right && !b.whizz); if (o) hit(o, 0, -300); } };
 export const debug = () => ({ ready, phase, set: name, at, letter: items[at]?.g, lamps: lamps.length, wrongs, won, skill: +skill.toFixed(3), away: +away.toFixed(1), demo: !!demo, knows, sign: sign && [sign.x, +sign.y.toFixed(1), +sign.big.toFixed(2)], all: all.map((o) => ({ g: o.g, right: o.right, free: o.free, x: Math.round(o.x), y: Math.round(o.y), r: Math.round(o.size), whizz: o.whizz > 0 })) });

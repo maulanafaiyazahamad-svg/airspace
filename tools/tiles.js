@@ -27,6 +27,8 @@ const SCENES = {
   cricket: [WIDE, "#0d5a34", "#02140c", (K) => { K.ground(96); K.lamp(66, 6, 150, 0xdcebff, 0.75); K.lamp(494, 6, 150, 0xdcebff, 0.75); K.lamp(66, 4, 50, 0xffffff, 0.9); K.lamp(494, 4, 50, 0xffffff, 0.9);
     K.lamp(118, 118, 180, 0xffa01c, 0.6); K.six(116, 122, 196); K.streak(322, 100, 470, 44, 40, 0xffd98a); K.white(476, 42, 26, [0.5, 0.3, 0.4]); K.lamp(314, 104, 74, 0xffe9b0, 0.8); K.ring(314, 104, 34); K.ring(314, 104, 56);
     K.bat(424, 226, 318, -2.36); K.spark(314, 104, 0xffe0a0, 1.1); }],
+  gubbare: [WIDE, "#e2338f", "#2b0424", (K) => { K.glow(150, 60, 320, 0xffc0e8, 0.45); K.glow(392, 138, 230, 0xfff0c0, 0.75);
+    K.balloons([["B", 196, 206, 56, 0xffb400, 0.1], ["3", 500, 92, 58, 0x9b4dff, -0.12], ["अ", 262, 78, 60, 0x22c65b, -0.06], ["A", 88, 116, 78, 0xff2338, 0.08]]); K.boom(392, 138, 66, 0x2a8bff); K.hand(392, 142, 230); }],
   robot: [SMALL, "#12607a", "#02080d", (K) => { K.glow(136, 120, 130, 0x21d4ff, 0.55); K.thing("robot", 136, 142, 262, false); for (let i = 0; i < 26; i++) K.spark(136 + Math.cos(i * 2.4) * (70 + i * 3), 130 + Math.sin(i * 2.4) * (60 + i * 3), i % 2 ? 0x9fe8ff : 0xffd58a, 0.16 + (i % 4) * 0.05); }],
 };
 (async () => {
@@ -50,6 +52,8 @@ const SCENES = {
         // a ball in 3D, turned by r around the three axes ; string = the thread of a balloon
         ball(n, x, y, size, r = [0, 0, 0], dye = 0xffffff, string = false) { wait.push(pitch ||= import("/js/games/balls.js").then(async (m) => { pitch = { ...(await m.loadBalls(() => true)), F: m.BALLS, s: await import("/js/engine/solid.js") }; })); todo.push(["ball", n, x, y, size, r, dye, string]); },
         ring(x, y, r) { todo.push(["ring", x, y, r]); },
+        // balloons with letters, and one that bursts
+        balloons(l) { wait.push(import("/js/games/gubbare.js").then(async (m) => { await document.fonts.load('700 100px Baloo', "Aअ1"); pics.gang = m; })); todo.push(["balloons", l]); }, boom(x, y, r, c) { wait.push(import("/js/engine/parts.js").then((m) => (pics.parts = m))); todo.push(["boom", x, y, r, c]); },
         // the cricket ground from the height y0 of its picture ; a light on top of what is there already ; the bat held at x,y , long L, pointing to a
         ground(y0) { wait.push(as.picture("khel/maidan.webp").then((r) => (pics.maidan = r))); todo.push(["ground", y0]); }, lamp(x, y, r, c, a) { todo.push(["lamp", x, y, r, c, a]); }, streak(x0, y0, x1, y1, w, c) { todo.push(["streak", x0, y0, x1, y1, w, c]); },
         bat(x, y, L, a) { wait.push(pics["khel/cric"] ||= as.sheet("khel/cric").then((q) => (pics["khel/cric"] = q)), import("/js/engine/demo.js").then((m) => { pics.demo = m; return m.loadDemo(); })); todo.push(["bat", x, y, L, a]); },
@@ -72,6 +76,8 @@ const SCENES = {
         if (k === "ball") { const [n, x, y, size, r, dye, string] = a, { s, F, things, set } = pitch, R = s.turned(); s.spin(R, r[0], 0, 0, 1); s.spin(R, 0, r[1], 0, 1); s.spin(R, 0, 0, r[2], 1); g.shade(x + 5, y + size * 0.34, size * 1.2, size * 1.15, 0.34);
           if (string) { let px = x - R[6] * 1.34 * size, py = y + R[7] * 1.34 * size; for (let i = 1; i <= 24; i++) { const t = i / 24, nx = x - R[6] * 1.34 * size + Math.sin(t * 5.2) * 9 * t, ny = y + R[7] * 1.34 * size + t * 92; g.line(px, py, nx, ny, 2, 0.9, 0xf4efe4); px = nx; py = ny; } }
           s.solids(set); s.solid(things[n], 0, x, y, size, R, F[n].gloss, 1, null, dye, F[n].lamp); s.solidsEnd(); }
+        if (k === "balloons") pics.gang.still(a[0]);
+        if (k === "boom") { const [x, y, r, c] = a, m = pics.parts; for (const [n, z, v] of [[12, 0.3, 820], [22, 0.15, 900]]) m.burst(x, y, n, v, c, { life: 2, size: r * z, kind: m.RAG, drag: 3, g: 200 }); m.burst(x, y, 26, 1000, [0xffffff, 0xfff0b0], { life: 1, size: 2.6 }); for (let i = 0; i < 9; i++) m.moveParts(0.016); for (const [q, w, al] of [[1.35, 12, 0.14], [1.35, 3, 0.8]]) for (let i = 0; i < 72; i++) { const u = (i / 72) * 6.2832, e = u + 6.2832 / 72, R = r * q; g.line(x + Math.cos(u) * R, y + Math.sin(u) * R, x + Math.cos(e) * R, y + Math.sin(e) * R, w, al, 0xfff6e0); } m.drawParts(); }
         if (k === "ring") for (const [w, al] of [[7, 0.16], [2.6, 0.75]]) for (let i = 0; i < 60; i++) { const q = (i / 60) * 6.2832, e = q + 6.2832 / 60; g.line(a[0] + Math.cos(q) * a[2], a[1] + Math.sin(q) * a[2], a[0] + Math.cos(e) * a[2], a[1] + Math.sin(e) * a[2], w, al, 0xdff4ff); }
         if (k === "ground") { const r = pics.maidan, v0 = a[0] / r.h, v1 = v0 + (H / W) * (r.w / r.h); g.quad(r, 0, 0, W, 0, 0, H, W, H, 1, 0xffffff, 0, 0, v0, 1, v1); }
         if (k === "lamp") g.glow(...a); if (k === "six") { const r = pics.six; g.shade(a[0], a[1] + 14, a[2] * 0.5, a[2] * 0.55, 0.5); g.draw(r, a[0], a[1], (a[2] * r.w) / r.h, a[2], -0.07); }

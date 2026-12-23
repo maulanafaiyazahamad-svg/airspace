@@ -5,7 +5,7 @@ import { stage, begin, end, room, draw, quad, glow, shade, drop, pic, region, pa
 import { openScore, closeScore, number, crownAt } from "../engine/score.js";
 import { ptr } from "../engine/pointer.js";
 import { solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
-import { burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
+import { burst, moveParts, drawParts, clearParts, SHRED, RAG } from "../engine/parts.js";
 import * as sfx from "../engine/sfx.js";
 import { loadVoice, say, hush, canSay } from "../engine/voice.js";
 import { demoPoint, loadPoint, dropDemo } from "../engine/demo.js";
@@ -51,7 +51,7 @@ function touch(o, px, py, hx, hy) {
 /** Every tenth: another ball. */
 function tenth(o, bang) {
   pace = Math.min(1.55, pace * 1.06); drops = 0; const next = KINDS[(kind + 1) % KINDS.length], two = kind + 1 >= KINDS.length; buzz(40);
-  if (bang) { slow = 0.12; sfx.burstPop(); const r = radius(o); burst(o.x, o.y, 26, 900 * U, [o.dye, o.dye, 0xffffff], { life: 0.9, size: 7 * U, kind: SHRED, g: 900 * U, drag: 2.4 }); burst(o.x, o.y, 44, 760 * U, PARTY, { life: 1.6, size: 4.6 * U, kind: SHRED, g: 420 * U, drag: 2.6, up: 160 * U }); burst(o.x, o.y, 22, 900 * U, [0xffffff, 0xfff0b0], { life: 0.4, size: 2.6 * U }); rings.push({ x: o.x, y: o.y, r: r * 2.4, t: 0 }); change(o, next, o.x, o.y, 0, -430 * U); }
+  if (bang) { slow = 0.12; sfx.burstPop(); const r = radius(o); burst(o.x, o.y, 26, 900 * U, o.dye, { life: 0.9, size: 9 * U, kind: RAG, g: 900 * U, drag: 2.4 }); burst(o.x, o.y, 44, 760 * U, PARTY, { life: 1.6, size: 4.6 * U, kind: SHRED, g: 420 * U, drag: 2.6, up: 160 * U }); burst(o.x, o.y, 22, 900 * U, [0xffffff, 0xfff0b0], { life: 0.4, size: 2.6 * U }); rings.push({ x: o.x, y: o.y, r: r * 2.4, t: 0 }); change(o, next, o.x, o.y, 0, -430 * U); }
   else { sfx.swish(0.8); burst(o.x, o.y, 26, 620 * U, PARTY, { life: 1.3, size: 4.2 * U, kind: SHRED, g: 420 * U, drag: 2.4, up: 120 * U }); o.next = next; }
   kind++; if (two && balls.length < 2) { later.push([1.5, "ball_do"]); const b = make(next === "gubbara" ? "beach" : "gubbara", W * 0.3, -90 * U, 0, 0); balls.push(b); }
 }

@@ -69,6 +69,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. Its juice fills the glass, a full glass is drunk and the next round is faster. A chilli costs juice. Missed fruit costs nothing |
 | Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every ten brings another ball, the balloon bursts at ten, after the last kind two fly at once. A ball that falls hops up again by itself |
 | Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out, three wickets end the innings and the next one starts by itself. The ball waits while no hand is seen. The palm holds the bat in front, a hand seen from behind covers the handle |
+| Gubbare | a moving finger or hand on a balloon | the right letter bursts, flies into the sign and lights one of five lamps. A wrong one loses its air and whizzes off, that is all. Five right ones bring the thing (or as many balloons as the number says) and the next letter |
+| | an open hand that rests | bursts nothing, balloons go around it. A finger held on a balloon bursts it |
+| | the buttons A, अ, 1 | change what is asked. The place in each row is kept |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
 | | fist, held 0.4 s / pinch on the text box | carries the keyboard / the text box |
 | | keys ◈ and ◐ | change skin (hacker, clean) and colour |
@@ -94,12 +97,14 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     and shadows. `fingers()` puts the real fingers in front of a thing
     that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it.
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
+    A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `score.js`: big numbers and the crown for a record.
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
-  - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
+  - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
+  `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
   `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
@@ -146,6 +151,9 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
   away before it is grabbed.
 - The skeleton of a fast hand runs ahead of the camera picture. Skin colour read at that moment is the colour of the wall, and
   a piece of the room showed up in front of the stadium. That is why the colour is measured while the hand is still.
+- The voice model leaves out a nasal vowel written as one ready-made letter: "kahan" became "kaha". Phonemes go through `unicodedata.normalize("NFD", …)`,
+  as `pack.py` and `ask.py` do. The released pack `hindi` still says ञ without its ending.
+- Buttons at the bottom were pressed by a hand that only rested there (seen in the tests). Buttons that change the game go to the top left.
 - All spoken words come from one voice, `hf_beta` in `tools/voice/pack.py`. One pack was made with another by mistake.
 - The tracker misreads the back of the rendered hand in `tools/art` when it points: it puts the fingertip too low. The palm
   side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.
