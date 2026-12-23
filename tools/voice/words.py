@@ -18,4 +18,7 @@ NAMES_HINDI={'='+i:i for i in 'अ आ उ ओ अं ग च द न प ब �
 NAMES_GINTI={'='+str(i+1):w for i,w in enumerate(HI)}|{'?':'कहाँ है?'}
 # Jodo: the names of the parts, and what is ready
 JODO={"j_"+k:v for k,v in dict(pahiya="पहिया!",body="बॉडी!",bonnet="बोनट!",chhat="छत!",stepney="स्टेपनी!",tanki="टंकी!",tanki2="दूसरी टंकी!",pankh="पंख!",booster="बूस्टर!",capsule="कैप्सूल!",cabin="केबिन!",poonch="पूँछ!",darwaza="दरवाज़ा!",engine="इंजन!",pankha="बड़ा पंखा!",pankhi="छोटा पंखा!",gaadi="गाड़ी तैयार है!",rocket="रॉकेट तैयार है!",heli="हेलीकॉप्टर तैयार है!",ab_gaadi="अब गाड़ी बनाओ!",ab_rocket="अब रॉकेट बनाओ!",ab_heli="अब हेलीकॉप्टर बनाओ!",teen="तीन!",do="दो!",ek="एक!",chalo="चलो!",udo="उड़ चला!").items()}
-PACKS=dict(jodo=JODO,naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)
+# Patang: what is said when a string is cut, a kite is caught, and every fifth point
+PATANG=dict(p_kaata="वो काटा!",p_kaatdi="काट दी!",p_wokati="वो कटी पतंग!",p_kaipo="काई पो छे!",p_sona="सोने की पतंग!",p_pakad="पकड़ ली!",p_shabash="शाबाश!",p_gayi="अरे, कट गई!",p_bach="बचा ली!",p_naya="नया रिकॉर्ड!",p_phir="एक बार और!",p_shaam="लो, शाम हो गई!",p_raat="लो, रात हो गई!")
+PATANG|={"n"+str(i):(HI+HI2)[i-1] for i in range(5,51,5)}|{"n55":"पचपन","n60":"साठ","n65":"पैंसठ","n70":"सत्तर","n75":"पच हत्तर","n80":"अस्सी","n85":"पचासी","n90":"नब्बे","n95":"पंचानवे","n100":"सउ"}                       # written the way the voice says them right
+PACKS=dict(patang=PATANG,jodo=JODO,naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)

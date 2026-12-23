@@ -105,15 +105,15 @@ function cut(o, x, y) {
 }
 /** My own string is through. The kite can still be caught by hand, then nothing is lost. */
 function lose(o, x, y) { slow = 0.16; flash(x, y, 0.8, 0xff5a3a); sfx.kaata(0.75); buzz(130); const k = K; K = null; o.theirs = o.mine = 0; o.anger = rand(3, 5); bits(P, M, x, y, G.x, G.y); Object.assign(k, { own: true }); drift(k, x, y); if (pilot) { gone = 1; return; } lives--; gone = lives > 0 ? 1.3 : 99; wait = Math.max(wait, 1.4); tell("p_gayi", 0.1, true); streak = 0; }
-function flash(x, y, k, rgb = 0xfff2c8) { rings.push({ x, y, t: 0, r: 92 * U * k, rgb }); burst(x, y, 30 * k, 620 * U, rgb === 0xfff2c8 ? [0xffffff, 0xffe28a, 0xffb13a] : [0xffffff, 0xff8a5a, 0xff3a1c], { life: 0.55, size: 2.5 * U, g: 520 * U }); }
+function flash(x, y, k, rgb = 0xfff2c8) { rings.push({ x, y, t: 0, r: 76 * U * k, rgb }); burst(x, y, 30 * k, 620 * U, rgb === 0xfff2c8 ? [0xffffff, 0xffe28a, 0xffb13a] : [0xffffff, 0xff8a5a, 0xff3a1c], { life: 0.55, size: 2.5 * U, g: 520 * U }); }
 /** The lower end of the cut string falls. */
 function bits(p, m, x, y, hx, hy) { const q = []; for (let i = 0; i < 8; i++) { const t = i / 7; q.push([mix(hx, x, t), mix(hy, y, t), rand(-20, 20) * U, -rand(20, 130) * U * t]); } loose.push({ q, t: 0 }); }
 const loose = [];
 /** From now on the kite sails down like a leaf, with the rest of its string. */
-function drift(k, x, y) { const s = Math.random() < 0.5 ? -1 : 1; Object.assign(k, { state: "fall", t: 0, x0: k.x, side: s, q0: s > 0 ? 0 : Math.PI, fx: k.vx * 0.5 + s * 30 * U, fy: -60 * U, turn0: k.turn, w: rand(2.2, 2.8), string: Array.from({ length: 9 }, (_, i) => { const t = i / 8, a = mix(k.bx, x, t), b = mix(k.by, y, t); return [a, b, a, b]; }), L: clamp(Math.hypot(k.bx - x, k.by - y) / 8, 7 * U, 17 * U) }); falls.push(k); }
+function drift(k, x, y) { const s = Math.random() < 0.5 ? -1 : 1; Object.assign(k, { state: "fall", t: 0, x0: k.x, side: s, q0: s > 0 ? 0 : Math.PI, fx: k.own ? (k.x > W / 2 ? -1 : 1) * rand(150, 210) * U : k.vx * 0.5 + s * 30 * U, fy: -60 * U, turn0: k.turn, w: rand(2.2, 2.8), string: Array.from({ length: 9 }, (_, i) => { const t = i / 8, a = mix(k.bx, x, t), b = mix(k.by, y, t); return [a, b, a, b]; }), L: clamp(Math.hypot(k.bx - x, k.by - y) / 8, 7 * U, 17 * U) }); falls.push(k); }
 function sail(k, dt) {
-  k.t += dt; const g = Math.min(1, k.t * 1.3), a = k.t * k.w + k.q0; k.fy += (152 * U * (0.9 + 0.25 * Math.cos(a * 2)) - k.fy) * Math.min(1, dt * 1.7); k.fx *= Math.exp(-dt * 0.7); k.x0 += k.fx * dt + (clamp(k.x0, 0.2 * W, 0.8 * W) - k.x0) * Math.min(1, dt * 0.6);
-  const nx = k.x0 + Math.sin(a) * 62 * U * g; k.vx = (nx - k.x) / Math.max(dt, 0.001); k.x = nx; k.y += k.fy * dt; k.turn = mix(k.turn0, Math.sin(a + 0.6) * 1.05 + (k.side * k.t) * 0.25, g); k.yaw = Math.sin(a * 0.8 + 1) * 0.85 * g; k.pitch = 0.35 + Math.sin(a * 1.4) * 0.5 * g; k.phase += dt * 15; k.flutter = 1.8; k.lamp *= 1; bridle(k, k.x, k.y + 200 * U);
+  k.t += dt; const g = Math.min(1, k.t * 1.3), a = k.t * k.w + k.q0, L = k.own ? 0.13 : 0.2; k.fy += (172 * U * (0.9 + 0.25 * Math.cos(a * 2)) - k.fy) * Math.min(1, dt * 2.3); k.fx *= Math.exp(-dt * (k.own ? 0.45 : 0.7)); k.x0 += k.fx * dt + (clamp(k.x0, L * W, (1 - L) * W) - k.x0) * Math.min(1, dt * 0.6);
+  const nx = k.x0 + Math.sin(a) * (k.own ? 40 : 62) * U * g; k.vx = (nx - k.x) / Math.max(dt, 0.001); k.x = nx; k.y += k.fy * dt; k.turn = mix(k.turn0, Math.sin(a + 0.6) * 1.05 + (k.side * k.t) * 0.25, g); k.yaw = Math.sin(a * 0.8 + 1) * 0.85 * g; k.pitch = 0.35 + Math.sin(a * 1.4) * 0.5 * g; k.phase += dt * 15; k.flutter = 1.8; k.lamp *= 1; bridle(k, k.x, k.y + 200 * U);
   const s = k.string; for (let i = 1; i < s.length; i++) { const o = s[i], vx = (o[0] - o[2]) * 0.95, vy = (o[1] - o[3]) * 0.95; o[2] = o[0]; o[3] = o[1]; o[0] += vx; o[1] += vy + 500 * U * dt * dt; } s[0][0] = k.bx; s[0][1] = k.by; for (let i = 1; i < s.length; i++) { const c = s[i - 1], o = s[i], dx = o[0] - c[0], dy = o[1] - c[1], l = Math.hypot(dx, dy) || 1; if (l > k.L) { o[0] = c[0] + (dx / l) * k.L; o[1] = c[1] + (dy / l) * k.L; } }
   if (k.tails) for (const q of k.tails) ribbon(k, q, dt);
 }
@@ -125,7 +125,7 @@ function caught(k) {
 
 /* ---------- points, rounds, time of day ---------- */
 function point(n, x, y) { flights.push({ x, y, t: 0, n }); }
-function arrives(n) { const old = score; score += n; shown = score; pulse = 1; sfx.ding(Math.min(12, score % 13)); if (((score / 5) | 0) > ((old / 5) | 0) && score < 101) later.push([0.75, "n" + (((score / 5) | 0) * 5)]); toTime(TIMES[stageNow()[1]]); if (score >= 20 && old < 20) for (let i = 0; i < 5; i++) later.push([1 + i * 0.6, "bang"]); }
+function arrives(n) { const old = score; score += n; shown = score; pulse = 1; sfx.ding(Math.min(12, score % 13)); if (((score / 5) | 0) > ((old / 5) | 0) && score < 101) later.push([0.75, "n" + (((score / 5) | 0) * 5)]); const S = stageNow()[1]; if (score >= 10 && old < 10) later.push([2.2, "p_shaam"]); if (score >= 20 && old < 20) later.push([2.2, "p_raat"]); toTime(TIMES[S]); if (score >= 20 && old < 20) for (let i = 0; i < 5; i++) later.push([1 + i * 0.6, "bang"]); }
 function tell(id, delay, must) { if (!must && time - said < 1.15) return; said = time; later.push([delay, id]); }
 function finish() {
   const gold = score > best && score > 4; result = { n: score, t: 0, gold, r: trophy(String(score), ...(gold ? GOLDEN : AZURE)) }; if (score > best) { best = score; try { localStorage.setItem(KEY, String(best)); } catch {} } phase = "over"; wait = 3.7;
@@ -188,7 +188,7 @@ function tally() {
   for (let i = 0; i < 3; i++) { const left = i < lives; kite({ x: W / 2 + (i - 1) * 26 * U, y: y + 50 * U, r: 12 * U, turn: left ? Math.sin(time * 2.2 + i) * 0.12 : 0, yaw: 0, pitch: 0.2, phase: time * 6 + i, flutter: left ? 1 : 0, design: K ? K.design : 0, dyes: left ? (K ? K.dyes : DYES[0]) : [0x2a3040, 0x2a3040, 0x2a3040], lamp: dayNow("raat") * (left ? 0.9 : 0) }, left ? 1 : 0.34); } drawKites();
 }
 function threads(k, c, a) { const s = on(k, 0, 0.5, B1), e = on(k, 0, -0.3, B2), w = Math.max(0.55 * U, k.r * 0.013); D[0] = s[0]; D[1] = s[1]; D[2] = k.bx; D[3] = k.by; D[4] = e[0]; D[5] = e[1]; dor(D, 3, w, w, c, a, a); }
-function theirString(o) { const c = o.foe ? 0xf0142a : o.gold ? 0xffc63a : tint(0), a = o.foe || o.gold ? 0.95 : 0.8; threads(o, c, a * 0.8); dor(o.p, N, 0.8 * U, 0.85 * U, c, a * 0.75, a); if (dayNow("raat") > 0.05) lanterns(o); }
+function theirString(o) { const c = o.foe ? 0xf0142a : o.gold ? 0xffc63a : tint(0), a = o.foe || o.gold ? 0.95 : 0.8; threads(o, c, a * 0.8); if (o.foe && o.anger < 0) dor(o.p, N, 4 * U, 3.4 * U, 0xff2a1a, 0.22, 0.3, 1); dor(o.p, N, 1.05 * U, 0.9 * U, c, a * 0.8, a); if (dayNow("raat") > 0.05) lanterns(o); }
 /** At night paper lanterns hang on the strings. */
 function lanterns(o) { const e = dayNow("raat"), n = o.foe ? 0 : 3; for (let i = 0; i < n; i++) { const t = 0.9 - i * 0.13, q = t * (N - 1), j = q | 0, f = q - j, x = mix(o.p[j * 2], o.p[j * 2 + 2], f), y = mix(o.p[j * 2 + 1], o.p[j * 2 + 3], f), s = (13 - i) * U; lamp(x, y, s, e, i + o.home[0] * 40); } }
 function lamp(x, y, s, e, q = 0) { glow(x, y + s * 0.8, s * 2.7, 0xff9a2e, 0.55 * e * (0.9 + 0.1 * Math.sin(time * 9 + q * 3))); draw(A.lamp, x, y + s * 0.85, s * 1.25, s * 1.9, Math.sin(time * 2 + q) * 0.16, e); }
@@ -213,7 +213,7 @@ function ends() { for (let i = loose.length - 1; i >= 0; i--) { const o = loose[
 /** Where strings rub it glows, and where one was cut there is a flash. */
 function hot() {
   for (const o of others) if (o.touch > 0) { const h = Math.max(o.mine, o.theirs), bad = o.theirs > o.mine && o.theirs > 0.12, f = 0.8 + 0.2 * Math.sin(time * 60); glow(o.hx, o.hy, (15 + 32 * h) * U * f, bad ? 0xff3a1c : 0xffb23a, 0.55 + 0.45 * h); glow(o.hx, o.hy, (5 + 7 * h) * U, 0xffffff, 0.95); }
-  for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.34; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.3 + 1.0 * (1 - (1 - q.t) ** 3)); draw(A.ring, q.x, q.y, s * 2, s * 2, 0, 0.9 * (1 - q.t), q.rgb, 0.7); glow(q.x, q.y, q.r * (1 - q.t) * 0.9, q.rgb, 1 - q.t); }
+  for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.34; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.3 + 1.0 * (1 - (1 - q.t) ** 3)); draw(A.ring, q.x, q.y, s * 2, s * 2, 0, 0.62 * (1 - q.t), q.rgb, 0.7); glow(q.x, q.y, q.r * (1 - q.t) * 0.7, q.rgb, 1 - q.t); }
 }
 /** Points on their way up: a light, or the caught kite itself. */
 function flying() {

@@ -25,7 +25,7 @@ def cut(a,p,q): z=a[max(0,min(p[1],max(p[0]+int(.012*SR),p[1]-int(.055*SR)))):mi
 if __name__=='__main__':
     from faster_whisper import WhisperModel
     m=WhisperModel('small',device='cpu',compute_type='int8',cpu_threads=2); name=sys.argv[1]; part=[int(x) for x in sys.argv[2].split('/')] if len(sys.argv)>2 else [0,1]; only=sys.argv[3].split(',') if len(sys.argv)>3 else None; os.makedirs(f'w/{name}/clear',exist_ok=True)
-    ids=[(i,t) for i,t in PACKS[name].items() if ' ' not in t and (not only or i in only)]; n=-(-len(ids)//part[1]); ids=ids[part[0]*n:part[0]*n+n]; best={}; norm=lambda t:t.rstrip('!।.')
+    ids=[(i,t) for i,t in PACKS[name].items() if (i in only if only else ' ' not in t)]; n=-(-len(ids)//part[1]); ids=ids[part[0]*n:part[0]*n+n]; best={}; norm=lambda t:t.rstrip('!।.')
     hint=' '.join(norm(t) for _,t in ids)
     def hear(z,hint=None):
         b=np.concatenate([np.zeros(4000,np.float32),resample_poly(z,2,3).astype(np.float32),np.zeros(6000,np.float32)]); s,_=m.transcribe(b,language='hi',beam_size=2,without_timestamps=True,temperature=0,max_new_tokens=14,initial_prompt=hint,condition_on_previous_text=False); return ' '.join(x.text for x in s).strip()
