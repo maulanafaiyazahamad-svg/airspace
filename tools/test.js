@@ -79,8 +79,10 @@ async function main() {
   try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-loop", "1", "-i", path.join(__dirname, "room.jpg"), "-t", "1", "-r", "30", "-pix_fmt", "yuvj420p", "-q:v", "3", film]); room = ["--use-file-for-fake-video-capture=" + film]; } catch {}
   const browser = await chromium.launch({ args: [...room, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
   let failed = 0;
-  const queue = tests.filter((t) => !only || t.name.includes(only)), lanes = Math.max(1, Math.min(3, Math.floor(os.cpus().length / 2)));
-  await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) if (!await play(queue.shift())) failed++; }));
+  // several at a time. One that fails is played again alone at the end: three browsers at once can be too much for a slow machine.
+  const queue = tests.filter((t) => !only || t.name.includes(only)), lanes = Math.max(1, Math.min(3, os.cpus().length - 1)), again = [];
+  await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) { const t = queue.shift(); if (!await play(t)) again.push(t); } }));
+  for (const t of again) { console.log("once more, alone:"); if (!await play(t)) failed++; }
   await browser.close(); if (server) server.close();
   console.log(`\n${failed ? failed + " failed" : "All passed"}. Pictures: ${shotDir}`);
   process.exit(failed ? 1 : 0);

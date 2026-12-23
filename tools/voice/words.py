@@ -13,6 +13,7 @@ BALL={"ball_"+k:v for k,v in dict(gubbara="अब गुब्बारा!",bea
 CRICKET=dict(c1="एक रन मिला!",c2="दो रन मिले!",c3="तीन रन मिले!",c4="और ये लगा चौका!",c6="और ये लगा छक्का!",c_out="और ये आउट!",c_50="पचास रन पूरे!",c_100="सौ रन पूरे!",c_vah="वाह, क्या शॉट है!",c_naya="नया रिकॉर्ड!",c_phir="एक बार और!")
 # Gubbare: "=A" is the name of a letter alone, "?" is "kahan hai?", which is said after any of them (made by ask.py)
 NAMES_ABC={'='+i:t.split(' फ़ॉर')[0] for i,t in ABC.items()}|{'?':'कहाँ है?'}
-NAMES_HINDI={'='+i:i for i in HINDI}|{'?':'कहाँ है?'}
+# of the Hindi letters only those that nobody can take for another one (rank.py); for the rest the game says the whole line, "kha se kharbuja"
+NAMES_HINDI={'='+i:i for i in 'अ आ उ ओ अं ग च द न प ब भ म य र ल व श स क्ष'.split()}|{'?':'कहाँ है?'}
 NAMES_GINTI={'='+str(i+1):w for i,w in enumerate(HI)}|{'?':'कहाँ है?'}
 PACKS=dict(naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)

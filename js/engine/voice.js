@@ -17,4 +17,5 @@ export function sayAll(ids, gap = 0.12, delay = 0) {
   for (const w of list) { const s = c.createBufferSource(); s.buffer = w[0]; s.connect(g); s.start(c.currentTime + t, w[1], w[2]); me.all.push(s); t += w[2] + gap; }
   now = me; me.all[me.all.length - 1].onended = () => { if (now === me) now = null; }; return t - gap;
 }
+export const talking = () => !!now;
 export function hush() { if (!now) return; try { const c = audio(); now.g.gain.setTargetAtTime(0, c.currentTime, 0.015); for (const s of now.all) s.stop(c.currentTime + 0.08); } catch {} now = null; }

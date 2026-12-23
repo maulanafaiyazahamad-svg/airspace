@@ -10,7 +10,7 @@ import { part, burst, moveParts, drawParts, clearParts, SHRED, RAG, DUST } from 
 import { picture } from "../engine/assets.js";
 import { quality } from "../engine/quality.js";
 import { el, ui } from "../engine/ui.js";
-import { loadVoice, say, sayAll, hush } from "../engine/voice.js";
+import { loadVoice, say, sayAll, canSay, talking, hush } from "../engine/voice.js";
 import { demoPoint, loadPoint, dropDemo } from "../engine/demo.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
@@ -66,9 +66,11 @@ function light(i) {
   if (sign) dropMesh(sign.m); const f = fitted(items[i].keys, 150 * U, 80 * U, 0, 0, { min: 3.6 * U, max: 6.4 * U, step: 2 }), [c0, c1] = COLOURS[i % COLOURS.length];
   sign = { m: mesh(f.strokes.map((s) => s.p), f.R), R: f.R, w: f.w, h: f.h, c0, c1, x: W / 2, y: -90 * U, vy: 0, k: 1, a: 1, on: 0, flash: 0, big: 0 };
 }
+/** "A" alone, or the whole line "kha se kharbuja" for a letter that nobody would understand alone. */
+const nameOf = (g) => (canSay("=" + g) ? "=" + g : g), question = () => [nameOf(items[at].say), "?"];
 function ask(i, delay = 0.5) {
   at = ((i % items.length) + items.length) % items.length; places[name] = at; try { localStorage.setItem(KEY, JSON.stringify({ name, places, knows })); } catch {}
-  light(at); lamps = []; flyers = []; bunch = null; phase = "play"; t0 = time; dry = 0; wait = 0.05; mates = others(2 + Math.round(skill * 3)); later = [[delay, ["=" + items[at].say, "?"]]]; quiet = 0; want(items[at]); want(items[(at + 1) % items.length]);
+  light(at); lamps = []; flyers = []; bunch = null; phase = "play"; t0 = time; dry = 0; wait = 0.05; mates = others(2 + Math.round(skill * 3)); later = [[delay, question]]; quiet = 0; want(items[at]); want(items[(at + 1) % items.length]);
 }
 function others(n) {
   const me = items[at].g, twins = new Set(ALIKE.filter((l) => l.includes(me)).flat()), list = items.filter((w) => w.g !== me), hard = list.filter((w) => twins.has(w.g)), easy = list.filter((w) => !twins.has(w.g)), out = [];
@@ -98,9 +100,9 @@ function hit(o, vx, vy, bySelf = false) {
   if (phase !== "play") return;
   if (!o.right) {                                                              // the air goes out of it
     if (time - wrongT < 0.45) { o.vx += vx * 0.25; o.lane += clamp(vx * 0.2, -70 * U, 70 * U); return; } wrongT = time; wrongs++; o.whizz = 1.15; o.dir = Math.atan2(-1, clamp(vx / (600 * U), -1.4, 1.4)) + rand(-0.4, 0.4); o.bend = rand(5, 9) * (Math.random() < 0.5 ? -1 : 1); o.bendT = 0.16; sfx.whizz(1.15); buzz(18);
-    skill = Math.max(0, skill - 0.07); later = [[1.2, ["=" + o.g, "=" + items[at].say, "?"]]]; quiet = 0; return;
+    skill = Math.max(0, skill - 0.07); later = [[1.2, () => [nameOf(o.g), ...question()]]]; quiet = 0; return;
   }
-  bang(o); buzz(22); dry = 0; quiet = 0; flyers.push({ x: o.x, y: o.y, t: 0, side: o.x < W / 2 ? 1 : -1, dye: o.dye, count: !bySelf }); later = []; say("=" + items[at].say, 0.09);
+  bang(o); buzz(22); dry = 0; quiet = 0; flyers.push({ x: o.x, y: o.y, t: 0, side: o.x < W / 2 ? 1 : -1, dye: o.dye, count: !bySelf }); later = []; { const n = "=" + items[at].say; if (canSay(n)) say(n, 0.09); else if (!talking()) say(items[at].say, 0.09); }
   if (!bySelf) { won++; skill = Math.min(1, skill + 0.028); if (!knows) { knows = true; try { localStorage.setItem(KEY, JSON.stringify({ name, places, knows })); } catch {} } }
 }
 function arrive(f) {
@@ -193,8 +195,8 @@ export function frame(t, dt) {
   real = Math.min(dt, 0.05); time += real; begin(t); if (!ready) { room(0.45, []); end(); return; }
   hands(real); spawn(real); for (let left = real; left > 0; left -= 0.02) { const d = Math.min(0.02, left); apart(d); for (const o of all) if (!o.dead) move(o, d); } all = all.filter((o) => !o.dead); signStep(real); moveParts(real);
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += real / 0.62; if (f.t >= 1) { flyers.splice(i, 1); arrive(f); } } for (const l of lamps) l.t += real; if (phase === "party") partyStep(real);
-  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const [, ids] = later.splice(i, 1)[0]; sayAll(ids); quiet = 0; }
-  if (phase === "play") { dry += real; quiet += real; if (quiet > 7.5 && away < 9 && !later.length) { quiet = 0; sayAll(["=" + items[at].say, "?"]); } }
+  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const [, ids] = later.splice(i, 1)[0]; sayAll(typeof ids === "function" ? ids() : ids); quiet = 0; }
+  if (phase === "play") { dry += real; quiet += real; if (quiet > 7.5 && away < 9 && !later.length) { quiet = 0; sayAll(question()); } }
   lights.length = 0; lights.push([W * 0.3, H * 0.5, H * 0.5, 0xfff0d6, 0.34]); if (lit()) lights.push([W / 2, mix(sign.y, H * 0.33, sign.big), mix(170, 260, sign.big) * U, sign.c0, (0.42 + sign.flash * 0.28) * (bunch?.off ? clamp(1.3 - bunch.off * 2.4, 0, 1) : 1)]); room(0.46, lights);
   const help = phase === "play" && dry > 7 ? 0.5 + 0.5 * Math.sin(time * 5) : 0; if (help) for (const o of all) if (o.right && !o.whizz) glow(o.x, o.y, o.size * 2.1, 0xffffff, 0.2 + 0.4 * help);
   if (bunch?.r && bunch.state) for (const o of all) if (o.tie) { const k = o.size * 1.34; line(o.x - o.R[6] * k, o.y + o.R[7] * k, bunch.x, bunch.y - 56 * U, 1.6 * U, 0.85, 0xf4efe4); }
@@ -223,7 +225,7 @@ function pictures() {
   }), { mip: true }); plate = [cut(sheet, 0, 0, 68, 224), cut(sheet, 68, 0, 184, 224), cut(sheet, 252, 0, 68, 224)]; plate.all = sheet;
 }
 function choose(n) {
-  if (!ready) return; if (n === name && phase === "play") { quiet = 0; later = []; sayAll(["=" + items[at].say, "?"]); return; } hush(); name = n; items = PLAY[n].items; PLAY[n].packs.forEach(loadVoice); for (const k in buttons) buttons[k].classList.toggle("on", k === n);
+  if (!ready) return; if (n === name && phase === "play") { quiet = 0; later = []; sayAll(question()); return; } hush(); name = n; items = PLAY[n].items; PLAY[n].packs.forEach(loadVoice); for (const k in buttons) buttons[k].classList.toggle("on", k === n);
   for (const o of all) if (!o.whizz) { if (o.free) o.dead = true; else o.fuse = rand(0.02, 0.3); } skill = Math.max(0.1, skill * 0.6); ask(places[n] || 0, 0.7);
 }
 export async function open() {
