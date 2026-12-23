@@ -76,7 +76,7 @@ function pair(c, h, loose, far) {
   l0 = Math.round(l0); r0 = Math.round(r0); got.a = sat(inL[l0] || 0); got.b = sat(inR[r0] || 0); got.l = got.a ? finer(inL, l0) : l0; got.r = got.b ? finer(inR, r0) : r0; return got;
 }
 let turn = 0;
-const own = [0, 0, 0], diff = new Float32Array(N + 1), sum = [0, 0, 0], fl = new Float32Array(R * (N + 1)), fr = new Float32Array(R * (N + 1)), D = 27, STEP = 1.4, cost = new Float32Array(R * D), from = new Int8Array(R * D), path = new Int8Array(R), WIDE = [1, 0.9, 1.1, 0.82, 1.2];
+const own = [0, 0, 0], wall = [0, 0, 0], diff = new Float32Array(N + 1), sum = [0, 0, 0], fl = new Float32Array(R * (N + 1)), fr = new Float32Array(R * (N + 1)), D = 27, STEP = 1.4, cost = new Float32Array(R * D), from = new Int8Array(R * D), path = new Int8Array(R), WIDE = [1, 0.9, 1.1, 0.82, 1.2];
 /** One finger as a whole. For every line and every place of its middle: do both edges fit? Then the best way from the root to the tip that doesn't jump. A pattern behind the finger can fool one line, but not ten in a row. */
 function finger(f, j, q, dt, quick) {
   for (let i = 0; i < R; i++) load(j * R + i, fl, fr, i * (N + 1));
@@ -108,10 +108,17 @@ function learn(q, dt, part) {
   const quick = age < 0.6 ? 2.5 : 1, c = N / 2; if (part === 0) sum[0] = sum[1] = sum[2] = sum.n = 0; if (fit.tone) feel(fit.tone[0], fit.tone[1], fit.tone[2], skin, 0);
   if (part < 5) { const j = part, f = fings[j];
     if (!f.ok) { f.sure *= 0.9; tips[j].sure *= 0.9; for (let a = 0; a < 3; a++) f.d[a] *= 0.9; return; } finger(f, j, q, dt, quick); if (f.sure < 0.12) return;
-    // the end of the finger: light runs around a fingertip, so there is no sharp edge. The place is taken where the colours before it are those of the finger and those behind it are not
-    const r = q.rows[TIPS + j], s = tips[j], U = (r.half * 2) / N / q.k, W = 10; load(TIPS + j); for (let i = 0; i < 3; i++) own[i] = (S[13 * 3 + i] - S[3 * 3 + i]) / 10; diff[0] = 0; for (let i = 0; i < N; i++) { let d = 0; for (let c = 0; c < 3; c++) d += (F[i * 3 + c] - own[c]) ** 2; diff[i + 1] = diff[i] + Math.min(1, Math.sqrt(d) / 0.2); }
-    let best = -9, at = c; for (let e = W + 2; e <= N - W; e++) { if (!ok[Math.min(N - 1, e + W - 1)]) break; const v = (diff[e + W] - diff[e] - (diff[e] - diff[e - W])) / W - 0.0019 * (e - c) ** 2 - 0.0008 * (e - c - (s.e - s.e0 * f.w) / U) ** 2; if (v > best) { best = v; at = e; } }
-    const a = Math.max(0, Math.min(1, (best - 0.2) / 0.4)); s.sure += (a - s.sure) * 0.3; s.e += (s.e0 * f.w + (a > 0 ? (at - c) * U : -4) - s.e) * Math.min(1, dt * 8 * quick * Math.max(0.12, a)); return;
+    // the end of the finger. The place is taken where the colours before it are those of the finger and those behind it are those of the wall next to it. How far a colour is on the way from
+    // the one to the other is what counts: so a shaded tip still belongs to a dark finger, and the bright rim of a tip in front of a window belongs to it too
+    const r = q.rows[TIPS + j], s = tips[j], U = (r.half * 2) / N / q.k, W = 9; load(TIPS + j); for (let i = 0; i < 3; i++) own[i] = (S[12 * 3 + i] - S[2 * 3 + i]) / 10; diff[0] = 0; for (let i = 0; i < N; i++) { let d = 0; for (let c = 0; c < 3; c++) d += (F[i * 3 + c] - own[c]) ** 2; diff[i + 1] = diff[i] + Math.max(0, Math.min(1, (Math.sqrt(d) - 0.08) / 0.35)); }
+    let w0 = 0.6, lean = 0.6 * (j < 4 ? -9 : -5); if (j < 4) for (let i = 0; i < 4; i++) if (i !== j) { w0 += tips[i].sure; lean += tips[i].sure * (tips[i].e - tips[i].e0 * fings[i].w); } lean /= w0;      // a finger that can't be told from the wall does as the others do
+    let best = -9, at = c; const mid = c + lean / U, last = c + (s.e - s.e0 * f.w) / U;
+    for (let e = W + 2; e <= N - W; e++) {
+      if (!ok[e + W - 1]) break; let far = 0, v = 0; for (let i = 0; i < 3; i++) { wall[i] = (S[(e + W) * 3 + i] - S[(e + 1) * 3 + i]) / (W - 1) - own[i]; far += wall[i] ** 2; } const con = Math.sqrt(far); if (con < 0.05) continue;
+      for (let i = e - W; i < e + W; i++) { const o = i * 3, p = Math.max(0, Math.min(1, ((F[o] - own[0]) * wall[0] + (F[o + 1] - own[1]) * wall[1] + (F[o + 2] - own[2]) * wall[2]) / far)); v += i < e ? -p : p; }
+      v = (v / W) * (0.35 + 0.65 * Math.min(1, (con - 0.05) / 0.2)) - 0.045 * diff[e] - 0.0008 * (e - mid) ** 2 - 0.0006 * (e - last) ** 2; if (v > best) { best = v; at = e; }
+    }
+    const a = Math.max(0, Math.min(1, (best - 0.2) / 0.3)); s.sure += (a - s.sure) * 0.3; s.e += (s.e0 * f.w + (a > 0 ? (at - c) * U : lean) - s.e) * Math.min(1, dt * 8 * quick * Math.max(0.12, a)); return;
   }
   arms.forEach((s, j) => {
     const r = q.rows[ARMS + j]; load(ARMS + j); const px = (r.half * 2) / N, U = px / q.k, h = (s.h * q.k) / px, e = pair(c, h, s.sure > 0.5 ? 0.14 : 0.24, 0.6), both = Math.min(e.a, e.b), most = Math.max(e.a, e.b), mid = both > 0.3 ? (e.l + e.r) / 2 : e.a > e.b ? e.l + h : e.r - h;

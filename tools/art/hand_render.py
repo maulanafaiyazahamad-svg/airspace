@@ -2,7 +2,7 @@ import sys, math, bpy, json, numpy as np
 sys.path.insert(0,'.'); from handlib import *
 from mathutils import Vector
 H=load(); PO=json.load(open('poses.json'))
-S=0.30; PX=600
+S=0.30; PX=int(__import__('os').environ.get('PX','600')); SIDES=__import__('os').environ.get('SIDES','back,palm').split(',')
 def forearm(V,faces):
     # the open edge at the wrist, pulled down into a forearm
     from collections import Counter
@@ -31,8 +31,8 @@ def skin():
     b.inputs['Base Color'].default_value=(0.50,0.255,0.155,1); b.inputs['Roughness'].default_value=.45; b.inputs['Subsurface Weight'].default_value=.18; b.inputs['Subsurface Radius'].default_value=(.012,.005,.003); b.inputs['Subsurface Scale'].default_value=1
     no=n.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=420; bu=n.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.12; bu.inputs['Distance'].default_value=.0006
     n.links.new(no.outputs['Fac'],bu.inputs['Height']); n.links.new(bu.outputs[0],b.inputs['Normal']); return m
-names=sys.argv[1:]; pts={}
-for side in ('back','palm'):
+names=sys.argv[1:]; pts={}; W={}      # W: the same points in space as the tracker gives them (metres; right, down, away from the viewer)
+for side in SIDES:
     for k in names:
         p=PO[k]; V,P=pose(H,p['fl'],p['thumb'],p['spread']); V=upright(V,side=='palm'); P=upright(P,side=='palm'); off=np.array([P[9][0],0,P[0][2]]); V-=off; P-=off
         V,f=forearm(V,H['faces']); sc=scene(); me=bpy.data.meshes.new('h'); me.from_pydata(V.tolist(),[],f); me.update(); o=bpy.data.objects.new('h',me); sc.collection.objects.link(o)
@@ -40,5 +40,6 @@ for side in ('back','palm'):
         bpy.context.view_layer.objects.active=o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
         s=o.modifiers.new('s','SUBSURF'); s.levels=s.render_levels=2; me.materials.append(skin())
         sc.render.filepath=f'{sys.path[0] if False else "."}/hand/{side}_{k}.png'; bpy.ops.render.render(write_still=True)
+        W[f'{side}_{k}']=[[round(float(q[0]),4),round(float(-q[2]),4),round(float(q[1]),4)] for q in P]
         pts[f'{side}_{k}']=[[round(float((q[0]/S+.5)),4),round(float(.5-(q[2]-.045)/S),4)] for q in P]
-json.dump(pts,open('hand/pts_'+names[0]+'.json','w'))
+json.dump(pts,open('hand/pts_'+names[0]+'.json','w')); json.dump(W,open('hand/world_'+names[0]+'.json','w'))

@@ -30,7 +30,8 @@ float room(vec3 r){ float up=.5-.5*r.y; float e=.16+.44*smoothstep(.10,.95,up); 
 float studio(vec3 r){ float y=-r.y+.14*r.x*r.x; float up=mix(.50,1.04,smoothstep(.03,.70,y)), down=mix(.13,.74,smoothstep(-.03,-.52,y)); float e=mix(down,up,smoothstep(-.03,.045,y)); e+=.75*exp(-pow((r.x+.55)/.12,2.))*smoothstep(-.65,.25,y); e+=.30*exp(-pow((r.x-.70)/.07,2.))*smoothstep(-.8,.0,y); return e; }
 vec3 mirrored(vec3 m){ return vec3(2.*m.z*m.xy,2.*m.z*m.z-1.); }
 // which place of the nail is at q? x: across (-1..1), y: along (0..1), z: inside (> 0), w: angle from the viewer. far: the wall behind, seen from its inside
-vec4 hit(vec2 q, bool far){ float R=g1.x, l=q.y/g1.y, b=max(0.,l-g2.z); b=g3.w*b*b/R; q+=vec2(b*sin(g1.w),-b*cos(g1.w)*g1.z); float k=q.x/R; if(abs(k)>=1.) return vec4(0.,0.,-1.,0.); float f=asin(k), c=cos(f); if(far){ f=3.14159265-f; c=-c; }
+// (a long claw that comes towards the viewer bends back over itself: only the first of the two places counts)
+vec4 hit(vec2 q, bool far){ float R=g1.x, l=q.y/g1.y, b=max(0.,l-g2.z); if(2.*g3.w*b*cos(g1.w)*g1.z>.92*R*g1.y) return vec4(0.,0.,-1.,0.); b=g3.w*b*b/R; q+=vec2(b*sin(g1.w),-b*cos(g1.w)*g1.z); float k=q.x/R; if(abs(k)>=1.) return vec4(0.,0.,-1.,0.); float f=asin(k), c=cos(f); if(far){ f=3.14159265-f; c=-c; }
   l=(q.y+.72*R*c*g1.z)/g1.y; float t=f-g1.w; t-=6.2831853*floor(t/6.2831853+.5); float x=t/g2.w, v=(l-g2.x)/(g2.y-g2.x); return vec4(x,v,v<0.||v>1.?-1.:wide(v)-abs(x),f); }
 void main(){
   vec2 u=g0.zw, A=vec2(-u.y,u.x); vec3 a=vec3(g1.y*u,g1.z), B=vec3(-g1.z*u,g1.y), S=vec3(A,0.); float al=g3.y;
@@ -85,7 +86,7 @@ function nailOf(f, ax, h, al, back, s) {
   const a = [dot(ax, h), dot(ax, al), dot(ax, back)], b = 0.7 - 0.8 * ease(0.55, -0.45, a[0]), n0 = mix(E1, Math.cos(b), E2, Math.sin(b)), q = dot(a, n0) / Math.max(0.15, 1 + dot(REST, a)), n = unit([0, 1, 2].map((i) => n0[i] - q * (REST[i] + a[i])));
   return unit([0, 1, 2].map((i) => h[i] * n[0] + al[i] * n[1] + back[i] * n[2]));
 }
-const tips = Array.from({ length: 5 }, () => ({ c: 1, s: 0, p: 0, on: false })); let T = null, clock = 0;
+const tips = Array.from({ length: 5 }, () => ({ c: 1, s: 0, p: 0, a: 1, on: false, shown: true })); let step = 0.016, first = true; let T = null, clock = 0;
 const beside = FING.map(() => [0, 0]);                        // how far the middle of the finger lies beside the tracker's last two points. Next to nothing, but a lot on the thumb
 export function openNails(template) {
   T = template; tips.forEach((t) => (t.on = false));
@@ -102,14 +103,16 @@ function fill(hand, look, grow, alpha, from = 0) {
     const w1 = fit.wide[f] * fit.k, [ex, ey] = middle(P, c, d, d, beside[f][1] * w1), [jx, jy] = middle(P, b, d, c, beside[f][0] * w1), px = jx + (P[b][0] - jx) * fold, py = jy + (P[b][1] - jy) * fold, l = Math.hypot(ex - px, ey - py) || 1, ux = (ex - px) / l, uy = (ey - py) / l;
     // the same in the frame of the screen, turned so that it points where the finger is seen to point
     const wx = mx * ax[0], wy = ax[1], wl = Math.hypot(wx, wy) || 1, co = (wx * ux + wy * uy) / wl, si = (wx * uy - wy * ux) / wl, nx = mx * no[0] * co - no[1] * si, ny = mx * no[0] * si + no[1] * co, nz = -no[2], cp = Math.sqrt(Math.max(0.0025, 1 - sp * sp));
-    const A = -uy * nx + ux * ny, B = -sp * (ux * nx + uy * ny) + cp * nz, m = Math.hypot(A, B) || 1, k = t.on ? 0.35 : 1;
+    const A = -uy * nx + ux * ny, B = -sp * (ux * nx + uy * ny) + cp * nz, m = Math.hypot(A, B) || 1, k = !t.on ? 1 : first ? 0.35 : 0;
     // the tracker sees flat fingers bent and turned by up to 40 degrees. So a finger that looks as long as it is doesn't lean, and small turns don't count
     const Q = T.p, len = (i, j) => Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) / Math.hypot(Q[i][0] - Q[j][0], Q[i][1] - Q[j][1]) / fit.k, most = Math.acos(Math.min(1, len(b, d) * 0.97, (len(c, d) / fit.wide[f]) * 0.95)) + 0.1, lean = Math.sign(sp) * Math.min(Math.abs(Math.asin(clamp(sp, -1, 1))) * (0.75 + 0.25 * fold), most + 1.3 * fold);
     let r0 = Math.atan2(A / m, B / m); if (f < 4) { const z = Math.abs(r0) > 1.571 ? Math.sign(r0) * Math.PI : 0, e = r0 - z; r0 = z + e * ease(0.2, 1.05, Math.abs(e)); }
-    t.on = true; t.c += (Math.cos(r0) - t.c) * k; t.s += (Math.sin(r0) - t.s) * k; t.p += (Math.sin(lean) - t.p) * k;
+    t.c += (Math.cos(r0) - t.c) * k; t.s += (Math.sin(r0) - t.s) * k; t.p += (Math.sin(lean) - t.p) * k;
     const cosP = Math.sqrt(1 - t.p * t.p), rho = Math.atan2(t.s, t.c), rows = T.scans[f], hw = (rows[8][3] + rows[8][4] + rows[9][3] + rows[9][4]) / 4, w = (fit.wide[f] * (1 - fold) + 1.03 * fold) * fit.k, r = hw * w, R = r * 1.035, e = (T.tips[f] * w - r * 0.9) * (1 - fold * (1 - 0.5 * cosP));
     if (!t.fine || R * stage.S / t.fine > 1.35 || R * stage.S / t.fine < 0.74) t.fine = R * stage.S;      // the grid of the glitter only changes when the nail gets much bigger or smaller, or it would flicker
-    const a = alpha * ease(0.48, 0.72, cosP) * (1 - fold * (1 - ease(0.25, 0.5, len(g, b)) * ease(0.4, 0.6, cosP))) * (Math.cos(rho) < 0.15 && seen > 0 ? 1 - ease(-0.05, 0.3, seen) : 1); if (a < 0.01) continue;
+    // a nail is there or it isn't, it never stays half there: a finger that points at the viewer or hides in a fist shows none
+    const good = ease(0.6, 0.76, cosP) * (1 - fold * (1 - ease(0.25, 0.5, len(g, b)) * ease(0.4, 0.6, cosP))) * (Math.cos(rho) < 0.15 && seen > 0 ? 1 - ease(-0.05, 0.3, seen) : 1); if (good > 0.6) t.shown = true; else if (good < 0.35 || !t.on) t.shown = false;
+    t.a += (t.shown - t.a) * (!t.on ? 1 : first ? 1 - Math.exp(-step / 0.06) : 0); t.on = true; const a = alpha * t.a; if (a < 0.01) continue;
     mem.set([ex + ux * e, ey + uy * e, ux, uy, R, cosP, t.p, rho, -0.66 * r, 0.86 * r + look.long * r, 0.9 * r, 0.9, grow(f), a, f, look.bend ?? 0.05, W[d][2], t.fine], n * WORDS); n++;
   }
   // the thumb covers the nails behind it
@@ -119,16 +122,15 @@ function fill(hand, look, grow, alpha, from = 0) {
 let covers = 0;
 let list = [], pair = [];                                   // looks that are on: the last one is painted over the one before
 /** The looks for these numbers, loaded. */
-export async function loadLook(i) { return { ...LOOKS[i], art: await loadDesign(LOOKS[i].id) }; }
+export async function loadLook(i) { const art = await loadDesign(LOOKS[i].id); gpu(); return { ...LOOKS[i], art }; }        // the program is made here and not in the first picture with a hand
 export function putOn(look) { list = [...list.slice(-1), { look, t: 0 }]; }
-export function takeOffNails() { list = []; }
-export function ageNails(dt) { for (const q of list) q.t += dt; if (list.length > 1 && list[1].t > 1.5) { dropDesign(list[0].look.art); list = list.slice(1); } }
+export function ageNails(dt) { step = dt; for (const q of list) q.t += dt; if (list.length > 1 && list[1].t > 1.5) { dropDesign(list[0].look.art); list = list.slice(1); } }
 export function closeNails() { for (const q of list) dropDesign(q.look.art); list = []; if (vao) { const gl = stage.gl; gl.deleteVertexArray(vao); gl.deleteBuffer(live); vao = null; } }
 export function paintNails(hand) {
-  if (!list.length || hand.a < 0.01) return; const w = pic.white, c = cameraPicture() || { t: w.t, sx: 0, sy: 0, ox: (w.u0 + w.u1) / 2, oy: (w.v0 + w.v1) / 2 }; gpu(); const gl = stage.gl, u = prog.u, tone = fit.tone, l = Math.min(1.06, 0.16 + 0.84 * fit.lamp); clock += 0.016;
+  if (!list.length || hand.a < 0.01) return; const w = pic.white, c = cameraPicture() || { t: w.t, sx: 0, sy: 0, ox: (w.u0 + w.u1) / 2, oy: (w.v0 + w.v1) / 2 }; gpu(); const gl = stage.gl, u = prog.u, tone = fit.tone, l = Math.min(1.06, 0.16 + 0.84 * fit.lamp); clock += 0.016; first = true;
   const top = list[list.length - 1], long = (q) => 1.52 + q.look.long, grown = (f) => (top.only == null ? ease(0, 1, (top.t - 0.13 * [1, 2, 3, 4, 0][f]) / 0.55) : f === top.only ? 1 : 0);
   for (const q of list) {
-    const n = fill(hand, q.look, q === top ? grown : (f) => { const g = grown(f); return -Math.min(1, g * (long(top) / long(q)) * (1 - ease(0.6, 0.94, g)) + ease(0.6, 0.94, g)) || -0.0001; }, hand.a); if (!n || !q.look.art?.t) continue;
+    const n = fill(hand, q.look, q === top ? grown : (f) => { const g = grown(f); return -Math.min(1, g * (long(top) / long(q)) * (1 - ease(0.6, 0.94, g)) + ease(0.6, 0.94, g)) || -0.0001; }, hand.a); first = false; if (!n || !q.look.art?.t) continue;
     gl.useProgram(prog.p); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, live); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mem, 0, n * WORDS); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.look.art.t); gl.uniform1i(u.d, 0); gl.uniform1i(u.s, 1);
     viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform4f(u.form, ...q.look.form); gl.uniform1f(u.rim, q.look.kind === 3 ? 22 * fit.k : 5); gl.uniform1f(u.T, clock); gl.uniform1i(u.fine, quality.level > 0 ? 1 : 0); gl.uniform2f(u.scr, stage.W, stage.H); gl.uniform1f(u.px, 1 / Math.max(1, stage.S) * 1.15); gl.uniform1i(u.kind, q.look.kind); gl.uniform3f(u.lamp, l, l * 0.988, l * 0.965); gl.uniform1i(u.caps, covers); if (covers) { gl.uniform4fv(u.cap, capA); gl.uniform3fv(u.capz, capB); }
     if (tone && quality.level > 0) gl.uniform4f(u.tone, tone[0], tone[1], tone[2], 1); else gl.uniform4f(u.tone, 0, 0, 0, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);

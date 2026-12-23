@@ -6,7 +6,7 @@ import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
 import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs } from "./mehndi.js";
 import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing } from "./chudi.js";
-import { LOOKS, openNails, loadLook, putOn, takeOffNails, ageNails, paintNails, closeNails, nails, nailTime, nailsOn } from "./nakhun.js";
+import { LOOKS, openNails, loadLook, putOn, ageNails, paintNails, closeNails, nails, nailTime, nailsOn } from "./nakhun.js";
 import { part, moveParts, drawParts, clearParts, DUST, RAG } from "../engine/parts.js";
 import { el } from "../engine/ui.js";
 import { ptr } from "../engine/pointer.js";

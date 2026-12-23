@@ -66,7 +66,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | open hand left and right three times | clears everything |
 | Mehndi | a hand held up, inside or back | a design grows on it from the wrist to the fingertips (5 s), dries, crumbles off and leaves its colour. Both sides have their own. It sticks to the hand however that turns |
 | Chudi | an arm held up / shaken | bangles come over the hand and slide along the arm with its slope / they jingle |
-| Mehndi, Chudi | the buttons: flower, dot, rings | next design / real henna, gold, white / next set of bangles. In the air only a pointing finger presses them, because an open hand is always about. Both can be worn together |
+| Nail | a hand seen from its back, a turned or folded finger too | wears a look on its nails. From the inside only the ends show beyond the fingertips. A new look runs over the old one like polish |
+| Mehndi, Chudi, Nail | the buttons: flower, dot, rings, a fingertip | next design / real henna, gold, white / next set of bangles / next look for the nails. In the air only a pointing finger presses them, because an open hand is always about. All of it can be worn together |
 | Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud, ten fill the basket |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
@@ -113,8 +114,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
   `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
-  `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) and `chudi.js` (bangles
-  as rings in space, the sets, how they slide),
+  `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) `chudi.js` (bangles
+  as rings in space, the sets, how they slide) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
+  in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`),
   `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
@@ -170,4 +172,9 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - `cast` is a reserved word in shaders, like `sample`, `filter`, `input` and `common`. The app showed nothing at all, only the console said why.
 - Every jingle of the bangles was built from two dozen oscillators. On a slow phone that took a third of each picture. Sounds that come many
   times a second go through `baked()` in `sfx.js`. After any new game run `tools/speed.js <id> 6 0`: our own code should stay under 10 ms.
+- The tracker's points on the thumb don't lie in its middle, but 5 to 9 units beside it, and `fit.pts` keeps that. What goes around a finger needs `middle()` in `nakhun.js`.
+- Slopes from `dFdx` of a picture come in blocks of 2×2 pixels: a jagged shine. Take the difference of two places of the picture.
+- A fingertip was searched for by how much the colour differs from the finger. Dark skin shades too much, fair skin has a bright rim. What counts is how far a colour is on the way
+  from the finger to the wall (`outline.js`, try changes with `tools/rows.js` and `tools/art/tips.py`).
+- Three films with the real tracker at once are too much for a cloud machine: the hand is lost and the pictures show nothing. Two are fine.
 - Skin was told from the wall by red and green alone. Fair skin before a yellow wall differs in blue. Try light, dark and dim (`outline.js`).
