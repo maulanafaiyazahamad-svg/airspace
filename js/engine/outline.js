@@ -72,7 +72,7 @@ function pair(c, h, loose, far) {
   for (let l = from; l < c - h * 0.15; l++) { const a = sat(inL[l]); for (let r = Math.max(Math.ceil(c + h * 0.15), Math.round(l + h * 1.2)); r <= to && r <= l + h * 3; r++) { const w = ((r - l) / 2 / h - 1) / loose, m = ((l + r) / 2 - c) / h / far, j = a + sat(inR[r]) - 0.5 * (w * w + m * m); if (j > best) { best = j; l0 = l; r0 = r; } } }
   l0 = Math.round(l0); r0 = Math.round(r0); got.a = sat(inL[l0] || 0); got.b = sat(inR[r0] || 0); got.l = got.a ? finer(inL, l0) : l0; got.r = got.b ? finer(inR, r0) : r0; return got;
 }
-const sum = [0, 0, 0], fl = new Float32Array(R * (N + 1)), fr = new Float32Array(R * (N + 1)), D = 27, STEP = 1.4, cost = new Float32Array(R * D), from = new Int8Array(R * D), path = new Int8Array(R), WIDE = [1, 0.9, 1.1, 0.82, 1.2];
+const own = [0, 0, 0], diff = new Float32Array(N + 1), sum = [0, 0, 0], fl = new Float32Array(R * (N + 1)), fr = new Float32Array(R * (N + 1)), D = 27, STEP = 1.4, cost = new Float32Array(R * D), from = new Int8Array(R * D), path = new Int8Array(R), WIDE = [1, 0.9, 1.1, 0.82, 1.2];
 /** One finger as a whole. For every line and every place of its middle: do both edges fit? Then the best way from the root to the tip that doesn't jump. A pattern behind the finger can fool one line, but not ten in a row. */
 function finger(f, j, q, dt, quick) {
   for (let i = 0; i < R; i++) load(j * R + i, fl, fr, i * (N + 1));
@@ -103,8 +103,10 @@ function learn(q, dt) {
   const quick = age < 0.6 ? 2.5 : 1, c = N / 2; sum[0] = sum[1] = sum[2] = sum.n = 0; if (fit.tone) feel(fit.tone[0], fit.tone[1], fit.tone[2], skin, 0);
   fings.forEach((f, j) => {
     if (!f.ok) { f.sure *= 0.9; tips[j].sure *= 0.9; for (let a = 0; a < 3; a++) f.d[a] *= 0.9; return; } finger(f, j, q, dt, quick); if (f.sure < 0.25) return;
-    const r = q.rows[TIPS + j], s = tips[j], U = (r.half * 2) / N / q.k; load(TIPS + j); let best = 0.05, at = -1; const c1 = c + (s.e - s.e0 * f.w) / U, t = (r.half * 0.3) / (r.half * 2 / N); for (let e = Math.round(c - t * 2.4); e <= c + t * 2.4; e++) { const v = sat(inR[e] || 0) - 0.35 * ((e - c) / t) ** 2 - 0.15 * ((e - c1) / t) ** 2; if (v > best) { best = v; at = e; } }
-    const a = at < 0 ? 0 : sat(inR[at]); s.sure += (a - s.sure) * 0.3; s.e += ((at < 0 ? s.e0 * f.w : s.e0 * f.w + (finer(inR, at) - c) * U) - s.e) * Math.min(1, dt * 7 * quick * Math.max(0.15, a));
+    // the end of the finger: light runs around a fingertip, so there is no sharp edge. The place is taken where the colours before it are those of the finger and those behind it are not
+    const r = q.rows[TIPS + j], s = tips[j], U = (r.half * 2) / N / q.k, W = 10; load(TIPS + j); for (let i = 0; i < 3; i++) own[i] = (S[13 * 3 + i] - S[3 * 3 + i]) / 10; diff[0] = 0; for (let i = 0; i < N; i++) { let d = 0; for (let c = 0; c < 3; c++) d += (F[i * 3 + c] - own[c]) ** 2; diff[i + 1] = diff[i] + Math.min(1, Math.sqrt(d) / 0.2); }
+    let best = -9, at = c; for (let e = W + 2; e <= N - W; e++) { if (!ok[Math.min(N - 1, e + W - 1)]) break; const v = (diff[e + W] - diff[e] - (diff[e] - diff[e - W])) / W - 0.0019 * (e - c) ** 2 - 0.0008 * (e - c - (s.e - s.e0 * f.w) / U) ** 2; if (v > best) { best = v; at = e; } }
+    const a = Math.max(0, Math.min(1, (best - 0.2) / 0.4)); s.sure += (a - s.sure) * 0.3; s.e += (s.e0 * f.w + (a > 0 ? (at - c) * U : -4) - s.e) * Math.min(1, dt * 8 * quick * Math.max(0.12, a));
   });
   arms.forEach((s, j) => {
     const r = q.rows[ARMS + j]; load(ARMS + j); const px = (r.half * 2) / N, U = px / q.k, h = (s.h * q.k) / px, e = pair(c, h, s.sure > 0.5 ? 0.14 : 0.24, 0.6), both = Math.min(e.a, e.b), most = Math.max(e.a, e.b), mid = both > 0.3 ? (e.l + e.r) / 2 : e.a > e.b ? e.l + h : e.r - h;
@@ -140,5 +142,9 @@ export function outline(hand, now, dt) {
   g.dx = dx; g.dy = dy; g.x = P[0][0] + fit.m * dy * arm.c * k; g.y = P[0][1] - fit.m * dx * arm.c * k; g.wide = arm.h;
   if (!sync) ask(P, now); return fit;
 }
+/** How wide the arm is at d units below the wrist, next to the template. */
+export function armWide(d) { let a = arms[0]; if (!a) return 1; for (const b of arms) { if (d <= b.d) { const u = b === a ? 0 : Math.max(0, (d - a.d) / (b.d - a.d)); return known(a) * (1 - u) + known(b) * u; } a = b; } return known(a); }
+const known = (s) => arm.h + (s.h / s.h0 - arm.h) * Math.min(1, s.sure * 1.2);
 /** For tests: what was found. */
 export const outlineDebug = () => ({ fingers: fings.map((f) => [...f.d.map((v) => +v.toFixed(1)), +f.w.toFixed(2), +f.sure.toFixed(2)]), tips: tips.map((s, j) => [+(s.e - s.e0 * fings[j].w).toFixed(1), +s.sure.toFixed(2)]), arm: { a: +arm.a.toFixed(3), c: +arm.c.toFixed(1), h: +arm.h.toFixed(2), sure: +fit.arm.sure.toFixed(2) }, arms: arms.map((s) => [+(s.got || 0).toFixed(1), +(s.h / s.h0).toFixed(2), +s.sure.toFixed(2)]) });
+export const outlineRows = () => ({ N, R, TIPS, ARMS, bytes: bytes ? [...bytes] : [], tips: tips.map((t) => t.e), wide: fings.map((f) => f.w), h0: fings.map((f) => f.rows[R - 1].h0) });

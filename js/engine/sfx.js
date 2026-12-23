@@ -57,3 +57,13 @@ export function whizz(len = 1.1) {
 export function thup() { const t = T(); if (t < 0) return; thump(t, 260, 90, 0.07, 0.45); noise(t, 0.05, "bandpass", 900, 1, 0.35, 0.002); }
 /** stumps and bails knocked over: wood on wood, a few times, then quiet */
 export function wicket() { const t = T(); if (t < 0) return; [0, 0.05, 0.13, 0.24, 0.42, 0.55].forEach((d, i) => { const f = rnd(0.8, 1.5), v = [1, 0.8, 0.6, 0.45, 0.3, 0.2][i]; thump(t + d, 620 * f, 330 * f, 0.05, 0.75 * v); noise(t + d, 0.02, "bandpass", 2100 * f, 3, 0.8 * v, 0.0008); }); }
+let khanT = 0;
+/** bangles against each other: many tiny bright hits, glass or metal */
+export function khanak(v = 1, metal = 0) {
+  const t = T(); if (t < 0 || t - khanT < 0.03) return; khanT = t; const n = 2 + Math.round(v * 4);
+  for (let i = 0; i < n; i++) { const d = i ? rnd(0.004, 0.11) : 0, m = metal && Math.random() < 0.45, f = m ? rnd(2700, 4300) : rnd(4200, 7600), a = 0.06 * v * rnd(0.35, 1); ping(t + d, f, m ? rnd(0.12, 0.3) : rnd(0.035, 0.09), a); ping(t + d, f * rnd(1.46, 1.62), 0.045, a * 0.55); noise(t + d, 0.006, "highpass", 7000, 0, 0.13 * v, 0.0005); }
+}
+/** dry henna crumbling off */
+export function crumble(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 9; i++) noise(t + rnd(0, 0.32), rnd(0.006, 0.016), "bandpass", rnd(2200, 5200), 2.2, 0.22 * v * rnd(0.3, 1), 0.001); }
+/** the soft press of a button that brings something new */
+export function soft() { const t = T(); if (t < 0) return; ping(t, 1250, 0.05, 0.05); noise(t, 0.05, "bandpass", 2600, 1, 0.12, 0.006); }

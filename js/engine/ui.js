@@ -5,18 +5,18 @@ export const hud = document.getElementById("hud");
 const HOLD = 0.55; let over = null, held = 0, spent = null, rects = new Map(), rectT = 0;
 export function clearHud() { hud.replaceChildren(); over = spent = null; held = 0; rects.clear(); ui.busy = false; }
 export const ui = { busy: false };                    // busy: the finger is on a button, the game should leave it alone
-/** el("button.big", { air: fn, html: "..." }, parent) */
+/** el("button.big", { air: fn, html: "..." }, parent). point: only a pointing finger presses it, for games in which an open hand rests anywhere. */
 export function el(what, opt = {}, parent = hud) {
   const [tag, ...cls] = what.split("."), e = document.createElement(tag || "div"); e.className = cls.join(" ");
   if (opt.html != null) e.innerHTML = opt.html; if (opt.text != null) e.textContent = opt.text; if (opt.label) e.setAttribute("aria-label", opt.label); if (opt.style) e.style.cssText = opt.style;
-  if (opt.air) { e.dataset.air = "1"; if (tag === "button") e.type = "button"; const f = opt.air; e._air = f; e.addEventListener("click", (ev) => { ev.stopPropagation(); tick(2600, 0.12, 0.05); f(ev); }); }
+  if (opt.air) { e.dataset.air = "1"; if (tag === "button") e.type = "button"; const f = opt.air; e._point = !!opt.point; e.addEventListener("click", (ev) => { ev.stopPropagation(); tick(2600, 0.12, 0.05); f(ev); }); }
   parent?.append(e); rectT = 0; return e;
 }
 export function layoutChanged() { rectT = 0; }
 export function airTouch(now, dt) {
   if (now - rectT > 400) { rectT = now; rects.clear(); hud.querySelectorAll("[data-air]").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.right > 0 && r.left < innerWidth) rects.set(e, r); }); }
   let hit = null;
-  if (ptr.on && !ptr.grab) for (const [e, r] of rects) if (ptr.x > r.left - 8 && ptr.x < r.right + 8 && ptr.y > r.top - 8 && ptr.y < r.bottom + 8 && !e.disabled) { hit = e; break; }
+  if (ptr.on && !ptr.grab) for (const [e, r] of rects) if (ptr.x > r.left - 8 && ptr.x < r.right + 8 && ptr.y > r.top - 8 && ptr.y < r.bottom + 8 && !e.disabled && (!e._point || ptr.sign === "point")) { hit = e; break; }
   if (hit !== spent) spent = null;
   if (hit !== over) { over?.style.removeProperty("--hold"); over?.classList.remove("over"); over = hit; held = 0; hit?.classList.add("over"); }
   ui.busy = !!hit;

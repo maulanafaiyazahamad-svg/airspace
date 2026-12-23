@@ -1,28 +1,61 @@
-// Dressing up the player's own hand: henna and bangles. The camera picture is shown a moment late (engine/mirror.js), so what
-// is worn never slips. Every press on a button brings the next one.
+// Dressing up the player's own hand. Mehndi: a design grows from the wrist to the fingertips, dries, crumbles off and leaves its
+// colour on the skin, inside and back of the hand each with its own. Chudi: bangles that slide and jingle. The camera picture is
+// shown a moment late (engine/mirror.js), so what is worn never slips. Every press on a button brings the next one.
 import { stage, begin, end } from "../engine/gl.js";
 import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
-import { loadNet, loadDesign, dropDesign, follow, paintHenna, closeNet } from "./mehndi.js";
+import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs } from "./mehndi.js";
+import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing } from "./chudi.js";
+import { part, moveParts, drawParts, clearParts, DUST, SHRED } from "../engine/parts.js";
 import { el } from "../engine/ui.js";
+import { ptr } from "../engine/pointer.js";
+import { loadOpen, demoOpen, dropDemo } from "../engine/demo.js";
+import * as sfx from "../engine/sfx.js";
+import { buzz } from "../core.js";
 
-const HENNA = [["m_p1", "m_b1"], ["m_p2", "m_b2"], ["m_p3", "m_b4"], ["m_p4", "m_b3"]];
-let alive = false, ready = false, designs = [], at = 0, state = null, time = 0;
-const fresh = () => ({ t: 0, drawn: 0, dry: 0, gone: 0, deep: 0 });
+const HENNA = [["m_p1", "m_b1"], ["m_p2", "m_b2"], ["m_p3", "m_b4"], ["m_p4", "m_b3"]], KEY = "shahzad.sajao";
+const PAINTS = [{ dot: "#8e2f17", paint: null }, { dot: "#f0b43c", paint: [0.95, 0.66, 0.22, 1] }, { dot: "#ffffff", paint: [0.97, 0.95, 0.92, 0.5] }];
+const DRAW = 4.6, WET = 1.8, DRY = 1.6, FALL = 1.7;
+const ICON = {
+  henna: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="2.1"/>' + Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45} 12 12)" d="M9.9 9C8.8 6.4 10.2 3.6 12 2.4c1.8 1.2 3.2 4 2.1 6.6"/>`).join("") + "</g></svg>",
+  chudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6.8" rx="8.6" ry="3.5"/><path d="M3.4 11.9c0 1.95 3.85 3.5 8.6 3.5s8.6-1.55 8.6-3.5M3.4 17c0 1.95 3.85 3.5 8.6 3.5s8.6-1.55 8.6-3.5"/></g></svg>',
+};
+let alive = false, ready = false, designs = [], at = -1, set = -1, paint = 0, state = null, away = 0, tried = false, busy = 0, buttons = {}, dusty = 0;
+const fresh = () => ({ t: -0.25, drawn: 0, dry: 0, gone: 0, deep: 0 });
 export const look = { dim: 0 };
 export async function open(opt) {
-  alive = true; ready = false; at = 0; openMirror(); openOutline(await loadNet()); await bring(0); if (!alive) return; state = fresh(); ready = true;
+  alive = true; ready = false; at = set = -1; paint = 0; away = 0; tried = false; clearParts(); openMirror(); let last = {}; try { last = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  loadOpen(); openOutline(await loadNet()); if (!alive) return;
+  const box = el("div.sets"); buttons = { henna: el("button.round", { label: "Mehndi", html: ICON.henna, point: true, air: () => nextHenna() }, box), colour: el("button.round.drop", { label: "Rang", html: "<i></i>", point: true, air: nextPaint }, box), chudi: el("button.round", { label: "Chudi", html: ICON.chudi, point: true, air: () => nextSet() }, box) };
+  if (opt.start === "chudi") nextSet(last.set || 0); else await nextHenna(last.at || 0); if (!alive) return; ready = true; show();
 }
-async function bring(i) { if (designs[i]) return designs[i]; const [a, b] = await Promise.all(HENNA[i].map(loadDesign)); return (designs[i] = [a, b]); }
-export function close() { alive = false; ready = false; closeMirror(); closeOutline(); closeNet(); designs.forEach((d) => d.forEach(dropDesign)); designs = []; }
-const DRAW = 4.6, WET = 1.8, DRY = 1.6, FALL = 1.5;
-function age(dt) {
-  if (!worn.on) return; const s = state; s.t += dt; const t = s.t; s.drawn = Math.min(1.05, t / DRAW); s.dry = Math.max(0, Math.min(1, (t - DRAW - WET) / DRY)); s.gone = Math.max(0, Math.min(1, (t - DRAW - WET - DRY) / FALL)); s.deep = Math.max(0, Math.min(1, (t - DRAW - WET - DRY) / 4));
+export function close() { alive = false; ready = false; closeMirror(); closeOutline(); closeNet(); closeBangles(); clearParts(); dropDemo(); designs.forEach((d) => d?.forEach(dropDesign)); designs = []; }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ at: Math.max(0, at), set: Math.max(0, set) })); } catch {} };
+function show() { buttons.henna.classList.toggle("on", at >= 0); buttons.chudi.classList.toggle("on", set >= 0); buttons.colour.hidden = at < 0; buttons.colour.style.setProperty("--dot", PAINTS[paint].dot); }
+async function bring(i) { if (designs[i]) return; const turn = ++busy, d = await Promise.all(HENNA[i].map(loadDesign)); if (!alive) return d.forEach(dropDesign); designs[i] = d; if (turn === busy) designs.forEach((q, j) => { if (j !== i && j !== at && q) { q.forEach(dropDesign); designs[j] = null; } }); }     // two designs at a time are enough for a small phone
+async function nextHenna(i = (at + 1) % HENNA.length) { await bring(i); if (!alive || !designs[i]) return; at = i; state = fresh(); dusty = 0; keep(); if (ready) { sfx.soft(); show(); } }
+function nextPaint() { paint = (paint + 1) % PAINTS.length; state = fresh(); sfx.soft(); show(); }
+function nextSet(i = (set + 1) % SETS.length) { set = i; wear(i); keep(); if (ready) { sfx.soft(); show(); } }
+export function age(dt) {
+  if (!worn.on || at < 0) return; const s = state, v = Math.hypot(worn.vx, worn.vy), start = DRAW + WET + DRY; if (PAINTS[paint].paint) { s.t += dt; s.drawn = Math.min(1.05, Math.max(0, s.t / DRAW)); s.dry = 1; return; }
+  s.t += dt * (s.t > start - DRY && v > 500 ? 2.6 : 1); const t = s.t; s.drawn = Math.min(1.05, Math.max(0, t / DRAW)); s.dry = Math.max(0, Math.min(1, (t - DRAW - WET) / DRY)); const g = Math.max(0, Math.min(1, (t - start) / FALL)); s.deep = Math.max(0, Math.min(1, (t - start) / 5));
+  if (g > s.gone && g < 1) {                                          // the dry paste comes off in crumbs
+    if (s.gone === 0) { sfx.crumble(); dusty = 0; } dusty += (g - s.gone) * 90; const [a, b] = HENNA[at], c = crumbs(fit.face[14] > 0 ? a : b);
+    for (; dusty > 1 && c.length; dusty--) { const i = ((Math.random() * c.length) >> 1) * 2, p = place(c[i], c[i + 1]); if (!p) continue; const k = fit.k; part(p[0], p[1], worn.vx * 0.25 + (Math.random() - 0.5) * 40, worn.vy * 0.25 - 20, 0.9, (2.2 + Math.random() * 3) * k, Math.random() < 0.5 ? 0x3a2716 : 0x4d3520, Math.random() < 0.55 ? SHRED : DUST, 900, 0.8); }
+    if (g > 0.55 && s.gone <= 0.55) sfx.crumble(0.7);
+  }
+  s.gone = g;
 }
 export function frame(now, dt) {
-  time += dt; begin(now); const pic = mirror(now, dt);
-  if (ready && pic && worn.a > 0.01) { age(dt); outline(worn, now, dt); if (worn.on) follow(fit); const d = designs[at]; if (d) paintHenna(d[0], d[1], state, worn.a); }
+  begin(now); const pic = mirror(now, dt);
+  if (ready && pic) {
+    outline(worn, now, dt);
+    if (worn.on) { follow(fit); away = 0; tried = true; age(dt); slide(worn, dt); } else away += dt;
+    if (worn.a > 0.01 && fit.k) { if (bangleBack(worn)) paintSkin(worn.a); if (at >= 0) paintHenna(designs[at][0], designs[at][1], state, PAINTS[paint].paint, worn.a); bangleFront(); }
+    moveParts(dt); drawParts();
+    if (!tried && away > 1.6 && !ptr.on) { const t = (away - 1.6) % 5, a = Math.min(1, t * 2, (4.4 - t) * 2); if (a > 0) demoOpen(stage.W * 0.52, stage.H * (0.6 - 0.05 * Math.min(1, t)), a * 0.9); }
+  }
   end(); window.__measure?.();
 }
-export const test = { set: (s) => Object.assign(state, s), next: async (i) => { await bring(i); at = i; state = fresh(); }, worn, fit };
-export const debug = () => ({ ready, at, state, on: worn.on, late: late(), fit: outlineDebug(), k: fit.k, face: [...fit.face].map((v) => +v.toFixed(2)) });
+export const test = { set: (s) => Object.assign(state, s), henna: (i) => nextHenna(i), wear: (i) => nextSet(i), paint: (i) => { paint = i; show(); }, off: () => { at = -1; show(); }, worn, fit };
+export const debug = () => ({ ready, at, set, paint, state, on: worn.on, late: late(), bangles: bangles(), wearing: wearing(), fit: outlineDebug(), k: fit.k, face: [...fit.face].map((v) => +v.toFixed(2)) });
