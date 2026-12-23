@@ -174,6 +174,8 @@ async function watchdog() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); video.play().catch(() => {}); setTimeout(watchdog, 300); } });
 /** Called with the time of every new camera picture, just before the tracker may get it. engine/mirror.js keeps them. */
 export const eachFrame = new Set();
+/** The same, but only for the pictures that the tracker really gets; the answer carries the same time. engine/own.js keeps those. */
+export const sentFrame = new Set();
 let lastTs = 0, lastVT = -1, frames = 0, fpsT = performance.now(), pending = false;
 function schedule() {
   if (pending) return; pending = true;
@@ -190,11 +192,11 @@ function detect() {
   if (!rebuilding && !tracker.rest && video.readyState >= 2 && video.videoWidth && now - lastTs >= tracker.gap - 4) {
     if (worker) {
       if (!busyAt) {
-        lastVT = video.currentTime; lastTs = busyAt = now;
+        lastVT = video.currentTime; lastTs = busyAt = now; for (const f of sentFrame) f(now);
         createImageBitmap(trackerInput()).then((frame) => worker ? worker.postMessage({ frame, t: now }, [frame]) : frame.close()).catch(() => { busyAt = 0; errRun++; });
       }
     } else if (landmarker) {
-      lastVT = video.currentTime; const ts = now <= lastTs ? lastTs + 0.1 : now; lastTs = ts;
+      lastVT = video.currentTime; const ts = now <= lastTs ? lastTs + 0.1 : now; lastTs = ts; for (const f of sentFrame) f(ts);
       try { const res = landmarker.detectForVideo(trackerInput(), ts); errRun = 0; count(ts, performance.now() - ts); res.side = res.handedness?.[0]?.[0]?.categoryName || ""; hand.update(res, ts); }
       catch { errRun++; }
     }

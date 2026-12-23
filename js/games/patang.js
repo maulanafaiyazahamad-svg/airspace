@@ -1,9 +1,10 @@
 // Patang: kites over the roofs of an old city. The player's own hand holds the string and the kite follows it. Where two
 // strings cross they rub, and the faster one cuts. A cut kite sails down and can be caught by hand. Later in the game
 // there are kites that come to cut the player's own. Day, sunset and night follow each other with the points.
-import { stage, begin, end, draw, glow, shade, drop, pic, region, part as piece, paint, strip, fingers } from "../engine/gl.js";
+import { stage, begin, end, draw, glow, shade, drop, pic, region, part as piece, paint, strip } from "../engine/gl.js";
 import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
-import { ptr, whole, hit, near } from "../engine/pointer.js";
+import { ptr, hit, near } from "../engine/pointer.js";
+import { openOwn, closeOwn, ownHand, drawOwn, own } from "../engine/own.js";
 import { part, burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { bytes } from "../engine/assets.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
@@ -19,8 +20,8 @@ const KEY = "shahzad.best.patang", KNOWS = "shahzad.knows.patang", M = 14, N = 1
 const SKY = [-0.35, 0.35, -0.06, 0.86], CITY = [-0.35, 0.35, 0.63588, 1.06], ROOF = [-0.35, 0.35, 0.83176, 1.06], TIMES = ["din", "shaam", "raat"];
 // hands of the people on the roofs, that is where the other strings begin; the last two are beyond the edges
 const HOME = [[-0.053, 0.826], [-0.088, 0.848], [0.012, 0.797], [0.04, 0.807], [0.066, 0.843], [-0.28, 0.87], [0.28, 0.85]];
-//        from how many points, time of day, how many others, how fast they are, how many come to cut, how fast strings part by themselves, seconds until they have cut mine, how much a swing cuts
-const STAGES = [[0, 0, 2, 0.62, 0, 0.34, 9, 5], [5, 0, 3, 0.8, 1, 0.2, 2.8, 4.4], [10, 1, 3, 1, 1, 0.14, 2.5, 4], [20, 2, 4, 1.12, 1, 0.1, 2.2, 3.6], [35, 0, 4, 1.25, 2, 0.08, 2, 3.3], [50, 1, 5, 1.4, 2, 0.06, 1.8, 3], [70, 2, 5, 1.55, 2, 0.05, 1.6, 2.8]];
+//        from how many points, time of day, how many others, how fast they are, how many come to cut, how fast strings part by themselves, seconds until they have cut mine, how much a swing cuts, how fast my string has to move to be safe from them
+const STAGES = [[0, 0, 2, 0.62, 0, 0.34, 9, 5, 260], [5, 0, 3, 0.8, 1, 0.2, 2.8, 4.4, 260], [12, 1, 3, 1, 1, 0.14, 2.5, 4, 320], [25, 2, 4, 1.12, 1, 0.1, 2.2, 3.6, 420], [40, 0, 4, 1.25, 2, 0.08, 2, 3.3, 520], [60, 1, 5, 1.4, 2, 0.06, 1.7, 3, 640], [85, 2, 5, 1.55, 2, 0.05, 1.4, 2.8, 780]];
 const DYES = [[0xff2458, 0xffd21c, 0x1fa8ff], [0xffc400, 0xe8174b, 0xffffff], [0x18b86a, 0xfff2c2, 0xff6a00], [0x2f6bff, 0xffffff, 0xff2f62], [0xff6f0f, 0xffffff, 0x12924f], [0xff4fa0, 0xfff36b, 0x7a35ff], [0x8a3cff, 0xffe14a, 0xff4f9a], [0x00b7c2, 0xff3d57, 0xfff0a8], [0xffffff, 0xff2f55, 0x2b62ff], [0xe81e2e, 0xffffff, 0xffc21c], [0xc8f03c, 0xff3f8e, 0x1b46d8]];
 const FOE = [0x16161c, 0xf2f2f2, 0xf0142a], AT = (n) => DESIGNS.indexOf(n);
 const STRING = { din: [0xffffff, 0xff2f7e], shaam: [0x5b2436, 0xd81860], raat: [0xc9dcff, 0xff7ab4] };
@@ -87,7 +88,7 @@ function rub(dt) {
     if (o.state !== "fly") continue; let c = null; for (let j = n; j > 0 && !c; j--) { const t = j / n; if (t < 1) hang(T, M, mix(G.px, G.x, t), mix(G.py, G.y, t), mix(K.pbx, K.bx, t), mix(K.pby, K.by, t), sag[0], sag[1]); const q = crossing(t < 1 ? T : P, M, o.p, N); if (q && q[2] > 0.04) c = [...q]; }
     if (!c) { o.touch = 0; o.mine = Math.max(0, o.mine - dt * 0.3); o.theirs = Math.max(0, o.theirs - dt * 0.7); continue; }
     const [x, y, s, u] = c, v = Math.hypot(mix(G.vx, K.vx, s) - o.vx * u, mix(G.vy, K.vy, s) - o.vy * u) / (U * big); if (!o.touch) sfx.zip(0.35, 1); o.touch += dt; o.hx = x; o.hy = y;
-    o.mine += dt * (S[5] + S[7] * clamp((v - 60) / 520, 0, 2.4)); if (o.foe) o.theirs += (dt / S[6]) * (1 - clamp((v - 60) / 260, 0, 1)); else if (S[4]) o.theirs += (dt / (S[6] * 3)) * (1 - clamp((v - 40) / 160, 0, 1)); hurt = Math.max(hurt, o.theirs);
+    o.mine += dt * (S[5] + S[7] * clamp((v - 60) / 520, 0, 2.4)); if (o.foe) o.theirs += (dt / S[6]) * (1 - clamp((v - 60) / S[8], 0, 1)); else if (S[4]) o.theirs += (dt / (S[6] * 3)) * (1 - clamp((v - 40) / 160, 0, 1)); hurt = Math.max(hurt, o.theirs);
     const bad = o.theirs > o.mine && o.theirs > 0.12, heat = Math.max(o.mine, o.theirs); sparks(x, y, v, heat, bad, dt); if (v > 1050 || o.mine >= 1) { cut(o, x, y); continue; } if (o.theirs >= 1) { lose(o, x, y); return; }
   }
   K.hurt += (hurt - K.hurt) * Math.min(1, dt * 8);
@@ -110,10 +111,10 @@ function flash(x, y, k, rgb = 0xfff2c8) { rings.push({ x, y, t: 0, r: 76 * U * k
 function bits(p, m, x, y, hx, hy) { const q = []; for (let i = 0; i < 8; i++) { const t = i / 7; q.push([mix(hx, x, t), mix(hy, y, t), rand(-20, 20) * U, -rand(20, 130) * U * t]); } loose.push({ q, t: 0 }); }
 const loose = [];
 /** From now on the kite sails down like a leaf, with the rest of its string. */
-function drift(k, x, y) { const s = Math.random() < 0.5 ? -1 : 1; Object.assign(k, { state: "fall", t: 0, x0: k.x, side: s, q0: s > 0 ? 0 : Math.PI, fx: k.own ? (k.x > W / 2 ? -1 : 1) * rand(150, 210) * U : k.vx * 0.5 + s * 30 * U, fy: -60 * U, turn0: k.turn, w: rand(2.2, 2.8), string: Array.from({ length: 9 }, (_, i) => { const t = i / 8, a = mix(k.bx, x, t), b = mix(k.by, y, t); return [a, b, a, b]; }), L: clamp(Math.hypot(k.bx - x, k.by - y) / 8, 7 * U, 17 * U) }); falls.push(k); }
+function drift(k, x, y) { const s = Math.random() < 0.5 ? -1 : 1; Object.assign(k, { state: "fall", t: 0, x0: k.x, side: s, q0: s > 0 ? 0 : Math.PI, fx: k.own ? (k.x > W / 2 ? -1 : 1) * rand(120, 150) * U : k.vx * 0.5 + s * 30 * U, fy: -60 * U, turn0: k.turn, w: rand(2.2, 2.8), string: Array.from({ length: 9 }, (_, i) => { const t = i / 8, a = mix(k.bx, x, t), b = mix(k.by, y, t); return [a, b, a, b]; }), L: clamp(Math.hypot(k.bx - x, k.by - y) / 8, 7 * U, 17 * U) }); falls.push(k); }
 function sail(k, dt) {
-  k.t += dt; const g = Math.min(1, k.t * 1.3), a = k.t * k.w + k.q0, L = k.own ? 0.13 : 0.2; k.fy += (172 * U * (0.9 + 0.25 * Math.cos(a * 2)) - k.fy) * Math.min(1, dt * 2.3); k.fx *= Math.exp(-dt * (k.own ? 0.45 : 0.7)); k.x0 += k.fx * dt + (clamp(k.x0, L * W, (1 - L) * W) - k.x0) * Math.min(1, dt * 0.6);
-  const nx = k.x0 + Math.sin(a) * (k.own ? 40 : 62) * U * g; k.vx = (nx - k.x) / Math.max(dt, 0.001); k.x = nx; k.y += k.fy * dt; k.turn = mix(k.turn0, Math.sin(a + 0.6) * 1.05 + (k.side * k.t) * 0.25, g); k.yaw = Math.sin(a * 0.8 + 1) * 0.85 * g; k.pitch = 0.35 + Math.sin(a * 1.4) * 0.5 * g; k.phase += dt * 15; k.flutter = 1.8; k.lamp *= 1; bridle(k, k.x, k.y + 200 * U);
+  k.t += dt; const g = Math.min(1, k.t * 1.3), a = k.t * k.w + k.q0, L = k.own ? 0.17 : 0.2; k.fy += (172 * U * (0.9 + 0.25 * Math.cos(a * 2)) - k.fy) * Math.min(1, dt * 2.3); k.fx *= Math.exp(-dt * 0.7); k.x0 += k.fx * dt + (clamp(k.x0, L * W, (1 - L) * W) - k.x0) * Math.min(1, dt * (k.own ? 3 : 0.6));
+  const nx = k.x0 + Math.sin(a) * (k.own ? 34 : 62) * U * g; k.vx = (nx - k.x) / Math.max(dt, 0.001); k.x = nx; k.y += k.fy * dt; k.turn = mix(k.turn0, Math.sin(a + 0.6) * 1.05 + (k.side * k.t) * 0.25, g); k.yaw = Math.sin(a * 0.8 + 1) * 0.85 * g; k.pitch = 0.35 + Math.sin(a * 1.4) * 0.5 * g; k.phase += dt * 15; k.flutter = 1.8; k.lamp *= 1; bridle(k, k.x, k.y + 200 * U);
   const s = k.string; for (let i = 1; i < s.length; i++) { const o = s[i], vx = (o[0] - o[2]) * 0.95, vy = (o[1] - o[3]) * 0.95; o[2] = o[0]; o[3] = o[1]; o[0] += vx; o[1] += vy + 500 * U * dt * dt; } s[0][0] = k.bx; s[0][1] = k.by; for (let i = 1; i < s.length; i++) { const c = s[i - 1], o = s[i], dx = o[0] - c[0], dy = o[1] - c[1], l = Math.hypot(dx, dy) || 1; if (l > k.L) { o[0] = c[0] + (dx / l) * k.L; o[1] = c[1] + (dy / l) * k.L; } }
   if (k.tails) for (const q of k.tails) ribbon(k, q, dt);
 }
@@ -125,7 +126,7 @@ function caught(k) {
 
 /* ---------- points, rounds, time of day ---------- */
 function point(n, x, y) { flights.push({ x, y, t: 0, n }); }
-function arrives(n) { const old = score; score += n; shown = score; pulse = 1; sfx.ding(Math.min(12, score % 13)); if (((score / 5) | 0) > ((old / 5) | 0) && score < 101) later.push([0.75, "n" + (((score / 5) | 0) * 5)]); const S = stageNow()[1]; if (score >= 10 && old < 10) later.push([2.2, "p_shaam"]); if (score >= 20 && old < 20) later.push([2.2, "p_raat"]); toTime(TIMES[S]); if (score >= 20 && old < 20) for (let i = 0; i < 5; i++) later.push([1 + i * 0.6, "bang"]); }
+function arrives(n) { const old = score; score += n; shown = score; pulse = 1; sfx.ding(Math.min(12, score % 13)); if (((score / 5) | 0) > ((old / 5) | 0) && score < 101) later.push([0.75, "n" + (((score / 5) | 0) * 5)]); const S = stageNow()[1]; const day = STAGES.find((q) => q[0] > old && q[0] <= score && q[1] !== (STAGES.filter((z) => z[0] <= old).pop() || STAGES[0])[1]); if (day && day[1]) later.push([2.2, day[1] === 1 ? "p_shaam" : "p_raat"]); toTime(TIMES[S]); if (day && day[1] === 2) for (let i = 0; i < 5; i++) later.push([1 + i * 0.6, "bang"]); }
 function tell(id, delay, must) { if (!must && time - said < 1.15) return; said = time; later.push([delay, id]); }
 function finish() {
   const gold = score > best && score > 4; result = { n: score, t: 0, gold, r: trophy(String(score), ...(gold ? GOLDEN : AZURE)) }; if (score > best) { best = score; try { localStorage.setItem(KEY, String(best)); } catch {} } phase = "over"; wait = 3.7;
@@ -152,10 +153,13 @@ function pilotHand(dt) {
   if (f) { tx = f.x + clamp(f.vx, -80 * U, 80 * U) * 0.2; ty = clamp(f.y + 24 * U, 0.55 * H, 0.86 * H); } else if (o && show.t > 1.6) { const side = Math.sin(show.t * 1.5); tx = W / 2 + side * 0.3 * W; ty = 0.74 * H + Math.cos(show.t * 1.5) * 10 * U; }
   const v = 400 * U, k = Math.min(1, dt * 6); show.x += clamp((tx - show.x) * k, -v * dt, v * dt); show.y += clamp((ty - show.y) * k, -v * dt, v * dt); return show;
 }
+/** Where the string is in the player's hand: between thumb and finger, or over the first finger while the hand is open or closed. */
+const HOLD = { x: 0, y: 0, k: 0 };
+function held() { const p = own.pts; HOLD.k += ((ptr.pinch > 0.62 && !ptr.fist ? 1 : 0) - HOLD.k) * Math.min(1, real * 10); const k = ease(HOLD.k); HOLD.x = mix(p[6][0] * 0.7 + p[5][0] * 0.3, (p[4][0] + p[8][0]) / 2, k); HOLD.y = mix(p[6][1] * 0.7 + p[5][1] * 0.3, (p[4][1] + p[8][1]) / 2, k); return HOLD; }
 function theHand(dt) {
   if (ptr.on) { away = 0; } else away += real; G.px = G.x; G.py = G.y; const was_ = G.on; if (pilot && ptr.on) { pilot = false; clearRound(); }
   else if (!pilot && !ptr.on && phase === "play" && away > (shows ? 1 : 7) && !score && lives === 3) { pilot = true; clearRound(); show.x = W * 0.62; show.y = H * 0.8; show.t = 0; }
-  const q = pilot ? pilotHand(dt) : ptr.on ? { x: ptr.gx, y: ptr.gy } : null; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
+  ownHand(real); const q = pilot ? pilotHand(dt) : own.on ? held() : ptr.on ? { x: ptr.gx, y: ptr.gy } : null; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
   if (!was_ && G.a < 0.1) { G.x = G.px = q.x; G.y = G.py = q.y; } const k = was_ ? 1 : Math.min(1, dt * 12); G.x += (q.x - G.x) * k; G.y += (q.y - G.y) * k; const d = Math.max(dt, 0.004); G.vx += (clamp((G.x - G.px) / d, -5000 * U, 5000 * U) - G.vx) * 0.45; G.vy += (clamp((G.y - G.py) / d, -5000 * U, 5000 * U) - G.vy) * 0.45;
 }
 function clearRound() { K = null; falls = []; gone = 0; others = []; wait = 0.15; score = shown = 0; lives = 3; flights = []; }
@@ -163,7 +167,7 @@ function move(dt) {
   theHand(dt); myKite(dt); if (K) { const len = Math.hypot(K.bx - G.x, K.by - G.y), mx = (G.vx + K.vx) / 2, my = (G.vy + K.vy) / 2; sag[0] += (-clamp(mx, -1800 * U, 1800 * U) * 0.05 - sag[0]) * Math.min(1, dt * 9); sag[1] += (len * 0.045 - clamp(my, -1800 * U, 1800 * U) * 0.03 - sag[1]) * Math.min(1, dt * 9); hang(P, M, G.x, G.y, K.bx, K.by, sag[0], sag[1]); }
   for (const o of others) fly(o, dt); rub(dt); for (let i = falls.length - 1; i >= 0; i--) { const k = falls[i]; sail(k, dt); if (grabs(k)) caught(k); else if (k.y > H + k.r * 1.3) falls.splice(i, 1); }
   streakT -= dt; const want = phase === "play" ? stageNow()[2] : 2; if (others.length < want && (wait -= dt) <= 0 && (G.a > 0.4 || others.length < 1)) { newOther(pilot ? { foe: false } : {}); wait = rand(0.7, 1.6); }
-  if (phase === "play" && lives <= 0 && !falls.some((k) => k.own)) { if (lives <= 0) finish(); } else if (phase === "over" && (wait -= dt) <= 0) round();
+  if (phase === "play" && lives <= 0 && !falls.some((k) => k.own && k.y < 0.93 * H)) finish(); else if (phase === "over" && (wait -= dt) <= 0) round();
 }
 export function frame(t, dt) {
   real = Math.min(dt, 0.05); time += real; begin(t); if (!A) { end(); return; }
@@ -225,10 +229,11 @@ function fireworks() {
   if (dayNow("raat") > 0.9 && (bangT -= real) <= 0) { bangT = rand(2.6, 6); rocket(); }
   for (let i = bangs.length - 1; i >= 0; i--) { const b = bangs[i]; b.t += real; if (b.t < b.up) { const e = 1 - (1 - b.t / b.up) ** 2, y = mix(cy(0.76, "sky"), b.y, e); glow(b.x, y, 5 * U, 0xffd9a0, 0.9); glow(b.x, y + 7 * U, 3 * U, 0xff9a4a, 0.6); continue; } const q = (b.t - b.up) / 1.5; if (q >= 1) { bangs.splice(i, 1); continue; } const r = b.r * (1 - (1 - q) ** 3), a = (1 - q) ** 1.4; if (q < 0.12) glow(b.x, b.y, b.r * 1.6, 0xffffff, 0.8 * (1 - q / 0.12)); for (let j = 0; j < b.n; j++) { const g = (j / b.n) * 6.283 + b.n, s = 0.62 + 0.38 * ((j * 7) % 5) / 4, x = b.x + Math.cos(g) * r * s, y = b.y + Math.sin(g) * r * s + 26 * U * q * q; glow(x, y, (4.4 - 2 * q) * U, j % 3 ? b.rgb : 0xffffff, a * (q > 0.5 && (j + ((time * 20) | 0)) % 2 ? 0.4 : 1)); } }
 }
-/** The player's own hand in front of the city. A weak phone can't cut it out of the picture, it shows a drawn hand instead. */
+/** The player's own hand in front of the city, in the light of the time of day. */
+const LIT = { din: [1.06, 1.03, 0.98], shaam: [1.02, 0.86, 0.74], raat: [0.6, 0.6, 0.78] }, lit = [1, 1, 1];
 function hand() {
-  if (pilot) { demoHand(G.x, G.y, true, G.a * 0.97); return; } if (!ptr.on || !A) return; const e = dayNow("raat"); if (!quality.fingers) { demoHand(G.x, G.y, true, G.a * 0.96); return; }
-  stage.dim = 0.02 + 0.2 * e; fingers(whole()); stage.dim = 0; glow(G.x, G.y, 11 * U, tint(1), 0.5);
+  if (pilot) { demoHand(G.x, G.y, true, G.a * 0.97); return; } const a = LIT[(was || now_).name], b = LIT[now_.name], t = ease(blendT); for (let i = 0; i < 3; i++) lit[i] = mix(a[i], b[i], t);
+  if (own.off) { if (ptr.on) demoHand(G.x, G.y, true, G.a * 0.96); } else drawOwn(lit);
 }
 function verdict() {
   if (!result) return; const m = result, k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((3.6 - m.t) * 3, 0, 1), y = H * 0.4; if (a <= 0) return; shade(W / 2, y + 20 * U, 250 * U * k, 190 * U * k, 0.5 * a); glow(W / 2, y, 210 * U * k, m.gold ? 0xffb21c : 0x3a7bff, 0.5 * a); if (m.gold) crownAt(W / 2, y - 112 * U, 128 * U * k, 0, a); const h = 210 * U * k, w = (h * m.r.w) / m.r.h, z = Math.min(1, (W * 0.84) / (w || 1)); draw(m.r, W / 2, y + 26 * U, w * z, h * z, 0, a);
@@ -247,9 +252,9 @@ function scatter() { far = Array.from({ length: [7, 10, 14, 18, 20][quality.leve
 export async function open() {
   alive = true; time = slow = pulse = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; score = shown = 0; lives = 3; phase = "play"; result = null; best = 0; shows = true; said = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
   try { best = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("patang"); layout(); G.x = G.px = W / 2; G.y = G.py = H * 0.75;
-  const s = await loadTime("din"); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openKites(); openScore(); scatter(); A = o; for (const t of ["shaam", "raat"]) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
+  const s = await loadTime("din"); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openOwn(); openKites(); openScore(); scatter(); A = o; for (const t of ["shaam", "raat"]) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
 }
-export function close() { alive = false; hush(); clearParts(); if (A) { drop(A.sheet); drop(result?.r); result = null; dropTime(now_); dropTime(was); now_ = was = null; closeKites(); closeScore(); A = null; } dropDemo(); others = []; falls = []; later = []; K = null; }
+export function close() { alive = false; hush(); clearParts(); if (A) { drop(A.sheet); drop(result?.r); result = null; dropTime(now_); dropTime(was); now_ = was = null; closeKites(); closeOwn(); closeScore(); A = null; } dropDemo(); others = []; falls = []; later = []; K = null; }
 export function resize() { if (A) { layout(); scatter(); } }
 export { looks as look };
 const looks = { dim: 0 };

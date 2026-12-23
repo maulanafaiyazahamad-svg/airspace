@@ -237,9 +237,12 @@ function cameraFrame() {
   if (!late) camT ||= cameraTexture();
   gl.activeTexture(gl.TEXTURE0); bound = late ? late.t : camT; gl.bindTexture(gl.TEXTURE_2D, bound);
   if (!late && video.currentTime !== camTime) { camTime = video.currentTime; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); } catch { return false; } }
-  const vw = late ? late.w : video.videoWidth, vh = late ? late.h : video.videoHeight, s = Math.max(W / vw, H / vh), m = view.facing === "user" ? -1 : 1;
-  cam.sx = m / (vw * s); cam.sy = 1 / (vh * s); cam.ox = m > 0 ? -(W - vw * s) / 2 / (vw * s) : (W - (W - vw * s) / 2) / (vw * s); cam.oy = -(H - vh * s) / 2 / (vh * s);
-  return true;
+  cameraMap(late ? late.w : video.videoWidth, late ? late.h : video.videoHeight, cam); return true;
+}
+/** How a point of the screen becomes a place in a camera picture of this size: x * sx + ox, y * sy + oy. */
+export function cameraMap(vw, vh, o = {}) {
+  const s = Math.max(W / vw, H / vh), m = view.facing === "user" ? -1 : 1;
+  o.sx = m / (vw * s); o.sy = 1 / (vh * s); o.ox = m > 0 ? -(W - vw * s) / 2 / (vw * s) : (W - (W - vw * s) / 2) / (vw * s); o.oy = -(H - vh * s) / 2 / (vh * s); return o;
 }
 /** Puts the player's fingers in front of a thing. bones = [[x0, y0, x1, y1, r0, r1], ...] with bones.skin, see holding(); clip = [x, y, radius] of the thing. */
 export function fingers(bones, clip = null, soft = 5) {

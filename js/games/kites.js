@@ -126,8 +126,9 @@ export function drawKites() {
 /* ---------- the string ---------- */
 /** A soft thread through the points p = [x0, y0, x1, y1, …]; w0, w1 = its width at both ends, a0, a1 = how clear it is there. */
 export function dor(p, m, w0, w1, rgb, a0 = 1, a1 = 1, light = 0) {
+  const least = 1.2 / stage.S;                                           // thinner than this a line on a weak phone falls into dots, so it gets paler instead
   let lx = 0, ly = 0, px = 0, py = 0, pa = a0; for (let i = 0; i < m; i++) {
-    const x = p[i * 2], y = p[i * 2 + 1], i0 = Math.max(0, i - 1) * 2, i1 = Math.min(m - 1, i + 1) * 2, dx = p[i1] - p[i0], dy = p[i1 + 1] - p[i0 + 1], l = Math.hypot(dx, dy) || 1, t = i / (m - 1), w = (w0 + (w1 - w0) * t) * 1.5, nx = (-dy / l) * w, ny = (dx / l) * w, a = a0 + (a1 - a0) * t;
+    const x = p[i * 2], y = p[i * 2 + 1], i0 = Math.max(0, i - 1) * 2, i1 = Math.min(m - 1, i + 1) * 2, dx = p[i1] - p[i0], dy = p[i1 + 1] - p[i0 + 1], l = Math.hypot(dx, dy) || 1, t = i / (m - 1), w1_ = (w0 + (w1 - w0) * t) * 1.5, w = Math.max(w1_, least), nx = (-dy / l) * w, ny = (dx / l) * w, a = (a0 + (a1 - a0) * t) * (w > w1_ ? Math.pow(w1_ / w, 0.6) : 1); if (!i) pa = a;
     if (i) strip(pic.dot, px + lx, py + ly, x + nx, y + ny, px - lx, py - ly, x - nx, y - ny, pa, a, rgb, light, 0.5, 0.03, 0.5, 0.97); lx = nx; ly = ny; px = x; py = y; pa = a;
   }
 }
