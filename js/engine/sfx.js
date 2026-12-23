@@ -106,3 +106,9 @@ export function screech(v = 1) {
 export function launch() { const t = T(); if (t < 0) return; boom(0.75, 1.1); roar(t, "lowpass", 1500, 160, 0.4, 0.62, 0.12, 1.5, 4.3); roar(t, "bandpass", 1500, 420, 0.6, 0.3, 0.2, 1.1, 3.4); for (let i = 0; i < 34; i++) noise(t + 0.15 + i * 0.075 + rnd(0, 0.06), 0.06, "bandpass", rnd(350, 1300), 1, 0.75 * (1 - i / 38), 0.003); }
 /** blades that begin to turn, faster and faster, and then only wind */
 export function chopper() { const t = T(); if (t < 0) return; let at = 0, gap = 0.34; while (at < 4.2) { const v = Math.min(1, at / 1.6 + 0.25) * (at > 2.7 ? Math.max(0, 1 - (at - 2.7) / 1.5) : 1); if (v > 0.01) { noise(t + at, 0.075, "lowpass", 700, 1, 1.5 * v, 0.008); noise(t + at + 0.012, 0.06, "bandpass", 1250, 0.8, 0.6 * v, 0.01); thump(t + at, 170, 90, 0.07, 0.4 * v); } at += gap; gap = Math.max(0.072, gap * 0.9); } }
+/** two strings rub against each other; f = how high */
+export function zip(v = 0.5, f = 1) { const t = T(); if (t < 0) return; noise(t, 0.055, "bandpass", rnd(4300, 5600) * f, 5, 0.8 * v, 0.004); noise(t + 0.02, 0.03, "bandpass", rnd(2300, 2900) * f, 7, 0.5 * v, 0.003); }
+/** a tight string is cut: one hard snap, its end whips away */
+export function kaata(f = 1) { const t = T(); if (t < 0) return; noise(t, 0.02, "highpass", 2600, 0, 1, 0.0006); thump(t, 980 * f, 130 * f, 0.1, 0.75); ping(t + 0.004, 1240 * f, 0.13, 0.08); ping(t + 0.004, 1870 * f, 0.09, 0.05); const w = noise(t + 0.03, 0.26, "bandpass", 3000 * f, 1.4, 0.42, 0.01); w.frequency.exponentialRampToValueAtTime(520 * f, t + 0.28); }
+/** paper caught in the hand */
+export function catchPaper() { const t = T(); if (t < 0) return; for (let i = 0; i < 8; i++) noise(t + rnd(0, 0.15), rnd(0.008, 0.028), "bandpass", rnd(2000, 6200), 1.3, 0.42 * rnd(0.4, 1), 0.001); thump(t, 300, 150, 0.07, 0.5); }

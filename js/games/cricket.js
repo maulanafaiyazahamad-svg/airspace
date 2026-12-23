@@ -2,7 +2,7 @@
 // sends the ball along the ground or into the stands. Three wickets end the innings, the next one starts by itself.
 // Everything flies in metres (X to the right, Y up, Z away from the player); sx and sy lay it on the screen.
 import { stage, begin, end, room, draw, quad, strip, glow, shade, drop, pic, region, paint, fingers } from "../engine/gl.js";
-import { openScore, closeScore, number, crownAt } from "../engine/score.js";
+import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { ptr, holding, whole, near } from "../engine/pointer.js";
 import { round, workshop, skins, dropSkins, dropSolids, solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
 import { burst, moveParts, drawParts, clearParts, SHRED, DUST } from "../engine/parts.js";
@@ -210,18 +210,6 @@ function pictures(o) {
   o.board = region(paint(492, 219, (c, w, h) => {
     const R = (x, y, a, b, r) => { c.beginPath(); c.roundRect(x, y, a, b, r); }; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 14; const g = c.createLinearGradient(0, 14, 0, h - 14); g.addColorStop(0, "#8b95a6"); g.addColorStop(0.5, "#4a5262"); g.addColorStop(1, "#2a303c"); c.fillStyle = g; R(14, 14, w - 28, h - 28, 20); c.fill(); c.shadowBlur = 0;
     const q = c.createLinearGradient(0, 24, 0, h - 24); q.addColorStop(0, "#0c1424"); q.addColorStop(1, "#04070e"); c.fillStyle = q; R(23, 23, w - 46, h - 46, 13); c.fill(); c.save(); c.clip(); c.fillStyle = "rgba(120,170,255,.075)"; for (let y = 27; y < h - 24; y += 6) for (let x = 27; x < w - 24; x += 6) c.fillRect(x, y, 3, 3); c.restore();
-  }), { mip: true });
-}
-export const GOLDEN = ["#fff6c4", "#ffc62e", "#f07d0a", "#a34a04", "#2b1204"], AZURE = ["#e2f8ff", "#45b4ff", "#1257e0", "#0b2f92", "#050f33"];
-/** Big numbers with a thick edge and a shine, like the letters on a trophy. */
-export function trophy(n, hi, mid, lo, side, edge) {
-  const h = 370, px = 440, font = `700 ${px}px Baloo, Geist, sans-serif`, m = document.createElement("canvas").getContext("2d"); m.font = font; const w = Math.ceil(m.measureText(n).width + 76), face = paint(w, h, (c) => {
-    c.font = font; c.textAlign = "center"; const y = h - 58, g = c.createLinearGradient(0, 40, 0, y); g.addColorStop(0, hi); g.addColorStop(0.42, mid); g.addColorStop(0.58, mid); g.addColorStop(1, lo); c.fillStyle = g; c.fillText(n, w / 2, y);
-    c.globalCompositeOperation = "source-atop"; const q = c.createLinearGradient(0, 30, 0, h * 0.52); q.addColorStop(0, "rgba(255,255,255,.75)"); q.addColorStop(1, "rgba(255,255,255,.06)"); c.fillStyle = q; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h * 0.36); c.quadraticCurveTo(w * 0.5, h * 0.56, 0, h * 0.47); c.fill();
-  });
-  return region(paint(w, h, (c) => {
-    const y = h - 58; c.font = font; c.textAlign = "center"; c.lineJoin = "round"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 18; c.strokeStyle = edge; c.lineWidth = 30; c.strokeText(n, w / 2, y + 12); c.shadowBlur = 0; c.strokeText(n, w / 2, y);
-    c.lineWidth = 13; for (let i = 15; i >= 0; i--) { c.strokeStyle = i ? side : hi; c.strokeText(n, w / 2, y + i); } c.drawImage(face, 0, 0);
   }), { mip: true });
 }
 export async function open() {

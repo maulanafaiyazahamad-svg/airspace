@@ -1,4 +1,4 @@
-// The big numbers and the gold crown that several games show.
+// The big numbers, the gold crown and the heavy numbers of a trophy that several games show.
 import { draw, drop, region, paint, part } from "./gl.js";
 import { quality } from "./quality.js";
 const SIGNS = "0123456789W"; let sheet = null, sign = {}, tall = 1, crown = null, users = 0;
@@ -24,3 +24,15 @@ export function number(n, x, y, size, a = 1, rot = 0, rgb = 0xffffff) {
   for (const ch of s) { const d = sign[ch], m = (px + d.adv / 2) * z; draw(d.r, x + m * c, y + m * q, d.r.w * z, d.r.h * z, rot, a, rgb); px += d.adv; }
 }
 export const crownAt = (x, y, w, rot = 0, a = 1) => { if (crown) draw(crown, x, y, w, (w * crown.h) / crown.w, rot, a); };
+export const GOLDEN = ["#fff6c4", "#ffc62e", "#f07d0a", "#a34a04", "#2b1204"], AZURE = ["#e2f8ff", "#45b4ff", "#1257e0", "#0b2f92", "#050f33"];
+/** Big numbers with a thick edge and a shine, like the letters on a trophy. */
+export function trophy(n, hi, mid, lo, side, edge) {
+  const h = 370, px = 440, font = `700 ${px}px Baloo, Geist, sans-serif`, m = document.createElement("canvas").getContext("2d"); m.font = font; const w = Math.ceil(m.measureText(n).width + 76), face = paint(w, h, (c) => {
+    c.font = font; c.textAlign = "center"; const y = h - 58, g = c.createLinearGradient(0, 40, 0, y); g.addColorStop(0, hi); g.addColorStop(0.42, mid); g.addColorStop(0.58, mid); g.addColorStop(1, lo); c.fillStyle = g; c.fillText(n, w / 2, y);
+    c.globalCompositeOperation = "source-atop"; const q = c.createLinearGradient(0, 30, 0, h * 0.52); q.addColorStop(0, "rgba(255,255,255,.75)"); q.addColorStop(1, "rgba(255,255,255,.06)"); c.fillStyle = q; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h * 0.36); c.quadraticCurveTo(w * 0.5, h * 0.56, 0, h * 0.47); c.fill();
+  });
+  return region(paint(w, h, (c) => {
+    const y = h - 58; c.font = font; c.textAlign = "center"; c.lineJoin = "round"; c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 18; c.strokeStyle = edge; c.lineWidth = 30; c.strokeText(n, w / 2, y + 12); c.shadowBlur = 0; c.strokeText(n, w / 2, y);
+    c.lineWidth = 13; for (let i = 15; i >= 0; i--) { c.strokeStyle = i ? side : hi; c.strokeText(n, w / 2, y + i); } c.drawImage(face, 0, 0);
+  }), { mip: true });
+}

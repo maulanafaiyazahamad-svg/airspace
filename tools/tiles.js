@@ -71,7 +71,7 @@ const SCENES = {
         // the cricket ground from the height y0 of its picture ; a light on top of what is there already ; the bat held at x,y , long L, pointing to a
         ground(y0) { wait.push(as.picture("khel/maidan.webp").then((r) => (pics.maidan = r))); todo.push(["ground", y0]); }, lamp(x, y, r, c, a) { todo.push(["lamp", x, y, r, c, a]); }, streak(x0, y0, x1, y1, w, c) { todo.push(["streak", x0, y0, x1, y1, w, c]); },
         bat(x, y, L, a) { wait.push(pics["khel/cric"] ||= as.sheet("khel/cric").then((q) => (pics["khel/cric"] = q)), import("/js/engine/demo.js").then((m) => { pics.demo = m; return m.loadDemo(); })); todo.push(["bat", x, y, L, a]); },
-        six(x, y, h) { wait.push(import("/js/games/cricket.js").then(async (m) => { await document.fonts.load("700 200px Baloo"); pics.six = m.trophy("6", ...m.GOLDEN); })); todo.push(["six", x, y, h]); },
+        six(x, y, h) { wait.push(import("/js/engine/score.js").then(async (m) => { await document.fonts.load("700 200px Baloo"); pics.six = m.trophy("6", ...m.GOLDEN); })); todo.push(["six", x, y, h]); },
         white(x, y, size, r) { wait.push(import("/js/games/cricket.js").then(async (m) => { pics.white = { ...(await m.loadBall()), s: await import("/js/engine/solid.js") }; })); todo.push(["white", x, y, size, r]); },
         hand(x, y, s) { wait.push(need("point", "hand")); todo.push(["hand", x, y, s]); },
         garland(p, s) { ["genda", "genda2", "mogra"].forEach((n) => wait.push(need(n))); todo.push(["garland", ink.even(p, s * 0.82), s]); }, spark(x, y, c, k = 1) { todo.push(["spark", x, y, c, k]); }, glow(x, y, r, c, a) { todo.push(["glow", x, y, r, c, a]); },
