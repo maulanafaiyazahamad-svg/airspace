@@ -35,7 +35,7 @@ function bowl(show = false) {
   phase = "come"; sfx.thup(); burst(sx(x0, FROM), sy(y0, FROM), 5, 120 * U, [0xffffff, 0xffc890], { life: 0.3, size: 1.6 * U });
 }
 function comes(b, dt) {
-  const rate = b.z > 5 ? 1 : mix(b.k, 1, Math.max(ease((b.z - 3.7) / 1.3), ease((2 - b.z) / 0.3))); b.t += dt * rate * seen;
+  if (b.touch) return; const rate = b.z > 5 ? 1 : mix(b.k, 1, Math.max(ease((b.z - 3.7) / 1.3), ease((2 - b.z) / 0.3))); b.t += dt * rate * seen;
   if (b.t < b.T1) { const t = b.t; b.z = FROM - b.v * t; b.x = mix(b.x0, b.xb, t / b.T1); b.y = b.y0 + b.u1 * t - (FALL * t * t) / 2; }
   else {
     const t = b.t - b.T1; if (!b.bounced) { b.bounced = true; sfx.tap("leather", 0.5); burst(sx(b.xb, b.zb), sy(0, b.zb), 7, 90 * U, [0xd9c08c, 0xbfa273], { life: 0.5, size: 7 * U, kind: DUST, g: -40 * U, up: 30 * U }); }
@@ -111,12 +111,18 @@ function speedAt(f) {
   const o = bat.old, n = along(bat, f); let vx = 0, vy = 0, m = 0; for (const p of o) if (p.t > 0.028 && p.t < 0.13) { const q = along(p, f), x = (n[0] - q[0]) / p.t, y = (n[1] - q[1]) / p.t, v = Math.hypot(x, y); if (v > m) { m = v; vx = x; vy = y; } }
   if (!pilot) { const s = Math.hypot(ptr.svx, ptr.svy) * 0.9; if (s > m && ptr.slap > 0) { vx = ptr.svx * 0.9; vy = ptr.svy * 0.9; } } return [vx, vy];
 }
+/** A swing is often still getting faster when the bat reaches the ball. The ball rides on the bat for a moment, and the fastest of it counts. */
+function rides(b) {
+  const q = b.touch, [vx, vy] = speedAt(q.f), v = Math.hypot(vx, vy), p = along(bat, q.f); q.t += real; if (v > q.v) Object.assign(q, { v, vx, vy }); if (ptr.on || pilot) { b.x = (p[0] + q.dx - W / 2) / per(b.z); b.y = Math.max(BALL, EYE - (p[1] + q.dy - HY * H) / per(b.z)); }
+  if (q.t > 0.1 || q.v > 1000 * U * near() || v < q.v * 0.75) { b.touch = null; strike(b, q.f, q.vx, q.vy, q.px + p[0] - q.x, q.py + p[1] - q.y); }
+}
 function meets(b) {
+  if (b.touch) { rides(b); return; }
   if (b.hit != null || b.passed || b.z > 4 || b.z < LINE || (!ptr.on && !pilot) || bat.have < 0.6) return; const x = sx(b.x, b.z), y = sy(b.y, b.z), r = BALL * per(b.z), fat = (bat.L * ASPECT) / 2 + r + 13 * U;
   const n = Math.min(14, 1 + Math.ceil((Math.hypot(bat.x - bat.px, bat.y - bat.py) + Math.abs(turn(bat.pa, bat.a)) * bat.L) / (fat * 0.5))), q = { x: 0, y: 0, a: 0 };
   for (let i = 1; i <= n; i++) {
     const t = i / n; q.x = mix(bat.px, bat.x, t); q.y = mix(bat.py, bat.y, t); q.a = bat.pa + turn(bat.pa, bat.a) * t; const c = Math.cos(q.a), s = Math.sin(q.a), f = clamp(((x - q.x) * c + (y - q.y) * s) / bat.L + HOLD, 0.03, 1), p = along(q, f);
-    if (Math.hypot(x - p[0], y - p[1]) < fat) { const [vx, vy] = speedAt(f); if (b.z > 2.5 && Math.hypot(vx, vy) < 300 * U * near()) return; const l = Math.hypot(x - p[0], y - p[1]) || 1; strike(b, f, vx, vy, x - ((x - p[0]) / l) * r * 0.8, y - ((y - p[1]) / l) * r * 0.8); return; }
+    if (Math.hypot(x - p[0], y - p[1]) < fat) { const [vx, vy] = speedAt(f); if (b.z > 2.5 && Math.hypot(vx, vy) < 300 * U * near()) return; const l = Math.hypot(x - p[0], y - p[1]) || 1, e = along(bat, f); b.touch = { t: 0, f, v: Math.hypot(vx, vy), vx, vy, x: e[0], y: e[1], dx: x - p[0], dy: y - p[1], px: x - ((x - p[0]) / l) * r * 0.8 + e[0] - p[0], py: y - ((y - p[1]) / l) * r * 0.8 + e[1] - p[1] }; if (b.touch.v > 1000 * U * near()) rides(b); return; }
   }
 }
 /** Without a hand the app shows once what to do: a hand takes the bat and hits. */
