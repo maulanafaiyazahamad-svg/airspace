@@ -65,7 +65,7 @@ function gpu() {
   const e = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([...front, ...back]), gl.STATIC_DRAW); ix = { n: front.length }; gl.bindVertexArray(null);
 }
 function pass(which, count, cast) {
-  const gl = stage.gl, u = prog.u, t = fit.tone, l = t ? clamp((0.3 * t[0] + 0.6 * t[1] + 0.1 * t[2]) / 0.5, 0.45, 1.12) : 1; flush(); gl.useProgram(prog.p); gl.bindVertexArray(vao); viewUniform(u.view); gl.uniform4f(u.shed, ...(cast || [0, 0, 0, 0])); gl.uniform3f(u.lamp, l, l * 0.985, l * 0.96);
+  const gl = stage.gl, u = prog.u, l = fit.lamp; flush(); gl.useProgram(prog.p); gl.bindVertexArray(vao); viewUniform(u.view); gl.uniform4f(u.shed, ...(cast || [0, 0, 0, 0])); gl.uniform3f(u.lamp, l, l * 0.985, l * 0.96);
   gl.drawElementsInstanced(gl.TRIANGLES, ix.n, gl.UNSIGNED_SHORT, which ? ix.n * 2 : 0, count); gl.bindVertexArray(null); forget();
 }
 

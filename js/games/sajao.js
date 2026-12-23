@@ -6,7 +6,7 @@ import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
 import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs } from "./mehndi.js";
 import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing } from "./chudi.js";
-import { part, moveParts, drawParts, clearParts, DUST, SHRED } from "../engine/parts.js";
+import { part, moveParts, drawParts, clearParts, DUST, RAG } from "../engine/parts.js";
 import { el } from "../engine/ui.js";
 import { ptr } from "../engine/pointer.js";
 import { loadOpen, demoOpen, dropDemo } from "../engine/demo.js";
@@ -20,7 +20,7 @@ const ICON = {
   henna: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="2.1"/>' + Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45} 12 12)" d="M9.9 9C8.8 6.4 10.2 3.6 12 2.4c1.8 1.2 3.2 4 2.1 6.6"/>`).join("") + "</g></svg>",
   chudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6.8" rx="8.6" ry="3.5"/><path d="M3.4 11.9c0 1.95 3.85 3.5 8.6 3.5s8.6-1.55 8.6-3.5M3.4 17c0 1.95 3.85 3.5 8.6 3.5s8.6-1.55 8.6-3.5"/></g></svg>',
 };
-let alive = false, ready = false, designs = [], at = -1, set = -1, paint = 0, state = null, away = 0, tried = false, busy = 0, buttons = {}, dusty = 0;
+let alive = false, ready = false, designs = [], at = -1, set = -1, paint = 0, state = null, away = 0, tried = false, busy = 0, buttons = {}, dusty = 0, demo = false;
 const fresh = () => ({ t: -0.25, drawn: 0, dry: 0, gone: 0, deep: 0 });
 export const look = { dim: 0 };
 export async function open(opt) {
@@ -41,7 +41,7 @@ export function age(dt) {
   s.t += dt * (s.t > start - DRY && v > 500 ? 2.6 : 1); const t = s.t; s.drawn = Math.min(1.05, Math.max(0, t / DRAW)); s.dry = Math.max(0, Math.min(1, (t - DRAW - WET) / DRY)); const g = Math.max(0, Math.min(1, (t - start) / FALL)); s.deep = Math.max(0, Math.min(1, (t - start) / 5));
   if (g > s.gone && g < 1) {                                          // the dry paste comes off in crumbs
     if (s.gone === 0) { sfx.crumble(); dusty = 0; } dusty += (g - s.gone) * 90; const [a, b] = HENNA[at], c = crumbs(fit.face[14] > 0 ? a : b);
-    for (; dusty > 1 && c.length; dusty--) { const i = ((Math.random() * c.length) >> 1) * 2, p = place(c[i], c[i + 1]); if (!p) continue; const k = fit.k; part(p[0], p[1], worn.vx * 0.25 + (Math.random() - 0.5) * 40, worn.vy * 0.25 - 20, 0.9, (2.2 + Math.random() * 3) * k, Math.random() < 0.5 ? 0x3a2716 : 0x4d3520, Math.random() < 0.55 ? SHRED : DUST, 900, 0.8); }
+    for (; dusty > 1 && c.length; dusty--) { const i = ((Math.random() * c.length) >> 1) * 2, p = place(c[i], c[i + 1]); if (!p) continue; const k = fit.k; part(p[0], p[1], worn.vx * 0.25 + (Math.random() - 0.5) * 40, worn.vy * 0.25 - 20, 0.9, (2.2 + Math.random() * 3) * k, Math.random() < 0.5 ? 0x3a2716 : 0x4d3520, Math.random() < 0.7 ? RAG : DUST, 900, 0.8); }
     if (g > 0.55 && s.gone <= 0.55) sfx.crumble(0.7);
   }
   s.gone = g;
@@ -53,9 +53,9 @@ export function frame(now, dt) {
     if (worn.on) { follow(fit); away = 0; tried = true; age(dt); slide(worn, dt); } else away += dt;
     if (worn.a > 0.01 && fit.k) { if (bangleBack(worn)) paintSkin(worn.a); if (at >= 0) paintHenna(designs[at][0], designs[at][1], state, PAINTS[paint].paint, worn.a); bangleFront(); }
     moveParts(dt); drawParts();
-    if (!tried && away > 1.6 && !ptr.on) { const t = (away - 1.6) % 5, a = Math.min(1, t * 2, (4.4 - t) * 2); if (a > 0) demoOpen(stage.W * 0.52, stage.H * (0.6 - 0.05 * Math.min(1, t)), a * 0.9); }
+    demo = !tried && away > 1.6 && !ptr.on; if (demo) { const t = (away - 1.6) % 5, a = Math.min(1, t * 2, (4.4 - t) * 2); if (a > 0) demoOpen(stage.W * 0.52, stage.H * (0.6 - 0.05 * Math.min(1, t)), a * 0.9); }
   }
   end(); window.__measure?.();
 }
 export const test = { set: (s) => Object.assign(state, s), henna: (i) => nextHenna(i), wear: (i) => nextSet(i), paint: (i) => { paint = i; show(); }, off: () => { at = -1; show(); }, worn, fit };
-export const debug = () => ({ ready, at, set, paint, state, on: worn.on, late: late(), bangles: bangles(), wearing: wearing(), fit: outlineDebug(), k: fit.k, face: [...fit.face].map((v) => +v.toFixed(2)) });
+export const debug = () => ({ ready, at, set, paint, state, demo, on: worn.on, late: late(), bangles: bangles(), wearing: wearing(), fit: outlineDebug(), k: fit.k, face: [...fit.face].map((v) => +v.toFixed(2)) });

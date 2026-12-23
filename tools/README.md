@@ -10,16 +10,20 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 | `speed.js` | how much of a frame the app needs on a phone that is several times slower, and which part of the code takes it |
 | `tiles.js`, `brushes.js` | make the pictures of the home screen and of the brushes |
 | `track-film.js` | runs the real hand tracker on a film of a rendered hand (`art/mkvideo.py` makes the film) |
+| `worn.js` | measures how far something worn on the hand slips, with the real tracker on a film of `art/mkworn.py`, which knows where the hand really is: `node tools/worn.js worn_palm.mjpeg worn_palm.json 18 <folder>` |
+| `still.js` | one sharp picture of a game with the real tracker on a film, after running a line of code in it |
+| `mehndi/` | the henna. `designs.py` draws the designs with the pens and motifs of `pen.py` and `motifs.py`, `mesh.py` makes the net that carries them (`assets/khel/haath.json`), `pack.py` packs the designs, `demo.py` the hand that shows what to do, `tile.py` the hands for the home screen. Order: `mesh.py`, `pack.py`, then the others |
 | `montage.py` | puts pictures side by side |
 | `art/` | the objects. `kit.py` has the materials and light, `objects.py` one function per object, `shoot.py` renders them, `export.py` trims them and saves webp files. `get_models.py` fetches the free models some objects use |
 | `art/khel.sh` | the pictures of the games: `khel.py` has the objects, `sheet.py` packs them into one file per game. For Phal Kaato `skins.py` and `caps.py` paint the outside and inside of the 3D fruit, `maidan.py` paints the cricket ground |
-| `art/mkplay.py`, `art/mkaam.py`, `art/mkswipe.py`, `art/mkball.py`, `art/mkbat.py` | films of a hand that writes and draws, picks mangoes, swings fast, taps upwards, swings like a bat (blurred like a real camera), for `track-film.js`. Run them in `art/` with `palm` or `back` |
+| `art/mkplay.py`, `art/mkaam.py`, `art/mkswipe.py`, `art/mkball.py`, `art/mkbat.py`, `art/mkworn.py` | films of a hand that writes and draws, picks mangoes, swings fast, taps upwards, swings like a bat (blurred like a real camera), turns and leans with its arm, for `track-film.js`, `still.js` and `worn.js`. Run them in `art/` with `palm` or `back` |
 | `letters/` | makes `assets/letters.json`, the letters as pen strokes in writing order |
 | `voice/` | the spoken words: `words.py` has every line, `clear.py` makes single words clear (it speaks them in a row and cuts them apart), `ask.py` speaks names for a question that follows ("A, kahan hai?"), `pack.py` speaks and packs them, `hear.py` checks them with a speech recogniser, `rank.py` checks whether a name is taken for another one of its pack, `tune.py` tries many ways to say those and keeps the clearest. A vowel alone always sounds like "ke" or "ji" to the recogniser; check that one by its formants instead |
 
 ## What they need
 
     uv venv blend --python 3.13 && uv pip install --python blend/bin/python bpy numpy pillow
+    uv venv pen --python 3.12 && uv pip install --python pen/bin/python numpy pillow scipy shapely scikit-image       # for mehndi/
     uv venv voice --python 3.12 && uv pip install --python voice/bin/python kokoro-onnx soundfile faster-whisper scikit-image scipy pillow fonttools brotli
 
 The scripts were written in a temporary folder, so check the paths at the top of each before running it.

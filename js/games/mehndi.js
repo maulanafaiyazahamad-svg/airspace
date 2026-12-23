@@ -9,9 +9,10 @@ import { fit, armWide } from "../engine/outline.js";
 const VS = HEAD + `layout(location=0) in vec4 p; layout(location=1) in vec4 t; uniform vec4 view; uniform vec2 side; out vec2 uv, q; out float v, inside, rim;
 void main(){ q=p.xy; uv=t.xy; inside=t.z; rim=t.w; v=dot(p.zw,side); gl_Position=vec4(p.xy*view.xy+view.zw,0.,1.); }`;
 // state: how much is drawn, how dry, how much has fallen off, how dark the colour on the skin is. paint: colour of a paint that stays (a = 1 metal, 0.5 plain, 0 real henna)
-const FS = HEAD + `in vec2 uv, q; in float v, inside; uniform sampler2D d, s; uniform vec4 cam, state, tone, paint; uniform vec2 lean; uniform float px; uniform vec4 over[10]; uniform float fat[10]; uniform int overs; out vec4 o;
+const FS = HEAD + `in vec2 uv, q; in float v, inside; uniform sampler2D d, s; uniform vec4 cam, state, tone, paint; uniform vec2 lean; uniform float px, lamp; uniform vec4 over[10]; uniform float fat[10]; uniform int overs; out vec4 o;
 float open(vec2 p){ float m=1.; for(int i=0;i<overs;i++){ vec2 b=over[i].zw-over[i].xy, c=p-over[i].xy; m*=smoothstep(-1.,1.,length(c-b*clamp(dot(c,b)/max(dot(b,b),1e-4),0.,1.))-fat[i]); } return m; }      // a folded finger covers what is painted behind it
 float rnd(vec2 a){ return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453); }
+float cloud(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+vec2(1.)),f.x),f.y); }
 vec2 hue(vec3 c){ return c.rg/(c.r+c.g+c.b+.03); }
 float room(vec3 r){ float e=.12+.40*smoothstep(.15,.95,.5-.5*r.y); vec2 w=vec2(r.x+.45,r.y+.48)+lean; e+=1.15*smoothstep(.46,.20,max(abs(w.x)*1.2,abs(w.y))); e+=.7*smoothstep(.9,.985,dot(r,normalize(vec3(.62-lean.x,-.38-lean.y,.68)))); return e; }
 void main(){
@@ -19,17 +20,18 @@ void main(){
   float on=v; if(inside<.99 && tone.a>.5){ vec2 g=1.5*abs(cam.xy); vec3 b=(c+texture(s,at+g).rgb+texture(s,at-g).rgb+texture(s,at+vec2(g.x,-g.y)).rgb+texture(s,at+vec2(-g.x,g.y)).rgb)*.2;
     vec3 w=vec3(.3,.6,.1); float far=length(hue(b)-hue(tone.rgb)), l=log((dot(b,w)+.05)/(dot(tone.rgb,w)+.05)); on*=mix((1.-smoothstep(.045,.085,far))*smoothstep(-1.5,-1.,l)*(1.-smoothstep(.75,1.15,l)),1.,inside); }
   if(overs>0) on*=open(q);
-  float light=dot(c,vec3(.3,.6,.1)), h=k.b*now; vec2 slope=vec2(-dFdx(h),dFdy(h))*px; float p=smoothstep(.25,.62,k.r)*now;
+  float light=clamp(dot(c,vec3(.3,.6,.1))/(tone.a>.5?max(.04,dot(tone.rgb,vec3(.3,.6,.1))):.55),.4,1.7)*lamp, h=k.b*now;       // the light on the hand, whatever the colour of the skin
+   vec2 slope=vec2(-dFdx(h),dFdy(h))*px; float p=smoothstep(.25,.62,k.r)*now;
   if(paint.a>0.){                                                   // a paint that stays: gold that mirrors the room and glitters, or plain white
     vec3 n=normalize(vec3(slope*1.25,1.)), col; vec2 id=floor(uv*vec2(520.,918.)); float z=rnd(id), y=rnd(id+3.7);
-    if(paint.a>.75){ vec3 m=normalize(n+vec3(z-.5,y-.5,0.)*.34); float e=room(vec3(2.*m.z*m.xy,2.*m.z*m.z-1.)); vec3 f=normalize(vec3((z-.5)*1.7,(y-.5)*1.7,1.)); float spark=step(.72,fract(z*7.7+y*3.1))*smoothstep(1.05,1.5,room(vec3(2.*f.z*f.xy,2.*f.z*f.z-1.))); col=(paint.rgb*paint.rgb*(.22+.5*e)+paint.rgb*.62*e*e+vec3(1.,.95,.84)*(.5*smoothstep(1.,1.7,e)+.9*spark))*(.42+1.05*light); }
-    else col=paint.rgb*(.62+.55*clamp(dot(n,vec3(-.48,-.60,.64)),0.,1.))*(.34+1.12*light);
+    if(paint.a>.75){ vec3 m=normalize(n+vec3(z-.5,y-.5,0.)*.34); float e=room(vec3(2.*m.z*m.xy,2.*m.z*m.z-1.)); vec3 f=normalize(vec3((z-.5)*1.7,(y-.5)*1.7,1.)); float spark=step(.72,fract(z*7.7+y*3.1))*smoothstep(1.05,1.5,room(vec3(2.*f.z*f.xy,2.*f.z*f.z-1.))); col=(paint.rgb*paint.rgb*(.22+.5*e)+paint.rgb*.62*e*e+vec3(1.,.95,.84)*(.5*smoothstep(1.,1.7,e)+.9*spark))*(.24+.80*light); }
+    else col=paint.rgb*(.62+.55*clamp(dot(n,vec3(-.48,-.60,.64)),0.,1.))*(.20+.82*light);
     vec2 u=vec2(1.6)/vec2(780.,1378.); float fall=texture(d,uv-u*vec2(1.,1.7)).r; p*=smoothstep(.2,.5,k.r); float sh=(1.-p)*fall*now*.30, a=max(p,sh)*on; o=vec4(mix(vec3(0.),min(col,vec3(1.)),p/max(.001,max(p,sh)))*a,a); return; }
   float wet=1.-state.y; vec3 n=normalize(vec3(slope,1.)), dye=mix(vec3(.86,.50,.25),vec3(.45,.155,.09),state.w);
   vec3 skin=c*mix(vec3(1.),dye,k.r*now);
-  float piece=rnd(floor(uv*vec2(150.,265.)+rnd(floor(uv*vec2(60.,106.)))*1.7)), left=state.z<=0. ? 1. : 1.-smoothstep(piece-.08,piece+.02,state.z*1.12);
+float left=1.; if(state.z>0.){ float piece=smoothstep(.16,.84,cloud(uv*vec2(96.,170.))*.62+cloud(uv*vec2(230.,406.))*.38); left=1.-smoothstep(piece-.05,piece+.015,state.z*1.1); }
   float up=clamp(dot(n,vec3(-.48,-.60,.64)),0.,1.), shine=pow(clamp(dot(n,vec3(-.27,-.35,.90)),0.,1.),46.), grain=rnd(floor(q*1.6));
-  vec3 paste=mix(vec3(.150,.100,.045),vec3(.205,.150,.095)*(.86+.28*grain),state.y)*(.30+.95*up)*(.45+1.0*light)+vec3(1.,.97,.9)*shine*(.55*wet+.03)*(.25+light);
+  vec3 paste=mix(vec3(.150,.100,.045),vec3(.205,.150,.095)*(.86+.28*grain),state.y)*(.30+.95*up)*(.27+.78*light)+vec3(1.,.97,.9)*shine*(.55*wet+.03)*(.15+.75*light);
   p*=left; vec3 r=mix(skin,paste,p); float a=max(k.r*now,p)*on; o=vec4(r*a,a); }`;
 // the camera's own picture inside the outline of the hand and arm: puts the arm in front of the far side of a bangle
 const SKIN = HEAD + `in vec2 uv, q; in float v, inside, rim; uniform sampler2D s; uniform vec4 cam; uniform float al; out vec4 o; void main(){ float f=max(.6,fwidth(rim)), a=smoothstep(-.6*f,.9*f,rim-.4)*al; o=vec4(texture(s,q*cam.xy+cam.zw).rgb*a,a); }`;
@@ -112,7 +114,7 @@ let tilt = [0, 0];
 export function paintHenna(inside, back, state, paint = null, alpha = 1) {
   if (alpha < 0.01) return; const c = cameraPicture(); if (!c) return; upload(); const gl = stage.gl, tone = fit.tone || skinTone(), u = prog.u, f = fit.face[PALM], g = fit.arm;
   tilt[0] += (g.dx * 0.7 - tilt[0]) * 0.3; tilt[1] += ((1 - Math.abs(f)) * 0.9 - (1 - g.dy) * 0.3 - tilt[1]) * 0.3;                                   // the mirrored room moves over the gold when the hand turns
-  const set = () => { gl.useProgram(prog.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.d, 0); gl.uniform1i(u.s, 1); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform4f(u.state, state.drawn, state.dry, state.gone, state.deep); if (tone) gl.uniform4f(u.tone, tone[0], tone[1], tone[2], 1); else gl.uniform4f(u.tone, 0, 0, 0, 0); gl.uniform4f(u.paint, ...(paint || [0, 0, 0, 0])); gl.uniform2f(u.lean, tilt[0], tilt[1]); gl.uniform1f(u.px, 1.5 * stage.S); };
+  const set = () => { gl.useProgram(prog.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.d, 0); gl.uniform1i(u.s, 1); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform4f(u.state, state.drawn, state.dry, state.gone, state.deep); if (tone) gl.uniform4f(u.tone, tone[0], tone[1], tone[2], 1); else gl.uniform4f(u.tone, 0, 0, 0, 0); gl.uniform4f(u.paint, ...(paint || [0, 0, 0, 0])); gl.uniform2f(u.lean, tilt[0], tilt[1]); gl.uniform1f(u.px, 1.5 * stage.S); gl.uniform1f(u.lamp, fit.lamp); };
   const run = (from, count) => { for (const [d, s] of [[inside, 0], [back, 1]]) { if (!d?.t) continue; let some = false; for (let i = 0; i < 16; i++) if (see[s][i] > 0.01) some = true; if (!some) continue; gl.uniform2f(u.side, s ? 0 : alpha, s ? alpha : 0); gl.bindTexture(gl.TEXTURE_2D, d.t); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, from * 2); } };
   set(); gl.uniform1i(u.overs, lie.n);
   if (!lie.n) run(0, net.tri.length);

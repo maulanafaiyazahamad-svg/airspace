@@ -16,6 +16,7 @@ file.
     node tools/test.js robot      only the tests with "robot" in the name
     node tools/look.js out.png drawing "await wait(500)"     one picture of a game after running a line of code in it
     node tools/film.js out.png phal "<scene>" "<hand at t>" 0 700 100     a row of pictures of something that moves
+    node tools/still.js film.mjpeg out.png mehndi "<code>"   one picture with the real tracker on a film of a hand
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
@@ -63,6 +64,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | open hand | stops drawing |
 | | pinch on a line / fist on a drawing | picks up the line / everything it touches. Letting go with a swing throws it away |
 | | open hand left and right three times | clears everything |
+| Mehndi | a hand held up, inside or back | a design grows on it from the wrist to the fingertips (5 s), dries, crumbles off and leaves its colour. Both sides have their own. It sticks to the hand however that turns |
+| Chudi | an arm held up / shaken | bangles come over the hand and slide along the arm with its slope / they jingle |
+| Mehndi, Chudi | the buttons: flower, dot, rings | next design / real henna, gold, white / next set of bangles. In the air only a pointing finger presses them, because an open hand is always about. Both can be worn together |
 | Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud, ten fill the basket |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
@@ -99,12 +103,18 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
+  - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
+    which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
+    tracker's points lie 3 to 9 px beside the fingers. `fit` has the corrected points, widths, which side of every bone is seen, the arm, the
+    colour of the skin and the light of the room. Not for games that need quick answers.
   - `score.js`: big numbers and the crown for a record.
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
   `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
+  `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) and `chudi.js` (bangles
+  as rings in space, the sets, how they slide),
   `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
@@ -157,3 +167,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - All spoken words come from one voice, `hf_beta` in `tools/voice/pack.py`. One pack was made with another by mistake.
 - The tracker misreads the back of the rendered hand in `tools/art` when it points: it puts the fingertip too low. The palm
   side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.
+- `cast` is a reserved word in shaders, like `sample`, `filter`, `input` and `common`. The app showed nothing at all, only the console said why.
+- Every jingle of the bangles was built from two dozen oscillators. On a slow phone that took a third of each picture. Sounds that come many
+  times a second go through `baked()` in `sfx.js`. After any new game run `tools/speed.js <id> 6 0`: our own code should stay under 10 ms.
+- Skin was told from the wall by red and green alone. Fair skin before a yellow wall differs in blue. Try light, dark and dim (`outline.js`).

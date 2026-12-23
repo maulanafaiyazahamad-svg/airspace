@@ -29,6 +29,9 @@ const SCENES = {
     K.bat(424, 226, 318, -2.36); K.spark(314, 104, 0xffe0a0, 1.1); }],
   gubbare: [WIDE, "#e2338f", "#2b0424", (K) => { K.glow(150, 60, 320, 0xffc0e8, 0.45); K.glow(392, 138, 230, 0xfff0c0, 0.75);
     K.balloons([["B", 196, 206, 56, 0xffb400, 0.1], ["3", 500, 92, 58, 0x9b4dff, -0.12], ["अ", 262, 78, 60, 0x22c65b, -0.06], ["A", 88, 116, 78, 0xff2338, 0.08]]); K.boom(392, 138, 66, 0x2a8bff); K.hand(392, 142, 230); }],
+  mehndi: [WIDE, "#a3173f", "#24020e", (K) => { K.glow(280, 120, 330, 0xffb27a, 0.5); K.arm("back", 404, 276, 0.415, 0.2); K.arm("palm", 172, 276, 0.415, -0.2);
+    for (const [n, x, y, s] of [["genda2", 290, 274, 74], ["mogra", 238, 286, 54], ["mogra", 338, 288, 52], ["genda", 536, 264, 90], ["mogra", 478, 282, 60]]) K.thing(n, x, y, s); }],
+  chudi: [WIDE, "#0e7d72", "#02201d", (K) => { K.glow(330, 120, 300, 0xfff0c0, 0.55); K.arm("palm", 232, 142, 0.62, -1.2, 0); }],
   robot: [SMALL, "#12607a", "#02080d", (K) => { K.glow(136, 120, 130, 0x21d4ff, 0.55); K.thing("robot", 136, 142, 262, false); for (let i = 0; i < 26; i++) K.spark(136 + Math.cos(i * 2.4) * (70 + i * 3), 130 + Math.sin(i * 2.4) * (60 + i * 3), i % 2 ? 0x9fe8ff : 0xffd58a, 0.16 + (i % 4) * 0.05); }],
 };
 (async () => {
@@ -52,6 +55,8 @@ const SCENES = {
         // a ball in 3D, turned by r around the three axes ; string = the thread of a balloon
         ball(n, x, y, size, r = [0, 0, 0], dye = 0xffffff, string = false) { wait.push(pitch ||= import("/js/games/balls.js").then(async (m) => { pitch = { ...(await m.loadBalls(() => true)), F: m.BALLS, s: await import("/js/engine/solid.js") }; })); todo.push(["ball", n, x, y, size, r, dye, string]); },
         ring(x, y, r) { todo.push(["ring", x, y, r]); },
+        // a hand with henna, the wrist at x,y, z px per unit of the template, turned by r ; set = bangles on it
+        arm(side, x, y, z, r, set = -1) { wait.push(pics["arm" + side] ||= as.picture(`../tools/mehndi/tile_${side}.webp`).then((q) => (pics["arm" + side] = q))); if (set >= 0) wait.push(Promise.all([import("/js/games/chudi.js"), import("/js/engine/outline.js"), import("/js/games/mehndi.js")]).then(async ([c, o, m]) => { const net = await m.loadNet(); o.openOutline(net); pics.wrist = { c, o, net }; })); todo.push(["arm", side, x, y, z, r, set]); },
         // balloons with letters, and one that bursts
         balloons(l) { wait.push(import("/js/games/gubbare.js").then(async (m) => { await document.fonts.load('700 100px Baloo', "Aअ1"); pics.gang = m; })); todo.push(["balloons", l]); }, boom(x, y, r, c) { wait.push(import("/js/engine/parts.js").then((m) => (pics.parts = m))); todo.push(["boom", x, y, r, c]); },
         // the cricket ground from the height y0 of its picture ; a light on top of what is there already ; the bat held at x,y , long L, pointing to a
@@ -76,6 +81,8 @@ const SCENES = {
         if (k === "ball") { const [n, x, y, size, r, dye, string] = a, { s, F, things, set } = pitch, R = s.turned(); s.spin(R, r[0], 0, 0, 1); s.spin(R, 0, r[1], 0, 1); s.spin(R, 0, 0, r[2], 1); g.shade(x + 5, y + size * 0.34, size * 1.2, size * 1.15, 0.34);
           if (string) { let px = x - R[6] * 1.34 * size, py = y + R[7] * 1.34 * size; for (let i = 1; i <= 24; i++) { const t = i / 24, nx = x - R[6] * 1.34 * size + Math.sin(t * 5.2) * 9 * t, ny = y + R[7] * 1.34 * size + t * 92; g.line(px, py, nx, ny, 2, 0.9, 0xf4efe4); px = nx; py = ny; } }
           s.solids(set); s.solid(things[n], 0, x, y, size, R, F[n].gloss, 1, null, dye, F[n].lamp); s.solidsEnd(); }
+        if (k === "arm") { const [side, x, y, z, r, set] = a, q = pics["arm" + side], c = Math.cos(r), s = Math.sin(r), at = (X, Y) => [x + ((X - 490) * c - (Y - 650) * s) * z, y + ((X - 490) * s + (Y - 650) * c) * z], put = () => g.draw(q, ...at(500, 750), 1000 * z, 1500 * z, r);
+          if (set < 0) put(); else { const { c: B, o, net } = pics.wrist, f = o.fit, P = net.p.map(([X, Y]) => at(X, Y)), W = net.p.map(() => [0, 0, 0]); W[9] = [0, -0.09, -0.035]; f.k = z; f.m = 1; f.tone = [0.66, 0.48, 0.38]; Object.assign(f.arm, { x, y: 0, dx: 0, dy: 1, wide: 1 }); B.wear(set); const hand = { pts: P, world: W, a: 1 }; for (let i = 0; i < 300; i++) B.slide(hand, 1 / 60); Object.assign(f.arm, { x, y, dx: -s, dy: c }); B.bangleBack(hand); put(); B.bangleFront(); } }
         if (k === "balloons") pics.gang.still(a[0]);
         if (k === "boom") { const [x, y, r, c] = a, m = pics.parts; for (const [n, z, v] of [[12, 0.3, 820], [22, 0.15, 900]]) m.burst(x, y, n, v, c, { life: 2, size: r * z, kind: m.RAG, drag: 3, g: 200 }); m.burst(x, y, 26, 1000, [0xffffff, 0xfff0b0], { life: 1, size: 2.6 }); for (let i = 0; i < 9; i++) m.moveParts(0.016); for (const [q, w, al] of [[1.35, 12, 0.14], [1.35, 3, 0.8]]) for (let i = 0; i < 72; i++) { const u = (i / 72) * 6.2832, e = u + 6.2832 / 72, R = r * q; g.line(x + Math.cos(u) * R, y + Math.sin(u) * R, x + Math.cos(e) * R, y + Math.sin(e) * R, w, al, 0xfff6e0); } m.drawParts(); }
         if (k === "ring") for (const [w, al] of [[7, 0.16], [2.6, 0.75]]) for (let i = 0; i < 60; i++) { const q = (i / 60) * 6.2832, e = q + 6.2832 / 60; g.line(a[0] + Math.cos(q) * a[2], a[1] + Math.sin(q) * a[2], a[0] + Math.cos(e) * a[2], a[1] + Math.sin(e) * a[2], w, al, 0xdff4ff); }

@@ -14,6 +14,7 @@ export const SECTIONS = [
   ] },
   { name: "Sajo", items: [
     { id: "mehndi", name: "Mehndi", game: "sajao", opt: { start: "mehndi" }, wide: true },
+    { id: "chudi", name: "Chudi", game: "sajao", opt: { start: "chudi" }, wide: true },
   ] },
   { name: "Khelo", items: [
     { id: "aam", name: "Aam Todo", game: "aam", wide: true },

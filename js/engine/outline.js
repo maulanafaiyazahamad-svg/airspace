@@ -2,6 +2,8 @@
 // about the arm. For things that are worn on the hand that is not enough. So the colours on short lines across the fingers,
 // the wrist and the arm are read from the camera picture, and the edge of the skin is looked for on them. The graphics
 // chip reads, and the answer is collected a moment later, so nothing has to wait for it.
+import { light } from "../core.js";
+import { quality } from "./quality.js";
 import { stage, program, HEAD, FULL, surface, dropSurface, into, forget, cameraPicture } from "./gl.js";
 
 const N = 64, R = 10, TIPS = R * 5, ARMS = TIPS + 5, ROWS = ARMS + 5, N21 = 21;          // points on a line; lines: 10 across every finger, 1 beyond every tip, 5 across the arm
@@ -13,6 +15,7 @@ export const fit = {
   wide: new Float32Array(5).fill(1),                     // first finger ... little finger, thumb: how wide, next to the template
   face: new Float32Array(15).fill(1),                    // which side of every bone is seen: 1 the inside, -1 the back. 0, 1 thumb, 2 to 13 fingers, 14 palm
   arm: { x: 0, y: 0, dx: 0, dy: 1, wide: 1, sure: 0 },   // middle of the wrist, the way to the elbow
+  lamp: 1,                                              // how bright the room is, for things that are drawn on the hand
   solid: false,                                          // is it known which side of every finger is seen?
   tone: null,                                            // colour of the skin [r, g, b], in the light it is in now
 };
@@ -28,7 +31,7 @@ const fresh = () => {
 const curve = (d, u) => d[0] * (1 - u) * (1 - 2 * u) + d[1] * 4 * u * (1 - u) + d[2] * u * (2 * u - 1);
 /** template = haath.json with the places to look at. */
 export function openOutline(template) { T = template; fresh(); fit.on = false; }
-export function closeOutline() { const gl = stage.gl; if (sync) gl.deleteSync(sync); sync = 0; asked = null; dropSurface(buf); buf = null; if (pbo) gl.deleteBuffer(pbo); pbo = null; fit.on = false; }
+export function closeOutline() { todo = null; const gl = stage.gl; if (sync) gl.deleteSync(sync); sync = 0; asked = null; dropSurface(buf); buf = null; if (pbo) gl.deleteBuffer(pbo); pbo = null; fit.on = false; }
 
 /* ---------- reading ---------- */
 const L = new Float32Array(ROWS * 4);
@@ -54,7 +57,7 @@ function collect() {
 
 /* ---------- looking for the edge ---------- */
 const F = new Float32Array(N * 3), S = new Float32Array((N + 1) * 3), ok = new Uint8Array(N), inL = new Float32Array(N + 1), inR = new Float32Array(N + 1), G = 3, skin = [0, 0, 0], got = { l: 0, r: 0, a: 0, b: 0 };
-const feel = (r, g, b, o, i) => { const sum = r + g + b + 0.06; o[i] = (r / sum) * 5; o[i + 1] = (g / sum) * 5; o[i + 2] = Math.log(0.3 * r + 0.6 * g + 0.1 * b + 0.06) * 0.55; };            // light counts less than colour
+const LOG = Float32Array.from({ length: 1025 }, (_, i) => Math.log(i / 1024 + 0.06) * 0.55), feel = (r, g, b, o, i) => { const sum = 4.4 / (r + g + b + 0.06); o[i] = (r - g) * 0.707 * sum; o[i + 1] = b * 1.225 * sum; o[i + 2] = LOG[((0.3 * r + 0.6 * g + 0.1 * b) * 1024) | 0]; };            // light counts less than colour. The two numbers for the colour together weigh red, green and blue alike: a yellow wall and fair skin differ most in blue, a curtain and skin in green
 const sat = (s) => (s < 0.05 ? 0 : s > 0.3 ? 1 : (s - 0.05) * 4);
 /** Reads a row and says for every place how much it looks like the left (inL) or the right (inR) edge of something with the colour of skin. */
 function load(row, L = inL, Rr = inR, at = 0) {
@@ -72,6 +75,7 @@ function pair(c, h, loose, far) {
   for (let l = from; l < c - h * 0.15; l++) { const a = sat(inL[l]); for (let r = Math.max(Math.ceil(c + h * 0.15), Math.round(l + h * 1.2)); r <= to && r <= l + h * 3; r++) { const w = ((r - l) / 2 / h - 1) / loose, m = ((l + r) / 2 - c) / h / far, j = a + sat(inR[r]) - 0.5 * (w * w + m * m); if (j > best) { best = j; l0 = l; r0 = r; } } }
   l0 = Math.round(l0); r0 = Math.round(r0); got.a = sat(inL[l0] || 0); got.b = sat(inR[r0] || 0); got.l = got.a ? finer(inL, l0) : l0; got.r = got.b ? finer(inR, r0) : r0; return got;
 }
+let turn = 0;
 const own = [0, 0, 0], diff = new Float32Array(N + 1), sum = [0, 0, 0], fl = new Float32Array(R * (N + 1)), fr = new Float32Array(R * (N + 1)), D = 27, STEP = 1.4, cost = new Float32Array(R * D), from = new Int8Array(R * D), path = new Int8Array(R), WIDE = [1, 0.9, 1.1, 0.82, 1.2];
 /** One finger as a whole. For every line and every place of its middle: do both edges fit? Then the best way from the root to the tip that doesn't jump. A pattern behind the finger can fool one line, but not ten in a row. */
 function finger(f, j, q, dt, quick) {
@@ -84,7 +88,7 @@ function finger(f, j, q, dt, quick) {
         if (i) { let top = -99; for (let z = Math.max(0, d - 2); z <= Math.min(D - 1, d + 2); z++) { const t = cost[(i - 1) * D + z] - 0.05 * (z - d) ** 2; if (t > top) { top = t; k = z; } } u += top; } cost[i * D + d] = u; from[i * D + d] = k; }
     }
     let e = 0; for (let d = 1; d < D; d++) if (cost[(R - 1) * D + d] > cost[(R - 1) * D + e]) e = d; const val = cost[(R - 1) * D + e] - ((v - 1) / 0.2) ** 2 * 0.8; if (val > best) { best = val; w = v; for (let i = R - 1, d = e; i >= 0; i--) { path[i] = d; d = from[i * D + d]; } } };
-  for (const v of f.sure > 0.6 ? WIDE.slice(0, 3) : WIDE) run(v);
+  turn++; for (const v of f.sure > 0.6 ? [1, turn & 1 ? 0.9 : 1.1] : WIDE) run(v);
   // now exactly: the edges next to that way, and the smooth curve through them
   const M = [[0.02, 0, 0, 0], [0, 0.02, 0, 0], [0, 0, 0.02, 0]]; let sw = 0, wn = 0, good = 0;
   for (let i = 0; i < R; i++) {
@@ -99,15 +103,16 @@ function finger(f, j, q, dt, quick) {
   f.sure += (good - f.sure) * 0.3; const k = Math.min(1, dt * 13 * quick * Math.max(0, Math.min(1, (good - 0.15) / 0.4))), top = f.rows[5].h0 * 1.1; for (let a = 0; a < 3; a++) f.d[a] += (Math.max(-top, Math.min(top, M[a][3] / M[a][a])) - f.d[a]) * k;
   if (wn > 1) f.w += (Math.max(0.65, Math.min(1.55, sw / wn)) - f.w) * Math.min(1, dt * 5 * quick);
 }
-function learn(q, dt) {
-  const quick = age < 0.6 ? 2.5 : 1, c = N / 2; sum[0] = sum[1] = sum[2] = sum.n = 0; if (fit.tone) feel(fit.tone[0], fit.tone[1], fit.tone[2], skin, 0);
-  fings.forEach((f, j) => {
-    if (!f.ok) { f.sure *= 0.9; tips[j].sure *= 0.9; for (let a = 0; a < 3; a++) f.d[a] *= 0.9; return; } finger(f, j, q, dt, quick); if (f.sure < 0.25) return;
+/** One step of the work on a reading: 0 to 4 a finger each, 5 the arm. */
+function learn(q, dt, part) {
+  const quick = age < 0.6 ? 2.5 : 1, c = N / 2; if (part === 0) sum[0] = sum[1] = sum[2] = sum.n = 0; if (fit.tone) feel(fit.tone[0], fit.tone[1], fit.tone[2], skin, 0);
+  if (part < 5) { const j = part, f = fings[j];
+    if (!f.ok) { f.sure *= 0.9; tips[j].sure *= 0.9; for (let a = 0; a < 3; a++) f.d[a] *= 0.9; return; } finger(f, j, q, dt, quick); if (f.sure < 0.12) return;
     // the end of the finger: light runs around a fingertip, so there is no sharp edge. The place is taken where the colours before it are those of the finger and those behind it are not
     const r = q.rows[TIPS + j], s = tips[j], U = (r.half * 2) / N / q.k, W = 10; load(TIPS + j); for (let i = 0; i < 3; i++) own[i] = (S[13 * 3 + i] - S[3 * 3 + i]) / 10; diff[0] = 0; for (let i = 0; i < N; i++) { let d = 0; for (let c = 0; c < 3; c++) d += (F[i * 3 + c] - own[c]) ** 2; diff[i + 1] = diff[i] + Math.min(1, Math.sqrt(d) / 0.2); }
     let best = -9, at = c; for (let e = W + 2; e <= N - W; e++) { if (!ok[Math.min(N - 1, e + W - 1)]) break; const v = (diff[e + W] - diff[e] - (diff[e] - diff[e - W])) / W - 0.0019 * (e - c) ** 2 - 0.0008 * (e - c - (s.e - s.e0 * f.w) / U) ** 2; if (v > best) { best = v; at = e; } }
-    const a = Math.max(0, Math.min(1, (best - 0.2) / 0.4)); s.sure += (a - s.sure) * 0.3; s.e += (s.e0 * f.w + (a > 0 ? (at - c) * U : -4) - s.e) * Math.min(1, dt * 8 * quick * Math.max(0.12, a));
-  });
+    const a = Math.max(0, Math.min(1, (best - 0.2) / 0.4)); s.sure += (a - s.sure) * 0.3; s.e += (s.e0 * f.w + (a > 0 ? (at - c) * U : -4) - s.e) * Math.min(1, dt * 8 * quick * Math.max(0.12, a)); return;
+  }
   arms.forEach((s, j) => {
     const r = q.rows[ARMS + j]; load(ARMS + j); const px = (r.half * 2) / N, U = px / q.k, h = (s.h * q.k) / px, e = pair(c, h, s.sure > 0.5 ? 0.14 : 0.24, 0.6), both = Math.min(e.a, e.b), most = Math.max(e.a, e.b), mid = both > 0.3 ? (e.l + e.r) / 2 : e.a > e.b ? e.l + h : e.r - h;
     let like = 0, seen = 0; for (let i = Math.round(mid - h * 0.7); i <= mid + h * 0.7; i += 2) if (i >= 0 && i < N && ok[i]) { let d = 0; for (let c = 0; c < 3; c++) d += (F[i * 3 + c] - skin[c]) ** 2; like += Math.max(0, Math.min(1, (0.42 - Math.sqrt(d)) / 0.22)); seen++; } s.like = fit.tone && seen > 3 ? like / seen : 0;       // is it skin at all, or a sleeve, a table, nothing
@@ -125,11 +130,14 @@ function learn(q, dt) {
 
 /* ---------- the hand, put right ---------- */
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const PAUSE = [90, 75, 50, 30, 0], STEPS = [2, 2, 3, 6, 6];                                                  // by quality level: time between two readings, and how much of the work is done in one picture
+let todo = null, lastAsk = 0;
 /** Call it in every frame after mirror(), with the hand of that picture. */
 export function outline(hand, now, dt) {
-  if (sync) { const q = collect(); if (q && hand.on && q.k > 0) { const t = Math.min(0.12, (now - (fit.last || now - 33)) / 1000); fit.last = now; learn(q, t); } }
-  if (!hand.on) { if (fit.on) fresh(); fit.on = false; return fit; }
-  if (!fit.on) fresh(); fit.on = true; age += dt; const P = hand.pts, D = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), d0 = (a, b) => Math.hypot(T.p[a][0] - T.p[b][0], T.p[a][1] - T.p[b][1]);
+  if (sync && !todo) { const q = collect(); if (q && hand.on && q.k > 0) { todo = { q, t: Math.min(0.2, (now - (fit.last || now - 33)) / 1000), part: 0 }; fit.last = now; } }
+  if (!hand.on) { if (fit.on) fresh(); fit.on = false; todo = null; return fit; }
+  if (todo) for (let i = age < 0.6 ? 6 : STEPS[quality.level]; i > 0 && todo; i--) { learn(todo.q, todo.t, todo.part); if (++todo.part > 5) todo = null; }
+  if (!fit.on) { fresh(); fit.lamp = 0; } fit.on = true; age += dt; const lamp = Math.max(0.42, Math.min(1.1, 0.3 + 1.6 * light.level)); fit.lamp = fit.lamp ? fit.lamp + (lamp - fit.lamp) * Math.min(1, dt * 3) : lamp; const P = hand.pts, D = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), d0 = (a, b) => Math.hypot(T.p[a][0] - T.p[b][0], T.p[a][1] - T.p[b][1]);
   const k = Math.max(D(0, 9) / d0(0, 9), (D(5, 17) / d0(5, 17)) * 0.92, 0.05), turn = (P[5][0] - P[0][0]) * (P[17][1] - P[0][1]) - (P[5][1] - P[0][1]) * (P[17][0] - P[0][0]); fit.k = k; fit.m = turn < 0 ? 1 : -1;
   const W = hand.world, face = fit.face; fit.solid = !!W; if (W) { const s = hand.right ? 1 : -1, h = unit(sub(W[5], W[17])), look = (d) => s * -unit(cross(h, d))[2]; face[14] = face[0] = face[1] = look(sub(W[9], W[0])); for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) face[2 + f * 3 + j] = look(sub(W[FING[f][j + 1]], W[FING[f][j]])); } else face.fill(1);
   // fingers
@@ -144,7 +152,7 @@ export function outline(hand, now, dt) {
   // arm: first as the hand points, then turned and moved to where it was found
   const l = D(0, 9) || 1, hx = (P[0][0] - P[9][0]) / l, hy = (P[0][1] - P[9][1]) / l, ca = Math.cos(arm.a), sa = Math.sin(arm.a) * -fit.m, dx = hx * ca - hy * sa, dy = hx * sa + hy * ca, g = fit.arm;
   g.dx = dx; g.dy = dy; g.x = P[0][0] + fit.m * dy * arm.c * k; g.y = P[0][1] - fit.m * dx * arm.c * k; g.wide = arm.h;
-  if (!sync) ask(P, now); return fit;
+  if (!sync && !todo && (age < 0.6 || now - lastAsk >= PAUSE[quality.level])) { ask(P, now); lastAsk = now; } return fit;
 }
 /** How wide the arm is at d units below the wrist, next to the template. */
 export function armWide(d) { let a = arms[0]; if (!a) return 1; for (const b of arms) { if (d <= b.d) { const u = b === a ? 0 : Math.max(0, (d - a.d) / (b.d - a.d)); return known(a) * (1 - u) + known(b) * u; } a = b; } return known(a); }
