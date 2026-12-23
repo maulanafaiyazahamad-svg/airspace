@@ -9,12 +9,15 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/hud.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
 <body class="at-home">
 
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="gl" hidden></canvas>
+<canvas id="stage" hidden></canvas>
 
 <!-- Air keyboard -->
 <div id="kbMode" class="mode skin-hacker" hidden>
@@ -36,8 +39,8 @@
   <div id="rbBlast"></div>
 </div>
 
-<!-- Shakti -->
-<div id="pwMode" class="mode" hidden></div>
+<!-- buttons and numbers of the games -->
+<div id="hud"></div>
 
 <canvas id="fx"></canvas>
 
@@ -53,28 +56,16 @@
   <div class="bar"><b id="loadBar"></b></div>
 </div>
 
-<canvas id="homeBg"></canvas>
 <section id="home">
-  <div class="brand">SHAHZAD</div>
-  <h1>Kya chalana hai?</h1>
-  <button class="card" type="button" data-go="kb">
-    <svg viewBox="0 0 48 48"><rect x="4" y="12" width="40" height="24" rx="4"/><path d="M11 19h2M17 19h2M23 19h2M29 19h2M35 19h2M11 25h2M17 25h2M23 25h2M29 25h2M35 25h2M15 30h18"/></svg>
-    <span><b>Air Keyboard</b><small>Hawa mein chutki se type karo</small></span>
-  </button>
-  <button class="card" type="button" data-go="power">
-    <svg viewBox="0 0 48 48"><path d="M27 4L12 27h10l-3 17 17-25H25z"/></svg>
-    <span><b>Shakti</b><small>Haath se bijli, aag ka gola, hawa mein roshni</small></span>
-  </button>
-  <button class="card" type="button" data-go="robot">
-    <svg viewBox="0 0 48 48"><rect x="13" y="6" width="22" height="18" rx="5"/><path d="M18 15h12"/><rect x="10" y="27" width="28" height="15" rx="4"/><circle cx="24" cy="34" r="3"/><path d="M10 31H5v8M38 31h5v8"/></svg>
-    <span><b>Robot</b><small>Haath se ghumao, todo, chur chur karo</small></span>
-  </button>
-  <div class="seg" role="group" aria-label="Camera">
-    <button type="button" data-cam="environment">Peeche ka camera</button>
-    <button type="button" data-cam="user">Saamne ka camera</button>
-  </div>
-  <p class="note">Light on rakho. Pehli baar camera ki permission <b>Allow</b> karna.</p>
+  <header><div class="brand">SHAHZAD</div>
+    <div class="seg" role="group" aria-label="Camera">
+      <button type="button" data-cam="environment">Peeche ka camera</button>
+      <button type="button" data-cam="user">Saamne ka camera</button>
+    </div>
+  </header>
   <p id="err" hidden></p>
+  <div id="tiles"></div>
+  <p class="note">Phone khada karke rakha ho to <b>saamne ka camera</b>, haath mein ho to <b>peeche ka camera</b>. Light on rakho.</p>
   <div class="ver"><span id="ver"></span><button id="refresh" type="button">↻ Update lo</button></div>
 </section>
 

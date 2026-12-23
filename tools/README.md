@@ -1,0 +1,29 @@
+# Tools
+
+Nothing here is part of the app. These scripts made the pictures, letters and voices in `assets/`, and check the app.
+
+| Folder or file | What it does |
+|---|---|
+| `test.js` | plays the app with a scripted hand and saves pictures |
+| `look.js` | one picture of the app after running a line of code in it, handy while designing |
+| `track-film.js` | runs the real hand tracker on a film of a rendered hand (`art/mkvideo.py` makes the film) |
+| `montage.py` | puts pictures side by side |
+| `art/` | the objects. `kit.py` has the materials and light, `objects.py` one function per object, `shoot.py` renders them, `export.py` trims them and saves webp files. `get_models.py` fetches the free models some objects use |
+| `letters/` | makes `assets/letters.json`, the letters as pen strokes in writing order |
+| `voice/` | makes the spoken words, `hear.py` checks them with a speech recogniser |
+
+## What they need
+
+    uv venv blend --python 3.13 && uv pip install --python blend/bin/python bpy numpy pillow
+    uv venv voice --python 3.12 && uv pip install --python voice/bin/python kokoro-onnx soundfile faster-whisper scikit-image scipy pillow fonttools brotli
+
+The scripts were written in a temporary folder, so check the paths at the top of each before running it.
+
+## Where things come from
+
+- Objects made by our own code, or from models and light by Poly Haven (polyhaven.com), CC0.
+- Letters traced from Poppins Thin, SIL Open Font License. The app's font is Baloo 2, SIL Open Font License, its text is
+  in `assets/fonts/OFL.txt`.
+- Voices spoken by Kokoro-82M, Apache License 2.0.
+- The rendered hand uses the generic hand model from the WebXR input profiles project, MIT License, (c) 2019 Amazon.
+- The room photo in `room.jpg` is Lythwood Lounge by Poly Haven, CC0.

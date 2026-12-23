@@ -8,6 +8,7 @@
 //
 // A picture is saved after every step. Look at them too: the tests can't see whether something looks good.
 const fs = require("fs"), http = require("http"), os = require("os"), path = require("path");
+const { execFileSync } = require("child_process");
 const { chromium } = require("playwright");
 
 const LIVE = "https://maulanafaiyazahamad-svg.github.io/airspace/";
@@ -56,7 +57,7 @@ function handDriver(POSES, ANCHOR) {
 }
 
 /* ---------- running ---------- */
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".webp": "image/webp", ".mp3": "audio/mpeg", ".woff2": "font/woff2" };
 const serve = () => new Promise((ready) => {
   const server = http.createServer((q, r) => {
     const file = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html"));
@@ -73,7 +74,10 @@ const check = (ok, what) => { if (!ok) throw new Error(what); };
 async function main() {
   const [base, server] = live ? [LIVE, null] : await serve();
   fs.mkdirSync(shotDir, { recursive: true });
-  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+  // the camera shows a photo of a room (CC0, polyhaven.com), so the pictures look like the real thing
+  const film = path.join(shotDir, "room.mjpeg"); let room = [];
+  try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-loop", "1", "-i", path.join(__dirname, "room.jpg"), "-t", "1", "-r", "30", "-pix_fmt", "yuvj420p", "-q:v", "3", film]); room = ["--use-file-for-fake-video-capture=" + film]; } catch {}
+  const browser = await chromium.launch({ args: [...room, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
   let failed = 0;
   const queue = tests.filter((t) => !only || t.name.includes(only)), lanes = Math.max(1, Math.min(3, Math.floor(os.cpus().length / 2)));
   await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) if (!await play(queue.shift())) failed++; }));
@@ -189,22 +193,30 @@ test("robot is ripped, moved and turned by a pinch", "robot", async (app) => {
   await app.glide(limb[0] + 60, limb[1] - 220, 250); await app.shot("ripped"); await app.show("hover", limb[0] + 60, limb[1] - 220); await app.wait(500);
 });
 
-/* ---------- Shakti ---------- */
-const lit = (app) => app.page.evaluate(() => { const c = document.getElementById("fx"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; return n / (d.length / 4); });
-test("shakti orb is thrown and explodes", "power", async (app) => {
-  await app.show("open", 206, 640); await app.wait(900); await app.shot("orb"); await app.show("fist", 206, 640); await app.wait(600); await app.show("open", 206, 640);
-  await glassBreaks(app, "no explosion"); await app.wait(250); await app.shot("explosion");
+/* ---------- writing ---------- */
+const game = (app) => app.page.evaluate(() => window.shahzad.game.debug());
+const phase = (app, p, what) => app.until((p) => window.shahzad.game?.debug().phase === p, p, what || `never reached "${p}"`);
+// runs the finger along every stroke of the letter on the screen
+async function writeLetter(app, stopAt = 1e9) {
+  await phase(app, "write"); const { strokes } = await game(app);
+  for (let n = 0; n < Math.min(stopAt, strokes.length); n++) {
+    const path = strokes[n].path; await app.show("point", ...path[0]); await app.wait(60);
+    for (let i = 1; i < path.length; i++) await app.glide(...path[i], 45);
+    await app.until((n) => { const d = window.shahzad.game.debug(); return d.phase !== "write" || d.stroke > n; }, n, `stroke ${n + 1} of ${strokes.length} did not finish`, 4000);
+  }
+}
+test("likho: a letter is written, stays, and leaves only when thrown", "abc", async (app) => {
+  await phase(app, "write"); await app.wait(2600); await app.shot("empty-glass");
+  await writeLetter(app, 1); const half = (await game(app)).strokes[1].path; await app.show("point", ...half[0]); await app.glide(...half[(half.length / 2) | 0], 350); await app.shot("writing");
+  await writeLetter(app); await phase(app, "done"); await app.wait(120); await app.shot("flash"); await app.show("open", 330, 860); await app.wait(2200); await app.shot("done");
+  await app.show(null); await app.wait(2500); check((await game(app)).phase === "done", "the letter did not stay");
+  const [cx, cy] = (await game(app)).box; await app.show("hover", cx, cy); await app.wait(300); await app.show("pinch", cx, cy); await app.wait(150); await app.glide(cx + 120, cy - 160, 160); await app.show("hover", cx + 130, cy - 170); await app.wait(150); await app.shot("thrown");
+  await app.until(() => window.shahzad.game.debug().letter === "B", null, "the next letter did not come");
 });
-test("shakti black hole and supernova", "power", async (app) => {
-  // the supernova only happens when the black hole had grown, so it proves both
-  await app.show("fist", 206, 560); await app.wait(1700); await app.shot("black-hole"); await app.show("open", 206, 560); await glassBreaks(app, "no supernova"); await app.wait(250); await app.shot("supernova");
-});
-test("shakti writes with light", "power", async (app) => {
-  await app.show("point", 80, 420); await app.wait(200); await app.glide(330, 320, 700); await app.glide(120, 520, 700); await app.show(null); await app.wait(900);
-  check(await lit(app) > 0.003, "the writing did not stay"); await app.shot("writing");
-});
-test("shakti lightning, fire, shield and vortex", "power", async (app) => {
-  for (const sign of ["v", "rock", "three", "pinch"]) { await app.show(sign, 206, 640); await app.wait(1100); check(await lit(app) > 0.02, `${sign} draws nothing`); await app.shot(sign); await app.show(null); await app.wait(1500); }
+test("likho: Hindi letters", "swar", async (app) => { await writeLetter(app); await phase(app, "done"); await app.wait(1500); await app.shot("done"); });
+test("likho: numbers bring things to count", "ginti", async (app) => {
+  await app.page.evaluate(() => document.querySelectorAll(".chip")[2].click()); await writeLetter(app); await phase(app, "done"); await app.wait(2600); await app.shot("three");
+  check((await game(app)).things.length === 3, "there are not three things");
 });
 
 main();

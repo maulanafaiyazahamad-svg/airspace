@@ -1,0 +1,19 @@
+// Everything on the home screen, in order. To add a game: write js/games/<game>.js with open, close and
+// frame, put its picture in assets/tiles/<id>.webp, and add one line here. Nothing else needs to change.
+export const SECTIONS = [
+  { name: "Likho", items: [
+    { id: "abc", name: "A B C", game: "likho", opt: { set: "abc" }, wide: true },
+    { id: "swar", name: "अ आ इ", game: "likho", opt: { set: "swar" } },
+    { id: "vyanjan", name: "क ख ग", game: "likho", opt: { set: "vyanjan" } },
+    { id: "ginti", name: "1 2 3", game: "likho", opt: { set: "ginti" } },
+    { id: "small", name: "a b c", game: "likho", opt: { set: "small" } },
+  ] },
+  { name: "Banao", items: [
+    { id: "drawing", name: "Drawing", game: "drawing", wide: true },
+  ] },
+  { name: "Khelo", items: [
+    { id: "robot", name: "Robot", mode: "robot" },
+    { id: "kb", name: "Air Keyboard", mode: "kb" },
+  ] },
+];
+export const find = (id) => { for (const s of SECTIONS) for (const e of s.items) if (e.id === id) return e; return null; };

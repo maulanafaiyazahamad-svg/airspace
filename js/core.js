@@ -75,20 +75,26 @@ function trackerInput() {
 export const cameraOn = () => !!stream;
 
 /* ---------- tracker ---------- */
-let landmarker = null, loading = null;
-export const tracker = { ready: false, fps: 0, latency: 0, delegate: "" };
+// The tracker runs in a worker when the phone allows it. If that fails it runs here, as it used to.
+let landmarker = null, loading = null, worker = null, busyAt = 0;
+export const tracker = { ready: false, fps: 0, latency: 0, delegate: "", where: "", gap: 0 };
+const OPTIONS = { runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4 };
+const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+async function download(url, onProgress = () => {}, size = 0) {
+  const res = await fetch(url); if (!res.ok) throw new Error(url + " " + res.status);
+  if (!res.body) return new Uint8Array(await res.arrayBuffer());
+  const total = +res.headers.get("content-length") || size, reader = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) onProgress(Math.min(1, got / total)); }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return buf;
+}
 export function loadTracker(onProgress = () => {}) {
   if (loading) return loading;
   loading = (async () => {
-    const res = await fetch(new URL("../hand_landmarker.task", import.meta.url));
-    if (!res.ok) throw new Error("model " + res.status);
-    const total = +res.headers.get("content-length") || 7819105;
-    const reader = res.body.getReader(); const parts = []; let got = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(Math.min(1, got / total) * 0.85); }
-    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-    modelBuf = buf;
+    modelBuf = await download(new URL("../hand_landmarker.task", import.meta.url), (f) => onProgress(f * 0.7), 7819105);
     filesets = await FilesetResolver.forVisionTasks(new URL("../vendor/mediapipe/wasm", import.meta.url).href);
-    await build(useCpu ? "CPU" : "GPU");
+    onProgress(0.75);
+    if (!(await startWorker())) await build(useCpu ? "CPU" : "GPU");
     onProgress(1);
     tracker.ready = true;
     schedule();
@@ -97,18 +103,47 @@ export function loadTracker(onProgress = () => {}) {
   return loading;
 }
 
-let modelBuf = null, filesets = null, rebuilding = false, errRun = 0, lastDetect = 0, useCpu = false;
-try { useCpu = localStorage.getItem("shahzad.cpu") === "1"; } catch {}
+async function startWorker() {
+  if (remember("shahzad.worker") === "0" || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return false;
+  const urls = [], link = (data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); urls.push(u); return u; };
+  try {
+    const [code, bundle, loader, wasm] = await Promise.all([new URL("track-worker.js", import.meta.url), new URL("../vendor/mediapipe/vision_bundle.mjs", import.meta.url), filesets.wasmLoaderPath, filesets.wasmBinaryPath].map((u) => download(u)));
+    const w = new Worker(link(code, "text/javascript"));
+    const ok = await new Promise((done) => {
+      const t = setTimeout(() => done(false), 15000);
+      w.onmessage = ({ data }) => { clearTimeout(t); done(!!data.ready); }; w.onerror = () => { clearTimeout(t); done(false); };
+      w.postMessage({ init: true, bundle: link(bundle, "text/javascript"), loader: link(loader, "text/javascript"), wasm: link(wasm, "application/wasm"),
+        options: { ...OPTIONS, baseOptions: { modelAssetBuffer: modelBuf.slice(), delegate: useCpu ? "CPU" : "GPU" } } });
+    });
+    if (!ok) { w.terminate(); return false; }
+    worker = w; w.onmessage = fromWorker; w.onerror = () => { errRun = 99; };
+    tracker.where = "worker"; tracker.delegate = useCpu ? "CPU" : "GPU";
+    return true;
+  } catch { return false; } finally { urls.forEach((u) => URL.revokeObjectURL(u)); }
+}
+function fromWorker({ data: m }) {
+  busyAt = 0;
+  if (m.error) { errRun++; return; }
+  errRun = 0; count(m.t, performance.now() - m.t);
+  if (!m.points) { hand.update({}, m.t); return; }
+  const f = m.points, a = [], w = [];
+  for (let i = 0; i < 126; i += 6) { a.push({ x: f[i], y: f[i + 1], z: f[i + 2] }); w.push({ x: f[i + 3], y: f[i + 4], z: f[i + 5] }); }
+  hand.update({ landmarks: [a], worldLandmarks: [w], side: m.side }, m.t);
+}
+// The worker stopped answering: put the tracker on this thread, and start there next time.
+async function leaveWorker() {
+  try { worker?.terminate(); } catch {}
+  worker = null; busyAt = 0; remember("shahzad.worker", "0"); await build(useCpu ? "CPU" : "GPU");
+}
+
+let modelBuf = null, filesets = null, rebuilding = false, errRun = 0, lastDetect = 0, useCpu = remember("shahzad.cpu") === "1";
 async function build(delegate) {
-  const opts = (d) => ({
-    baseOptions: { modelAssetBuffer: modelBuf, delegate: d }, runningMode: "VIDEO", numHands: 1,
-    minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
-  });
+  const opts = (d) => ({ ...OPTIONS, baseOptions: { modelAssetBuffer: modelBuf, delegate: d } });
   try { landmarker?.close(); } catch {}
   landmarker = null;
   try { landmarker = await HandLandmarker.createFromOptions(filesets, opts(delegate)); tracker.delegate = delegate; }
   catch { landmarker = await HandLandmarker.createFromOptions(filesets, opts("CPU")); tracker.delegate = "CPU"; }
-  lastTs = 0; errRun = 0;
+  tracker.where = "page"; lastTs = 0; errRun = 0;
 }
 // Keeps hand tracking alive: restarts the camera if the phone stopped it, restarts detection if it
 // stalled, and rebuilds the tracker (falling back from the GPU to the CPU) if it keeps failing.
@@ -117,35 +152,36 @@ async function watchdog() {
   const track = stream.getVideoTracks()[0];
   if (!track || track.readyState === "ended") { try { await startCamera(view.facing); } catch {} return; }
   if (video.paused) { try { await video.play(); } catch {} }
-  if (errRun > 8) {
-    rebuilding = true;
-    const next = tracker.delegate === "GPU" ? "CPU" : "CPU";
-    if (next === "CPU") { useCpu = true; try { localStorage.setItem("shahzad.cpu", "1"); } catch {} }
-    try { await build(next); } catch {}
-    rebuilding = false;
-  }
+  if (worker && !document.hidden && (errRun > 8 || (busyAt && performance.now() - busyAt > 9000))) { rebuilding = true; try { await leaveWorker(); } catch {} rebuilding = false; }
+  else if (errRun > 8) { rebuilding = true; useCpu = true; remember("shahzad.cpu", "1"); try { await build("CPU"); } catch {} rebuilding = false; }
   if (performance.now() - lastDetect > 1200) schedule();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { video.play().catch(() => {}); setTimeout(watchdog, 300); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); video.play().catch(() => {}); setTimeout(watchdog, 300); } });
 let lastTs = 0, lastVT = -1, frames = 0, fpsT = performance.now(), pending = false;
 function schedule() {
   if (pending) return; pending = true;
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => { pending = false; detect(); });
   else requestAnimationFrame(() => { pending = false; video.currentTime !== lastVT ? detect() : schedule(); });
 }
+function count(ts, ms) {
+  tracker.latency = tracker.latency * 0.9 + ms * 0.1; frames++;
+  if (ts - fpsT > 1000) { tracker.fps = Math.round((frames * 1000) / (ts - fpsT)); frames = 0; fpsT = ts; }
+}
 function detect() {
-  lastVT = video.currentTime; lastDetect = performance.now();
-  if (landmarker && !rebuilding && video.readyState >= 2 && video.videoWidth) {
-    let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 0.1; lastTs = ts;
-    try {
-      const res = landmarker.detectForVideo(trackerInput(), ts);
-      tracker.latency = tracker.latency * 0.9 + (performance.now() - ts) * 0.1;
-      errRun = 0;
-      hand.update(res, ts);
-    } catch (e) { errRun++; }
-    frames++;
-    if (ts - fpsT > 1000) { tracker.fps = Math.round((frames * 1000) / (ts - fpsT)); frames = 0; fpsT = ts; }
-  }
+  const now = performance.now(); lastDetect = now;
+  // tracker.gap: a weak phone looks at fewer camera frames, so the drawing gets its share of the chip
+  if (!rebuilding && video.readyState >= 2 && video.videoWidth && now - lastTs >= tracker.gap - 4) {
+    if (worker) {
+      if (!busyAt) {
+        lastVT = video.currentTime; lastTs = busyAt = now;
+        createImageBitmap(trackerInput()).then((frame) => worker ? worker.postMessage({ frame, t: now }, [frame]) : frame.close()).catch(() => { busyAt = 0; errRun++; });
+      }
+    } else if (landmarker) {
+      lastVT = video.currentTime; const ts = now <= lastTs ? lastTs + 0.1 : now; lastTs = ts;
+      try { const res = landmarker.detectForVideo(trackerInput(), ts); errRun = 0; count(ts, performance.now() - ts); res.side = res.handedness?.[0]?.[0]?.categoryName || ""; hand.update(res, ts); }
+      catch { errRun++; }
+    }
+  } else lastVT = video.currentTime;
   schedule();
 }
 
@@ -178,7 +214,7 @@ function toScreen(lm) {
 const TIPS = [8, 12, 16, 20], MCPS = [5, 9, 13, 17];
 const SIGNS = [["open", [1, 1, 1, 1]], ["fist", [0, 0, 0, 0]], ["point", [1, 0, 0, 0]], ["v", [1, 1, 0, 0]], ["rock", [1, 0, 0, 1]], ["three", [1, 1, 1, 0]]];
 export const hand = window.__hand = {
-  present: false, seen: 0, detT: 0,
+  present: false, seen: 0, detT: 0, side: "",
   pts: Array.from({ length: 21 }, () => [0, 0]),
   vel: Array.from({ length: 21 }, () => [0, 0]),
   fx: Array.from({ length: 21 }, () => [new OneEuro(), new OneEuro()]),
@@ -193,6 +229,7 @@ export const hand = window.__hand = {
       if (this.present && t - this.seen > 260) { this.reset(); this.emit("lost", t); }
       return;
     }
+    if (res.side) this.side = res.side;
     const first = !this.present;
     if (first) this.fx.forEach((p) => { p[0].x = null; p[1].x = null; });
     for (let i = 0; i < 21; i++) {
@@ -323,14 +360,15 @@ export function audio() {
   } catch {}
   return ac;
 }
-function noise(t, len, type, freq, q, vol, attack = 0.002) {
+export const out = () => master;
+export function noise(t, len, type, freq, q, vol, attack = 0.002) {
   const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
   const f = ac.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); if (q) f.Q.value = q;
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + len + 0.05);
   return f;
 }
-function ping(t, freq, len, vol) {
+export function ping(t, freq, len, vol) {
   // a struck metal plate: a few inharmonic partials that die away
   for (const [m, a] of [[1, 1], [2.76, 0.5], [5.4, 0.25], [8.9, 0.12]]) {
     const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = freq * m;
@@ -338,7 +376,7 @@ function ping(t, freq, len, vol) {
     o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.05);
   }
 }
-function thump(t, from, to, len, vol) {
+export function thump(t, from, to, len, vol) {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine";
   o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
