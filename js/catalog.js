@@ -18,6 +18,7 @@ export const SECTIONS = [
     { id: "nail", name: "Nail", game: "sajao", opt: { start: "nail" }, wide: true },
   ] },
   { name: "Khelo", items: [
+    { id: "jodo", name: "Jodo", game: "jodo", wide: true },
     { id: "aam", name: "Aam Todo", game: "aam", wide: true },
     { id: "phal", name: "Phal Kaato", game: "phal", wide: true },
     { id: "ball", name: "Ball Uchhalo", game: "ball", wide: true },
