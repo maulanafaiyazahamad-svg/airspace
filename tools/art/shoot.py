@@ -1,6 +1,7 @@
 import sys,time; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from objects import *
-px=int(sys.argv[1]); sm=int(sys.argv[2]); out=sys.argv[3]
+import khel
+from khel import *
+px=int(sys.argv[1]); sm=int(sys.argv[2]); out=sys.argv[3]; khel.PX,khel.SM,khel.OUT=px,sm,out; __import__('os').makedirs(out,exist_ok=True)
 bpy.context.preferences.system  # noqa
 for n in sys.argv[4:]:
     t=time.time()

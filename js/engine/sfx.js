@@ -18,3 +18,7 @@ export function splat(v = 1) { const t = T(); if (t < 0) return; noise(t, 0.05, 
 export function clinkGlass() { const t = T(); if (t < 0) return; ping(t, rnd(1900, 2300), 0.35, 0.09); }
 export function ding(k = 0) { const t = T(); if (t < 0) return; ping(t, 880 * 2 ** (Math.min(k, 12) / 12), 0.5, 0.12); }
 export function bat() { const t = T(); if (t < 0) return; noise(t, 0.014, "bandpass", 2100, 1, 1, 0.0006); thump(t, 520, 190, 0.07, 0.9); noise(t + 0.004, 0.06, "lowpass", 1200, 0, 0.5); }
+/** leaves brushing against each other */
+export function rustle(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 6; i++) noise(t + rnd(0, 0.2), rnd(0.03, 0.08), "bandpass", rnd(3200, 7000), 0.9, 0.17 * v * rnd(0.5, 1), 0.006); }
+/** wood or cane under strain */
+export function creak(v = 1, f = 1) { const t = T(); if (t < 0) return; for (const d of [0, 0.028, 0.05]) noise(t + d, 0.02, "bandpass", rnd(700, 1100) * f, 9, 0.7 * v, 0.002); }

@@ -13,6 +13,7 @@ export const SECTIONS = [
     { id: "design", name: "Design", game: "drawing", opt: { sym: 8 }, wide: true },
   ] },
   { name: "Khelo", items: [
+    { id: "aam", name: "Aam Todo", game: "aam", wide: true },
     { id: "robot", name: "Robot", mode: "robot" },
     { id: "kb", name: "Air Keyboard", mode: "kb" },
   ] },

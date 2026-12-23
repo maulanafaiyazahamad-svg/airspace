@@ -1,6 +1,6 @@
 // Pictures, sounds and data. Each file is downloaded once and then kept on the phone.
 // If a file's content changes, give it a new name or raise PACK, otherwise phones keep the old one.
-import { region } from "./gl.js";
+import { region, part } from "./gl.js";
 const PACK = 1, STORE = "shahzad-pack-" + PACK, waiting = new Map();
 try { caches.keys().then((all) => all.forEach((k) => { if (k.startsWith("shahzad-pack-") && k !== STORE) caches.delete(k); })); } catch {}
 
@@ -22,3 +22,8 @@ export const json = async (path) => JSON.parse(new TextDecoder().decode(await by
 export async function bitmap(path) { return createImageBitmap(new Blob([await bytes(path)], { type: "image/webp" }), { premultiplyAlpha: "premultiply" }); }
 /** A picture ready to draw. */
 export async function picture(path) { const b = await bitmap(path), r = region(b, { mip: true }); b.close?.(); return r; }
+/** Many pictures in one file (made by tools/art/sheet.py), so that a game draws them all in one go: { name: picture }. */
+export async function sheet(path) {
+  const [all, at] = await Promise.all([picture(path + ".webp"), json(path + ".json")]), out = { all, at };
+  for (const k in at) out[k] = part(all, ...at[k]); return out;
+}

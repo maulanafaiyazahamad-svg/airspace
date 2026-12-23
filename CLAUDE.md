@@ -62,6 +62,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | open hand | stops drawing |
 | | pinch on a line / fist on a drawing | picks up the line / everything it touches. Letting go with a swing throws it away |
 | | open hand left and right three times | clears everything |
+| Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud, ten fill the basket |
+| | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
+| | a fast slap | knocks a mango about |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
 | | fist, held 0.4 s / pinch on the text box | carries the keyboard / the text box |
 | | keys ◈ and ◐ | change skin (hacker, clean) and colour |
@@ -80,13 +83,17 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 - `js/core.js`: camera, light meter and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
   watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly.
 - `js/engine/`: what the games share.
-  - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist.
+  - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `grip()` says where a held
+    thing belongs, `holding()` which fingers go in front of it.
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
-    and shadows. `fingers()` puts the real fingers in front of a thing that is held.
+    and shadows. `fingers()` puts the real fingers in front of a thing
+    that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
-  - `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
-- `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`.
+  - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words, `ui.js` buttons that work in the air, `assets.js` loading.
+- `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`.
+  A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
+  that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
 - `assets/`: `things/` objects, `voice/` one mp3 and one index per pack, `letters.json` the letters as pen strokes.
   `assets.js` keeps them on the phone. **A changed file needs a new name or a higher `PACK` there**, or phones keep the old.
@@ -126,5 +133,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A gradient per particle was slow on the phone. Particles are sprites with fixed limits.
 - A minimum frame rate in the camera request makes some cameras fail.
 - Repeated jsDelivr purges get this machine blocked for a while (HTTP 429). `release.sh` purges each file once.
+- Hands pass fast and close by things on their way to one of them. Only a real slap may move a thing, or the thing swings
+  away before it is grabbed.
 - The tracker misreads the back of the rendered hand in `tools/art` when it points: it puts the fingertip too low. The palm
   side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.

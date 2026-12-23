@@ -129,7 +129,7 @@ export function frame(now, dt) {
   }
   for (const o of things) if (o.t >= 0) { const k = pop(o.t), a = Math.min(1, o.t * 8); if (!o.loose && !o.held) draw(pic.dot, o.x, o.y + o.h * 0.56, o.w * 1.05 * k, o.h * 0.2, 0, 0.42 * a, 0); draw(o.r, o.x, o.y, o.w * k, o.h * k, o.rot, a); }
   drawParts();
-  if (carried) fingers(holding());
+  if (carried) fingers(holding(), [carried.x, carried.y, carried.size * 0.6]);
   if (ptr.on && phase !== "in") tip(hot, writing);
   end();
 }

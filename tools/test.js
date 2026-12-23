@@ -240,4 +240,23 @@ test("drawing: colours in the air, rubbing out, waving clears", "drawing", async
   await app.show("open", 120, 600); await app.wait(150); for (const x of [320, 100, 320, 100, 320]) await app.glide(x, 600, 170); await app.wait(300); await app.shot("waved"); check((await game(app)).strokes.length === 0, "waving did not clear it");
 });
 
+const ripe = (app, nth = 0) => app.page.waitForFunction((n) => { const d = window.shahzad.game.debug(); return d.come === 0 && d.tree.filter((m) => m[2] === 1).length > n; }, nth, { timeout: 15000 }).then(async () => (await game(app)).tree.filter((m) => m[2] === 1)[nth]);
+test("aam: a mango is pulled off, put into the basket and counted", "aam", async (app) => {
+  await ripe(app, 5); await app.wait(900); let m = await ripe(app, 2); await app.show("hover", m[0], m[1]); await app.wait(150); await app.show("pinch", m[0], m[1]); await app.wait(150); check((await game(app)).held === "stem", "pinching a mango does not take it");
+  await app.glide(m[0], m[1] + 45, 250); await app.wait(200); await app.shot("stretched"); check((await game(app)).held === "stem", "it came off after a small pull"); await app.show("hover", m[0], m[1] + 45); await app.wait(300); check((await game(app)).tree.length === 6, "letting go early should leave it on the tree");
+  await app.wait(700); m = await ripe(app, 2); await app.show("hover", m[0], m[1]); await app.wait(120); await app.show("pinch", m[0], m[1]); await app.glide(m[0], m[1] + 170, 450); await app.wait(80); await app.shot("off"); check((await game(app)).held === "loose", "a strong pull does not break the stem");
+  const b = (await game(app)).basket; await app.glide(b[0] + 20, b[1] - 90, 500); await app.wait(250); await app.show("hover", b[0] + 20, b[1] - 90); await app.until(() => window.shahzad.game.debug().count === 1, null, "it did not fall into the basket"); await app.wait(250); await app.shot("counted");
+});
+test("aam: thrown from far, picked up from the floor", "aam", async (app) => {
+  await ripe(app, 5); await app.wait(700); let m = await ripe(app, 1); const b = (await game(app)).basket;
+  await app.show("hover", m[0], m[1]); await app.wait(120); await app.show("pinch", m[0], m[1]); await app.glide(60, 560, 420); await app.wait(150); check((await game(app)).held === "loose", "not in the hand"); await app.glide(85, 490, 130); await app.show("hover", 86, 487); await app.wait(160); await app.shot("flying"); await app.until(() => window.shahzad.game.debug().count === 1, null, "a throw towards the basket missed it");
+  m = await ripe(app, 4); await app.glide(m[0], m[1], 500); await app.wait(120); await app.show("pinch", m[0], m[1]); await app.glide(372, 620, 420); await app.wait(250); await app.show("hover", 372, 620); await app.wait(900); let d = await game(app); await app.shot("floor"); check(d.loose.length === 1 && d.loose[0][1] > 780, "it is not lying on the floor: " + JSON.stringify(d.loose)); check(d.count === 1, "a miss was counted");
+  const f = d.loose[0]; await app.show("hover", f[0], f[1]); await app.wait(150); await app.show("pinch", f[0], f[1]); await app.wait(120); check((await game(app)).held === "loose", "it can't be picked up from the floor"); await app.glide(b[0], b[1] - 80, 450); await app.wait(250); await app.show("hover", b[0], b[1] - 80); await app.until(() => window.shahzad.game.debug().count === 2, null, "the second one was not counted");
+});
+test("aam: shaking the branch, carrying the basket, a full basket", "aam", async (app) => {
+  await ripe(app, 5); await app.show("hover", 210, 172); await app.wait(150); await app.show("pinch", 210, 172); await app.wait(100); check((await game(app)).shake, "the branch can't be held"); for (const y of [240, 165, 245, 165, 240]) await app.glide(210, y, 170); await app.shot("shaken"); await app.show("open", 210, 420); await app.wait(500); const d = await game(app); check(d.tree.length < 6, "nothing fell from the tree");
+  await app.show("hover", d.basket[0], d.basket[1] + 60); await app.wait(150); await app.show("pinch", d.basket[0], d.basket[1] + 60); await app.glide(120, 560, 400); await app.wait(200); await app.shot("carried"); let b = (await game(app)).basket; check(b[5] && b[0] < 150 && b[1] < 600, "the basket is not in the hand: " + b); await app.show("open", 120, 480); await app.wait(700); b = (await game(app)).basket; check(!b[5] && b[1] > 740, "the basket did not come down");
+  await app.page.evaluate(() => window.shahzad.game.test.fill(10)); await app.wait(900); await app.shot("full"); check((await game(app)).basket[4] === "full", "ten do not fill it"); await app.until(() => { const q = window.shahzad.game.debug().basket; return q[4] === "stay" && q[3] === 0; }, null, "no empty basket came"); await app.shot("empty again");
+});
+
 main();
