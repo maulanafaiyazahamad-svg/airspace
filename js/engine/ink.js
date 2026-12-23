@@ -1,12 +1,12 @@
 // Lines of light: letters, drawings and trails. A line is a smooth tube with a real edge, so it can
 // look like glass, neon, ribbon or paint. Finished drawings are kept on a layer and cost nothing more.
-import { stage, program, HEAD, viewUniform, flush, forget } from "./gl.js";
+import { stage, program, HEAD, viewUniform, flush, forget, DIM } from "./gl.js";
 
 const K = 1.18;                                             // the tube's quads are a little wider than the tube
 let P = null;
 const VS = HEAD + `layout(location=0) in vec2 p; layout(location=1) in vec2 k; layout(location=2) in vec2 n; layout(location=3) in float s;
-uniform vec4 view; uniform vec4 move; out vec2 vk, vn, vp; out float vs;
-void main(){ vk=k; vn=n; vs=s; vec2 q=p*move.z+move.xy; vp=q; gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`;
+uniform vec4 view; uniform vec4 move; uniform vec4 turn; out vec2 vk, vn, vp; out float vs;
+void main(){ mat2 m=mat2(turn.xy,turn.zw); vk=k; vn=m*n; vs=s; vec2 q=m*p*move.z+move.xy; vp=q; gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`;
 const FS = HEAD + `in vec2 vk, vn, vp; in float vs; out vec4 o;
 uniform float R, t, a; uniform vec2 lit; uniform int kind, glowing; uniform vec3 c0, c1; uniform vec3 lamp;
 float h(float x){ return fract(sin(x*12.9898)*43758.5453); }
@@ -19,7 +19,7 @@ void main(){
   vec3 T=vec3(-vn.y,vn.x,0.), H=vec3(-.42,-.6,.72); H=normalize(H-T*dot(H,T)*.93);            // a window's reflection runs along the glass
   float sp=pow(max(dot(N,H),0.),110.), rim=pow(1.-z,2.);
   vec3 c=mix(c0,c1,.5+.5*sin(vs*.006+t*.8));
-  if(kind==1){ c=hue(fract(vs*.0016-t*.05)); c=mix(c,vec3(1.),.12); }                       // rainbow
+  if(kind==1){ c=hue(fract(vs*.0026-t*.06)); c=mix(c,vec3(1.),.10); }                       // rainbow
   if(kind==0||kind==1){                                                                     // neon in a glass tube
     float hot=exp(-d*d*9.), gas=.94+.06*sin(vs*.09-t*11.)*sin(vs*.031+t*5.);
     if(glowing==1){ o=vec4(c*(.55+.6*hot)*on*body*a,0.); return; }
@@ -82,41 +82,78 @@ export function calm(pts, rounds = 2) {
 }
 
 /* ---------- meshes ---------- */
-const FL = 7;
-function strip(out, pts, R, s0, wide) {
+const FL = 7; let mem = new Float32Array(1 << 14), o = 0;       // seven numbers per corner, written into one reused block
+function corner(x, y, kx, ky, nx, ny, s) { if (o + FL * 4 > mem.length) { const m = new Float32Array(mem.length * 2); m.set(mem); mem = m; } mem[o] = x; mem[o + 1] = y; mem[o + 2] = kx; mem[o + 3] = ky; mem[o + 4] = nx; mem[o + 5] = ny; mem[o + 6] = s; o += FL; }
+function again() { corner(mem[o - 7], mem[o - 6], mem[o - 5], mem[o - 4], mem[o - 3], mem[o - 2], mem[o - 1]); }
+function strip(pts, R, s0, wide, capA, capB) {
   const n = pts.length; let s = s0;
-  const add = (x, y, kx, ky, nx, ny, sd) => out.push(x, y, kx, ky, nx, ny, sd);
   for (let i = 0; i < n; i++) {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], [x, y] = pts[i];
-    let tx = b[0] - a[0], ty = b[1] - a[1]; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L; const nx = -ty, ny = tx, r = (wide ? R * wide(i / Math.max(1, n - 1), i) : R) * K;
-    if (i) s += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]);
-    if (i === 0) { const cx = x - tx * r, cy = y - ty * r; if (out.length) { const p = out.length - FL; for (let j = 0; j < FL; j++) out.push(out[p + j]); add(cx + nx * r, cy + ny * r, K, -K, nx, ny, s); } add(cx + nx * r, cy + ny * r, K, -K, nx, ny, s); add(cx - nx * r, cy - ny * r, -K, -K, nx, ny, s); }
-    add(x + nx * r, y + ny * r, K, 0, nx, ny, s); add(x - nx * r, y - ny * r, -K, 0, nx, ny, s);
-    if (i === n - 1) { const cx = x + tx * r, cy = y + ty * r; add(cx + nx * r, cy + ny * r, K, K, nx, ny, s); add(cx - nx * r, cy - ny * r, -K, K, nx, ny, s); }
+    const a = pts[i ? i - 1 : 0], b = pts[i < n - 1 ? i + 1 : i], x = pts[i][0], y = pts[i][1];
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const L = Math.sqrt(tx * tx + ty * ty) || 1; tx /= L; ty /= L; const nx = -ty, ny = tx, r = (wide ? R * wide(i, n, R) : R) * K;
+    if (i) s += Math.sqrt((x - a[0]) ** 2 + (y - a[1]) ** 2);
+    if (i === 0) {
+      const cx = capA ? x - tx * r : x, cy = capA ? y - ty * r : y, ky = capA ? -K : 0; if (o) { again(); corner(cx + nx * r, cy + ny * r, K, ky, nx, ny, s); }
+      if (capA) { corner(cx + nx * r, cy + ny * r, K, -K, nx, ny, s); corner(cx - nx * r, cy - ny * r, -K, -K, nx, ny, s); }
+    }
+    corner(x + nx * r, y + ny * r, K, 0, nx, ny, s); corner(x - nx * r, y - ny * r, -K, 0, nx, ny, s);
+    if (i === n - 1 && capB) { const cx = x + tx * r, cy = y + ty * r; corner(cx + nx * r, cy + ny * r, K, K, nx, ny, s); corner(cx - nx * r, cy - ny * r, -K, K, nx, ny, s); }
   }
   return s;
 }
-/** Turns lines into something the phone can draw at once. Returns the total length along all of them. */
-export function mesh(lines, R, { live = false, wide = null, into = null } = {}) {
-  const gl = stage.gl, out = []; let s = 0; const ends = [];
-  for (const l of lines) { if (l.length < 2) continue; s = strip(out, l, R, s, wide); ends.push(s); }
-  const m = into || { vao: gl.createVertexArray(), vbo: gl.createBuffer(), size: 0 }, data = new Float32Array(out);
-  gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
-  if (data.byteLength > m.size) { m.size = live ? data.byteLength * 2 + 4096 : data.byteLength; gl.bufferData(gl.ARRAY_BUFFER, m.size, live ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); }
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
-  for (const [i, c, o] of [[0, 2, 0], [1, 2, 8], [2, 2, 16], [3, 1, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, gl.FLOAT, false, FL * 4, o); }
-  gl.bindVertexArray(null); m.n = out.length / FL; m.R = R; m.len = s; m.ends = ends; return m;
+function shelf(size, use) {                                 // a place on the graphics chip for a mesh
+  const gl = stage.gl, m = { vao: gl.createVertexArray(), vbo: gl.createBuffer(), size }; gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo); gl.bufferData(gl.ARRAY_BUFFER, size, use);
+  for (const [i, c, at] of [[0, 2, 0], [1, 2, 8], [2, 2, 16], [3, 1, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, gl.FLOAT, false, FL * 4, at); } gl.bindVertexArray(null); return m;
+}
+/** Turns lines into something the phone can draw at once. live: it will be made again and again (give the old one as `into`). */
+export function mesh(lines, R, { live = false, wide = null, into = null, s0 = 0, capA = true, capB = true } = {}) {
+  const gl = stage.gl, ends = []; let s = s0; o = 0;
+  for (const l of lines) { if (l.length < 2) continue; s = strip(l, R, s, wide, capA, capB); ends.push(s); }
+  if (into && into.size < o * 4) { dropMesh(into); into = null; } const m = into || shelf(live ? o * 8 + 4096 : o * 4, live ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mem, 0, o); m.n = o / FL; m.R = R; m.len = s; m.ends = ends; return m;
+}
+/**
+ * The line that is being drawn right now. Shaking is smoothed out as it grows, and only its last bit is worked
+ * out again on each frame, so a long line costs no more than a short one.
+ */
+const SOFT = [[1], [2, 1], [6, 4, 1], [20, 15, 6, 1], [70, 56, 28, 8, 1]].map((w) => { const t = w[0] + 2 * w.slice(1).reduce((x, y) => x + y, 0); return w.map((v) => v / t); });
+export function growing(max = 470) {
+  const m = { m: null }, X = new Float32Array(max), Y = new Float32Array(max), SX = new Float32Array(max), SY = new Float32Array(max), D = new Float32Array(max), buf = new Float32Array((max * 2 + 8) * FL); let n = 0, set = 0, at = 0, R = 8, wide = null, s0 = 0, capA = true;
+  const soft = (i, n) => { const r = Math.min(4, i, n - 1 - i), w = SOFT[r]; let x = X[i] * w[0], y = Y[i] * w[0]; for (let k = 1; k <= r; k++) { x += (X[i - k] + X[i + k]) * w[k]; y += (Y[i - k] + Y[i + k]) * w[k]; } SX[i] = x; SY[i] = y; D[i] = i ? D[i - 1] + Math.hypot(x - SX[i - 1], y - SY[i - 1]) : s0; };
+  const put = (x, y, kx, ky, nx, ny, s) => { buf[at] = x; buf[at + 1] = y; buf[at + 2] = kx; buf[at + 3] = ky; buf[at + 4] = nx; buf[at + 5] = ny; buf[at + 6] = s; at += FL; };
+  function rows(from, to, n) {
+    for (let i = from; i < to; i++) {
+      const a = i ? i - 1 : 0, b = i < n - 1 ? i + 1 : i; let tx = SX[b] - SX[a], ty = SY[b] - SY[a]; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L; const nx = -ty, ny = tx, r = (wide ? R * wide(i, n, R) : R) * K, x = SX[i], y = SY[i], s = D[i];
+      if (i === 0 && capA) { const cx = x - tx * r, cy = y - ty * r; put(cx + nx * r, cy + ny * r, K, -K, nx, ny, s); put(cx - nx * r, cy - ny * r, -K, -K, nx, ny, s); }
+      put(x + nx * r, y + ny * r, K, 0, nx, ny, s); put(x - nx * r, y - ny * r, -K, 0, nx, ny, s);
+      if (i === n - 1) { const cx = x + tx * r, cy = y + ty * r; put(cx + nx * r, cy + ny * r, K, K, nx, ny, s); put(cx - nx * r, cy - ny * r, -K, K, nx, ny, s); }
+    }
+  }
+  let known = 0;                                            // how many smoothed points will not change any more
+  return Object.assign(m, {
+    start(radius, o2 = {}) { R = radius; wide = o2.wide || null; s0 = o2.s0 || 0; capA = o2.capA !== false; n = set = at = known = 0; },
+    add(x, y) { if (n < max - 2) { X[n] = x; Y[n] = y; n++; } }, get n() { return n; }, get full() { return n > max - 40; },
+    /** x, y: where the pen is now. */
+    mesh(x, y) {
+      const gl = stage.gl; m.m ||= shelf(buf.byteLength, gl.DYNAMIC_DRAW); let c = n; if (!c || Math.hypot(x - X[c - 1], y - Y[c - 1]) > 0.6) { X[c] = x; Y[c] = y; c++; } if (c === 1) { X[1] = X[0] + 0.6; Y[1] = Y[0]; c = 2; }
+      for (let i = known; i < c; i++) soft(i, c); known = Math.max(0, n - 5);
+      const keep = Math.max(set, n - 6 - (wide ? Math.ceil((R * 2.6) / 4) : 0)), a0 = at; if (keep > set) { rows(set, keep, 1e6); set = keep; } const fixed = at; rows(set, c, c);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.m.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, a0 * 4, buf, a0, at - a0); m.m.n = at / FL; m.m.R = R; at = fixed; return m.m;
+    },
+    /** The finished line, exactly as it was seen. */
+    points() { const p = []; for (let i = 0; i < n; i++) { soft(i, n); p.push([SX[i], SY[i]]); } return p; },
+    drop() { dropMesh(m.m); m.m = null; },
+  });
 }
 export function dropMesh(m) { if (!m) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vbo); }
 const rgb = (c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
 export const KINDS = { neon: 0, rainbow: 1, paint: 2, glitter: 3, chalk: 4 };
 /**
  * Draw a mesh. lit: how far along it shines (px); from: where the shine starts; x, y, k: move and scale it;
- * lamp: [x, y, strength] of a light held near the glass; glowing: draw only its light (inside shine()).
+ * turn: [a, b, c, d], a rotation or mirror; lamp: [x, y, strength] of a light held near the glass; glowing: draw only its light (inside shine()).
  */
-export function drawMesh(m, { kind = "neon", c0 = 0x35d6ff, c1 = c0, lit = 1e9, from = -1e9, x = 0, y = 0, k = 1, a = 1, lamp = [0, 0, 0], glowing = false, t = stage.t / 1000 } = {}) {
+export function drawMesh(m, { kind = "neon", c0 = 0x35d6ff, c1 = c0, lit = 1e9, from = -1e9, x = 0, y = 0, k = 1, a = 1, lamp = [0, 0, 0], glowing = false, t = stage.t / 1000, turn = null } = {}) {
   if (!m || !m.n) return; const gl = stage.gl; P ||= program(VS, FS); flush();
-  gl.useProgram(P.p); viewUniform(P.u.view); gl.uniform4f(P.u.move, x, y, k, 0); gl.uniform1f(P.u.R, m.R); gl.uniform1f(P.u.t, t % 1000); gl.uniform1f(P.u.a, a); gl.uniform2f(P.u.lit, lit, from);
+  gl.useProgram(P.p); viewUniform(P.u.view); gl.uniform4f(P.u.move, x, y, k, 0); if (turn) gl.uniform4f(P.u.turn, turn[0], turn[1], turn[2], turn[3]); else gl.uniform4f(P.u.turn, 1, 0, 0, 1); gl.uniform1f(P.u.R, m.R); gl.uniform1f(P.u.t, t % 1000); gl.uniform1f(P.u.a, glowing ? a * DIM : a); gl.uniform2f(P.u.lit, lit, from);
   gl.uniform1i(P.u.kind, KINDS[kind]); gl.uniform1i(P.u.glowing, glowing ? 1 : 0); gl.uniform3f(P.u.c0, ...rgb(c0)); gl.uniform3f(P.u.c1, ...rgb(c1)); gl.uniform3f(P.u.lamp, ...lamp);
   gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.n); gl.bindVertexArray(null); forget();
 }

@@ -86,7 +86,7 @@ const thing = (r, x, y, size, wait, i = 0) => { const k = size / Math.max(r.w, r
 let carried = null;
 function moveThings(dt) {
   if (ptr.down && !ui.busy) { let b = null, bd = 1e9; for (const o of things) if (o.t > 0.1) { const d = Math.hypot(o.x - ptr.gx, o.y - ptr.gy); if (d < Math.max(o.size * 0.62, 46 * near()) && d < bd) { b = o; bd = d; } } if (b) { carried = b; b.held = true; b.loose = false; b.ox = b.x - ptr.gx; b.oy = b.y - ptr.gy; sfx.pop(0.7); buzz?.(8); } }
-  if (carried && !ptr.grab) { const o = carried; carried = null; o.held = false; o.loose = true; o.vx = ptr.vx; o.vy = ptr.vy; o.vr = clamp(ptr.vx * 0.006, -9, 9); if (Math.hypot(o.vx, o.vy) > 500) sfx.swish(0.8); }
+  if (carried && !ptr.grab) { const o = carried; carried = null; o.held = false; o.loose = true; o.vx = ptr.fx; o.vy = ptr.fy; o.vr = clamp(ptr.fx * 0.006, -9, 9); if (Math.hypot(o.vx, o.vy) > 500) sfx.swish(0.8); }
   for (const o of things) {
     if (o.t < 0) { o.wait -= dt; if (o.wait <= 0) { o.t = 0; if (L.it.count > 1) sfx.ding(o.i); else sfx.pop(); burst(o.x, o.y, 10, 260, [0xffffff, L.c0], { life: 0.45, size: 2 }); } continue; }
     o.t += dt; const px = o.x;
@@ -103,7 +103,7 @@ export function frame(now, dt) {
   if (phase === "write") trace(dt); else last.on = false;
   if (phase === "done") {
     if (time - t0 > 0.55) bring();
-    if (L.held) { if (ptr.grab) { L.dx = ptr.gx - L.gx; L.dy = ptr.gy - L.gy; L.vx = ptr.vx; L.vy = ptr.vy; } else away(L.vx, L.vy); }
+    if (L.held) { if (ptr.grab) { L.dx = ptr.gx - L.gx; L.dy = ptr.gy - L.gy; } else away(ptr.fx, ptr.fy); }
     else if (time - t0 > 0.8 && ptr.on && !ui.busy && !carried) {
       const inside = (x, y, m) => Math.abs(x - L.cx) < L.w / 2 + m && Math.abs(y - L.cy) < L.h / 2 + m;
       if (ptr.down && inside(ptr.gx, ptr.gy, 26)) { L.held = true; L.gx = ptr.gx; L.gy = ptr.gy; sfx.clinkGlass(); buzz?.(10); }

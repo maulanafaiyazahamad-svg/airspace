@@ -6,11 +6,13 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 |---|---|
 | `test.js` | plays the app with a scripted hand and saves pictures |
 | `look.js` | one picture of the app after running a line of code in it, handy while designing |
+| `speed.js` | how much of a frame the app needs on a phone that is several times slower, and which part of the code takes it |
+| `tiles.js`, `brushes.js` | make the pictures of the home screen and of the brushes |
 | `track-film.js` | runs the real hand tracker on a film of a rendered hand (`art/mkvideo.py` makes the film) |
 | `montage.py` | puts pictures side by side |
 | `art/` | the objects. `kit.py` has the materials and light, `objects.py` one function per object, `shoot.py` renders them, `export.py` trims them and saves webp files. `get_models.py` fetches the free models some objects use |
 | `letters/` | makes `assets/letters.json`, the letters as pen strokes in writing order |
-| `voice/` | makes the spoken words, `hear.py` checks them with a speech recogniser |
+| `voice/` | the spoken words: `words.py` has every line, `pack.py` speaks and packs them, `hear.py` checks them with a speech recogniser |
 
 ## What they need
 

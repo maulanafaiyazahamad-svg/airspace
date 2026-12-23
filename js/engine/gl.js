@@ -28,18 +28,19 @@ export { HEAD, FULL };
 /* ---------- start ---------- */
 const MAX = 3000, WORDS = 5;                       // quads per batch; x y u v colour
 const mem = new ArrayBuffer(MAX * 4 * WORDS * 4), F = new Float32Array(mem), U = new Uint32Array(mem);
-let vao, vbo, spr, blurP, camP, n = 0, gain = 1, tex = null, white, dot, noTex, bound = null, target = null;
+let vao, vbo, spr, blurP, camP, layP, n = 0, tex = null, white, dot, noTex, bound = null, target = null;
 export function openStage() {
   if (gl) return gl;
   gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", desynchronized: false });
   if (!gl) throw new Error("webgl2");
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); });
   canvas.addEventListener("webglcontextrestored", () => location.replace(location.pathname + "?u=" + Date.now()));
-  spr = program(VS, HEAD + `in vec2 uv; in vec4 col; uniform sampler2D s; uniform float g; out vec4 o; void main(){ o=texture(s,uv)*col*g; }`);
+  spr = program(VS, HEAD + `in vec2 uv; in vec4 col; uniform sampler2D s; out vec4 o; void main(){ o=texture(s,uv)*col; }`);
   blurP = program(FULL, HEAD + `in vec2 uv; uniform sampler2D s; uniform vec2 px; uniform float up; out vec4 o; void main(){
     vec4 c; if(up<.5){ c=texture(s,uv)*4.; c+=texture(s,uv+px)+texture(s,uv-px)+texture(s,uv+vec2(px.x,-px.y))+texture(s,uv+vec2(-px.x,px.y)); o=c/8.; }
     else { c=texture(s,uv+vec2(-2.*px.x,0.))+texture(s,uv+vec2(2.*px.x,0.))+texture(s,uv+vec2(0.,2.*px.y))+texture(s,uv+vec2(0.,-2.*px.y));
       c+=2.*(texture(s,uv+px)+texture(s,uv-px)+texture(s,uv+vec2(px.x,-px.y))+texture(s,uv+vec2(-px.x,px.y))); o=c/12.*up; } }`);
+  layP = program(FULL, HEAD + `in vec2 uv; uniform sampler2D s; uniform float g; out vec4 o; void main(){ vec3 c=texture(s,vec2(uv.x,1.-uv.y)).rgb*g; float m=max(c.r,max(c.g,c.b)); o=vec4(m>.001?c*(1.-exp(-m))/m:c,0.); }`);
   // the camera's own pixels, inside capsules laid along finger bones: a = one bone (x0 y0 x1 y1), r = radii
   camP = program(HEAD + `uniform vec4 view, a, cam; uniform vec3 r; out vec2 q; out vec2 uv;
     void main(){ vec2 d=a.zw-a.xy; float L=max(length(d),.001); d/=L; vec2 m=vec2(-d.y,d.x); float R=max(r.x,r.y)+r.z;
@@ -103,7 +104,7 @@ export function clearText() { words.forEach(drop); words.clear(); }
 export function flush() {
   if (!n) return;
   const vw = target ? target.vw : W, vh = target ? target.vh : H, f = target ? 1 : -1;
-  gl.useProgram(spr.p); gl.uniform4f(spr.u.view, 2 / vw, (2 * f) / vh, -1, -f); gl.uniform1f(spr.u.g, gain);
+  gl.useProgram(spr.p); gl.uniform4f(spr.u.view, 2 / vw, (2 * f) / vh, -1, -f);
   if (bound !== tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); bound = tex; }
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, F, 0, n * 4 * WORDS);
@@ -132,7 +133,7 @@ export function quad(r, x0, y0, x1, y1, x2, y2, x3, y3, a = 1, rgb = 0xffffff, l
   const c = colour(rgb, a, light), o = n * 4 * WORDS;
   vertex(o, x0, y0, u0, v0, c); vertex(o + 5, x1, y1, u1, v0, c); vertex(o + 10, x2, y2, u0, v1, c); vertex(o + 15, x3, y3, u1, v1, c); n++;
 }
-export const glow = (x, y, r, rgb, a = 1) => draw(dot, x, y, r * 2, r * 2, 0, a, rgb, 1);
+export const glow = (x, y, r, rgb, a = 1) => draw(dot, x, y, r * 2, r * 2, 0, target?.light ? a * DIM : a, rgb, 1);
 export const shade = (x, y, rx, ry, a = 0.4) => draw(dot, x, y, rx * 2, ry * 2, 0, a, 0, 0);
 export function line(x0, y0, x1, y1, w, a = 1, rgb = 0xffffff, light = 0, r = white) {
   const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = (-dy / L) * w * 0.5, ny = (dx / L) * w * 0.5;
@@ -183,8 +184,11 @@ export function into(s, clear = false) {
   if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
 }
 function pass(p, src) { gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); bound = src.t; gl.bindVertexArray(noTex); }
-/** Lay a whole surface over the screen. strength may be above 1; light = 1 adds it as light. */
-export function lay(s, strength = 1, light = 0) { flush(); gain = strength; draw(s, W / 2, H / 2, W, H, 0, 1, 0xffffff, light); flush(); gain = 1; }
+/** Lay a whole surface over the screen. */
+export function lay(s, a = 1) { draw(s, W / 2, H / 2, W, H, 0, a); }
+/** Lay a surface over the screen as light. Much light in one place gets bright but keeps its colour. */
+export function layLight(s, strength = 1) { flush(); pass(layP, s); gl.uniform1f(layP.u.g, strength / DIM); gl.drawArrays(gl.TRIANGLES, 0, 3); forget(); }
+export const DIM = 0.42;                            // light is drawn this much darker into a surface, so that overlapping light has room
 /** Spreads the light of chain[0]: halved again and again, then added back up, so it is bright near the source and reaches far. */
 export function soften(chain, far = 1) {
   flush(); gl.disable(gl.BLEND);
@@ -193,14 +197,14 @@ export function soften(chain, far = 1) {
   for (let i = chain.length - 1; i > 0; i--) { into(chain[i - 1]); pass(blurP, chain[i]); gl.uniform2f(blurP.u.px, 0.6 / chain[i].w, 0.6 / chain[i].h); gl.uniform1f(blurP.u.up, far); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); into(null); forget();
 }
-export function chain(div = 5, steps = 3 + quality.bloom) { const c = []; for (let i = 0, d = div; i < steps; i++, d *= 2) c.push(surface(Math.max(8, Math.round(W / d)), Math.max(8, Math.round(H / d)))); return c; }
+export function chain(div = 5, steps = 3 + quality.bloom) { const c = []; for (let i = 0, d = div; i < steps; i++, d *= 2) { const s = surface(Math.max(8, Math.round(W / d)), Math.max(8, Math.round(H / d))); s.light = true; c.push(s); } return c; }
 
 /* ---------- glow: whatever fn draws, shines ---------- */
 let glowBuf = null, glowKey = "";
 export function shine(fn, strength = 1.5) {
   const key = W + "x" + H + "x" + quality.bloom;
   if (!glowBuf || glowKey !== key) { glowBuf?.forEach(dropSurface); glowBuf = chain(); glowKey = key; }
-  into(glowBuf[0], true); fn(); soften(glowBuf, 0.8); lay(glowBuf[0], strength, 1);
+  into(glowBuf[0], true); fn(); soften(glowBuf, 0.8); layLight(glowBuf[0], strength);
 }
 
 /* ---------- the player's fingers in front of things ---------- */

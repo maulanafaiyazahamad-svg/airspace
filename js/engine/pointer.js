@@ -9,11 +9,13 @@ export const ptr = {
   on: false, pts: P, seen: 0,              // seen: seconds since the hand came
   x: 0, y: 0,                              // tip of the first finger
   gx: 0, gy: 0, vx: 0, vy: 0,              // where the hand grabs, and how fast that moves (px/s)
+  fx: 0, fy: 0,                            // how fast something flies when the hand lets go of it now
   cx: 0, cy: 0, cvx: 0, cvy: 0,            // middle of the palm
   size: 100,                               // wrist to middle knuckle, px
   angle: -Math.PI / 2,                     // where the fingers point
   sign: "none", pinch: 0, open: 2,
   grab: false, down: false, up: false,     // down / up are true for one frame
+  fist: false,
   tipV: 0,                                 // speed of the fingertip
   key: false,
 };
@@ -46,14 +48,17 @@ export function track(now, dt) {
   ptr.sign = hand.sign; ptr.pinch = hand.pinch; ptr.open = hand.open;
 
   // grab: a pinch, or the whole hand closed
-  const fist = hand.sign === "fist" && hand.open < 1.36, want = hand.pinched || fist;
+  const fist = hand.sign === "fist" && hand.open < 1.36, want = hand.pinched || fist; ptr.fist = fist;
   if (want === ptr.grab) grabN = 0;
   else if (hand.pinched || ++grabN * dt > 0.05) { ptr.grab = want; ptr[want ? "down" : "up"] = true; grabN = 0; }
-  const fistK = fist && !hand.pinched ? 1 : 0; ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
+  // a closed hand also counts as pinched, so the fist decides
+  const fistK = fist ? 1 : 0; ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
   const px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4;
   ptr.gx = px + (kx - px) * ptr._f; ptr.gy = py + (ky - py) * ptr._f;
   trail.push(now, ptr.gx, ptr.gy); while (trail.length > 6 && now - trail[0] > 90) trail.splice(0, 3);
   const span = (now - trail[0]) / 1000; if (span > 0.02) { ptr.vx = (ptr.gx - trail[1]) / span; ptr.vy = (ptr.gy - trail[2]) / span; } else ptr.vx = ptr.vy = 0;
+  // a throw: the hand opens a little after its fastest moment, so the fastest moment is remembered for a while
+  const fade = Math.exp(-dt / 0.16); ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
   return ptr;
 }
 

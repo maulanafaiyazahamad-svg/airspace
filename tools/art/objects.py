@@ -297,3 +297,42 @@ def shatkon():
 @obj
 def tribhuj():
     q=[(.52*math.cos(pi/2+i*2*pi/3),.52*math.sin(pi/2+i*2*pi/3)) for i in range(3)]; P=[mesh([(x,-.09,z) for x,z in q]+[(x,.09,z) for x,z in q],[(0,1,2),(5,4,3)]+[(i,3+i,3+(i+1)%3,(i+1)%3) for i in range(3)],M(0xff8a00,.12,coat=.9),smooth=False,bevel=.03),tube([(x*1.08,-.03,z*1.08) for x,z in q],.045,GOLD(),closed=True,kind='POLY')]; join(P).rotation_euler=(0,0,.3); return .1
+
+# ---- small things to draw with ----
+@obj
+def dil():
+    n=96; rings=18; vs=[]; fs=[]; t=[2*pi*i/n for i in range(n)]; X=[16*math.sin(a)**3/34 for a in t]; Z=[(13*math.cos(a)-5*math.cos(2*a)-2*math.cos(3*a)-math.cos(4*a)+2.5)/34 for a in t]
+    for side in (1,-1):
+        for j in range(rings+1):
+            r=math.sin(j/rings*pi/2); y=.23*math.cos(j/rings*pi/2)**.85
+            for i in range(n): vs.append((X[i]*r,-side*y,Z[i]*r))
+    for s in (0,1):
+        b=s*(rings+1)*n
+        for j in range(rings):
+            for i in range(n): k=(i+1)%n; q=(b+j*n+i,b+(j+1)*n+i,b+(j+1)*n+k,b+j*n+k); fs.append(q if s==0 else q[::-1])
+    o=mesh(vs,fs,M(0xf0103c,.12,sss=.15,coat=1)); o.rotation_euler=(.1,0,-.25); return .2
+@obj
+def tara():
+    vs=[(0,-.17,0),(0,.17,0)]; fs=[]
+    for i in range(10): r=.5 if i%2==0 else .235; a=pi/2+i*pi/5; vs.append((math.cos(a)*r,0,math.sin(a)*r))
+    for i in range(10): k=(i+1)%10; fs+=[(0,2+i,2+k),(1,2+k,2+i)]
+    o=mesh(vs,fs,M(0xffc21a,.16,metal=.85,coat=1),smooth=False) if 'smooth' in mesh.__code__.co_varnames else mesh(vs,fs,M(0xffc21a,.16,metal=.85,coat=1)); b=o.modifiers.new('b','BEVEL'); b.width=.022; b.segments=3; o.rotation_euler=(.12,0,-.3); return .2
+def pom(cols,white=False):
+    P=[]; ms=[M(c,.6,sss=.25) for c in cols]
+    for k in range(8):
+        u=k/7; n=int(19-u*10); L=.46-.33*u
+        for j in range(n): P.append(petal(L*(1+.1*math.sin(j*5.1+k)),.15-.05*u,.32,.35+.5*u,ms[(j+k)%len(ms)],(0,0,.035*k),(0,-.12-u*1.05,j*2*pi/n+k*.37)))
+    e=join(P); e.rotation_euler=(1.35,0,0); return .1
+@obj
+def genda(): return pom((0xff7a00,0xff8f12,0xff6a00))
+@obj
+def genda2(): return pom((0xffc400,0xffd02a,0xffb600))
+@obj
+def mogra():
+    P=[]; m=M(0xfffdf6,.45,sss=.3); g=M(0xe9e27a,.5)
+    for k,(n,L,W,t) in enumerate(((8,.46,.2,-.02),(8,.38,.18,-.28),(6,.26,.14,-.7),(4,.17,.1,-1.05))):
+        for j in range(n): P.append(petal(L,W,.18,.3+.15*k,m,(0,0,k*.03),(0,t,j*2*pi/n+k*.42)))
+    P.append(ball(.05,(0,0,.14),g)); e=join(P); e.rotation_euler=(1.3,0,0); return .1
+@obj
+def patta():
+    e=petal(.9,.32,.1,.15,LEAF(0x2f9e3c),(-.45,0,0),(0,0,0)); e.rotation_euler=(1.45,0,.0); return .1

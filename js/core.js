@@ -61,7 +61,7 @@ setInterval(() => {
   light.boost = light.level < 0.33;
   // a dark room: switch the back camera's torch on by itself (unless the user switched it off)
   if (light.level < 0.2 && !light.torch && light.canTorch && view.facing === "environment" && light.userTorch !== false) setTorch(true);
-}, 700);
+}, 1400);
 // a brightened copy of the frame for the tracker when the room is dim
 const lift = document.createElement("canvas"), lctx = lift.getContext("2d");
 function trackerInput() {

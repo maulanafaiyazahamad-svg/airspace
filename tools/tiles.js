@@ -1,0 +1,57 @@
+// Makes the pictures of the home screen with the app's own light and objects: node tools/tiles.js [id ...]
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process"), { ROOT, serve, launch } = require("./lib.js");
+const WIDE = [560, 295], SMALL = [272, 283], OUT = path.join(ROOT, "assets/tiles"), only = process.argv.slice(2);
+// each scene gets the tools of `K` (see below) and draws once
+const SCENES = {
+  abc: [WIDE, "#1556c8", "#050d26", (K) => { K.letter("A", 118, 128, 168, 0x18d2ff, 0x3b82ff); K.letter("B", 268, 128, 168, 0xff2f7d, 0xff7438); K.letter("C", 412, 128, 168, 0x36ff8e, 0x10d8c8); K.thing("apple", 492, 214, 118); }],
+  swar: [SMALL, "#b01060", "#22041a", (K) => { K.letter("अ", 128, 112, 146, 0xff4fb8, 0xff7438); K.thing("anar", 218, 206, 92); }],
+  vyanjan: [SMALL, "#5a24c8", "#100528", (K) => { K.letter("क", 124, 112, 140, 0xa66bff, 0xff4fd2); K.thing("kamal", 210, 214, 108); }],
+  ginti: [SMALL, "#c06408", "#201003", (K) => { K.letter("1", 52, 104, 128, 0xffe14a, 0xff7a18); K.letter("2", 128, 104, 128, 0xffc31c, 0xff7a18); K.letter("3", 212, 104, 128, 0xff8a1a, 0xff4438); K.thing("mango", 150, 214, 66); K.thing("mango", 196, 222, 66); K.thing("mango", 240, 212, 66); }],
+  small: [SMALL, "#0a8f6c", "#021a14", (K) => { K.letter("a", 48, 136, 58, 0x36ff8e, 0x10d8c8); K.letter("b", 136, 114, 108, 0xffe14a, 0x36ff8e); K.letter("c", 221, 136, 58, 0x4df0ff, 0x3b82ff); K.thing("ball", 214, 222, 74); }],
+  drawing: [WIDE, "#7a1fb8", "#120322", (K) => { K.garland(K.wave(-10, 575, 52, 13, 3.2), 26); const h = K.bend(K.heart(214, 130, 78), 14); K.line(h, 11, "neon", 0xff2b4e, 0xff2f9a); K.line(K.wave(330, 575, 148, 34, 1.7), 11, "rainbow", 0xffffff, 0xffffff); K.hand(330, 150, 250); K.spark(330, 150, 0xffffff); }],
+  design: [WIDE, "#0b5a78", "#020910", (K) => { const p = (f, n = 50) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+    const flower = (cx, cy, z, a1, a2, b1, b2, c1, c2) => { for (let i = 0; i < 8; i++) for (const s of [1, -1]) { const a = (i / 8) * 6.2832, c = Math.cos(a), d = Math.sin(a), m = (x, y) => [cx + (x * c - y * s * d) * z, cy + (x * d + y * s * c) * z]; K.line(p((u) => m((95 + 22 * Math.sin(u * 6.283)) * Math.cos(u * 0.3927), (95 + 22 * Math.sin(u * 6.283)) * Math.sin(u * 0.3927))), 5.8 * z, "neon", a1, a2); K.line(p((u) => m((28 + 42 * Math.sin(u * 3.1416)) * Math.cos(u * 0.785), (28 + 42 * Math.sin(u * 3.1416)) * Math.sin(u * 0.785))), 5.4 * z, "neon", b1, b2); K.line(p((u) => m(66 + u * 68, 22 * Math.sin(u * 3.1416))), 5 * z, "neon", c1, c2); } };
+    flower(280, 138, 0.84, 0xff4fb8, 0xffd21f, 0x21d4ff, 0x3b82ff, 0x2dea6b, 0xffe14a); flower(70, 78, 0.44, 0xff7438, 0xff2f7d, 0xffe14a, 0xff7a18, 0xff4fd2, 0xa66bff); flower(492, 84, 0.46, 0x21d4ff, 0x36ff8e, 0xff4fd2, 0xa66bff, 0x3b82ff, 0x21d4ff); }],
+  robot: [SMALL, "#12607a", "#02080d", (K) => { K.glow(136, 120, 130, 0x21d4ff, 0.55); K.thing("robot", 136, 142, 262, false); for (let i = 0; i < 26; i++) K.spark(136 + Math.cos(i * 2.4) * (70 + i * 3), 130 + Math.sin(i * 2.4) * (60 + i * 3), i % 2 ? 0x9fe8ff : 0xffd58a, 0.16 + (i % 4) * 0.05); }],
+};
+(async () => {
+  const srv = await serve();
+  const b = await launch(); fs.mkdirSync(OUT, { recursive: true });
+  for (const [id, [[w, h], c0, c1, fn]] of Object.entries(SCENES)) {
+    if (only.length && !only.includes(id)) continue;
+    const p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 })).newPage(); p.on("pageerror", (e) => console.log(id, "ERR", String(e.stack || e).split("\n").slice(0, 3).join(" | ")));
+    await p.addInitScript(() => { window.__demo = true; localStorage.setItem("shahzad.quality", "4"); }); await p.goto(srv.url + "?u=1"); await p.waitForTimeout(300);
+    await p.addStyleTag({ content: `body>*:not(#stage){display:none!important} #stage{display:block!important} html,body{background:radial-gradient(120% 95% at 50% 34%, ${c0}, ${c1} 78%)!important}` });
+    await p.evaluate(async (src) => {
+      const g = await import("/js/engine/gl.js"), ink = await import("/js/engine/ink.js"), as = await import("/js/engine/assets.js"), core = await import("/js/core.js"); g.openStage(); g.canvas.hidden = false; g.fit(); const L = await as.json("letters.json"), todo = [], pics = {}, W = g.stage.W, H = g.stage.H;
+      const need = (n, dir = "things") => (pics[n] ||= null, as.picture(`${dir}/${n}.webp`).then((r) => (pics[n] = r))), wait = [];
+      const lines = [], K = {
+        letter(k, x, y, size, a, b2) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const S = L[k].map((s) => { const p = []; for (let i = 0; i < s.length; i += 2) p.push([s[i], s[i + 1]]); return p; }); S.flat().forEach(([X, Y]) => { x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }); const z = size / Math.max(y1 - y0, (x1 - x0) * 0.8), R = size * 0.058; S.forEach((s) => K.line(ink.calm(ink.even(ink.curve(s.map(([X, Y]) => [x + (X - (x0 + x1) / 2) * z, y + (Y - (y0 + y1) / 2) * z])), 3), 3), R, "neon", a, b2)); },
+        line(p, R, kind, a, b2) { const m = ink.mesh([p], R); lines.push([m, { kind, c0: a, c1: b2, t: 1.7 }]); todo.push(["line", lines.length - 1]); },
+        thing(n, x, y, s, sh = true) { wait.push(need(n)); todo.push(["thing", n, x, y, s, sh]); }, hand(x, y, s) { wait.push(need("point", "hand")); todo.push(["hand", x, y, s]); },
+        garland(p, s) { ["genda", "genda2", "mogra"].forEach((n) => wait.push(need(n))); todo.push(["garland", ink.even(p, s * 0.82), s]); }, spark(x, y, c, k = 1) { todo.push(["spark", x, y, c, k]); }, glow(x, y, r, c, a) { todo.push(["glow", x, y, r, c, a]); },
+        bend: (p, r) => ink.bend(ink.even(p, 14), r), wave: (a, b2, y, h2, n) => Array.from({ length: 90 }, (_, i) => { const u = i / 89; return [a + (b2 - a) * u, y + Math.sin(u * n * 6.283) * h2]; }), heart: (x, y, r) => Array.from({ length: 100 }, (_, i) => { const t = (i / 99) * 6.2832; return [x + r * Math.sin(t) ** 3, y - (r * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) / 16]; }),
+      };
+      new Function("K", `(${src})(K)`)(K); await Promise.all(wait);
+      g.begin(1700); g.stage.dim = 0;
+      for (const [k, ...a] of todo) if (k === "glow") g.glow(...a);
+      for (const [k, ...a] of todo) if (k === "line") ink.drawMesh(...lines[a[0]]);
+      if (lines.length) g.shine(() => { for (const [m, o] of lines) ink.drawMesh(m, { ...o, glowing: true }); }, 1.25);
+      for (const [k, ...a] of todo) {
+        if (k === "thing") { const [n, x, y, s, sh] = a, r = pics[n], z = s / Math.max(r.w, r.h); if (sh) g.shade(x, y + r.h * z * 0.5, r.w * z * 0.62, s * 0.13, 0.55); g.draw(r, x, y, r.w * z, r.h * z); }
+        if (k === "garland") a[0].forEach(([x, y], i) => { const r = pics[["genda", "genda2", "genda", "mogra"][i % 4]], z = a[1] / r.w; g.shade(x + 1, y + 6, a[1] * 0.6, a[1] * 0.55, 0.4); g.draw(r, x, y, r.w * z, r.h * z, i * 1.3); });
+        if (k === "hand") { const r = pics.point, z = a[2] / r.h, tx = (0.437 * 600 - 199) / 193, ty = (0.0883 * 600 - 32) / 399; g.draw(r, a[0] + (0.5 - tx) * r.w * z, a[1] + (0.5 - ty) * r.h * z, r.w * z, r.h * z); }
+        if (k === "spark") { const [x, y, c, z] = a; g.glow(x, y, 34 * z, c, 0.8); g.glow(x, y, 11 * z, 0xffffff, 1); for (const q of [0.5, 2.1]) g.draw(g.pic.dot, x, y, 150 * z, 5 * z, q, 0.9, 0xffffff, 1); }
+      }
+      g.end();
+    }, fn.toString());
+    const png = path.join(require("os").tmpdir(), id + ".png"); await p.screenshot({ path: png }); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", png, "-quality", "80", path.join(OUT, id + ".webp")]); await p.context().close();
+  }
+  if (!only.length || only.includes("kb")) {               // the keyboard's picture is the real keyboard
+    const [w, h] = SMALL, p = await (await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, permissions: ["camera"] })).newPage(); await p.addInitScript(() => { window.__demo = true; }); await p.goto(srv.url + "?u=1");
+    await p.evaluate(() => document.querySelector("[data-go=kb]").click()); await p.waitForTimeout(2600); await p.addStyleTag({ content: "#cam,#bar,#fx,#loading,#err{visibility:hidden!important} html,body{background:radial-gradient(110% 60% at 50% 60%, #0d7a4e, #020c08 80%)!important}" }); await p.waitForTimeout(200);
+    const r = await p.evaluate(() => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; document.querySelectorAll("#kbMode .key").forEach((k) => { const q = k.getBoundingClientRect(); if (!q.width) return; a = Math.min(a, q.left); b = Math.min(b, q.top); c = Math.max(c, q.right); d = Math.max(d, q.bottom); }); return [a, b, c, d]; });
+    const H = ((r[2] - r[0] + 16) * h) / w, png = path.join(require("os").tmpdir(), "kb.png"); await p.screenshot({ path: png, clip: { x: r[0] - 8, y: Math.max(0, (r[1] + r[3]) / 2 - H * 0.44), width: r[2] - r[0] + 16, height: H } }); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", png, "-vf", `scale=${w * 2}:-1:flags=lanczos`, "-quality", "80", path.join(OUT, "kb.webp")]);
+  }
+  await b.close(); srv.close();
+})().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

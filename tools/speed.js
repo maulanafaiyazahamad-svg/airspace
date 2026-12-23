@@ -1,0 +1,15 @@
+// How much of a frame does the app's own code take on a slow phone? node tools/speed.js <go id> [slowdown] [level] [code to run first]
+const { serve, launch, room } = require("./lib.js"), fs = require("fs"), path = require("path"); const [,, go = "abc", slow = "6", level = "0", code = ""] = process.argv;
+(async () => {
+  const s = await serve(), b = await launch(room()), p = await (await b.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 1, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).split("\n").slice(0, 3).join(" | ")));
+  const src = fs.readFileSync(path.join(__dirname, "test.js"), "utf8"), kit = src.slice(src.indexOf("const OPEN ="), src.indexOf("/* ---------- running")), drv = eval(`(() => { ${kit}; return "(" + handDriver + ")(" + JSON.stringify(POSES) + "," + JSON.stringify(ANCHOR) + ")"; })()`);
+  await p.addInitScript(drv); await p.addInitScript((l) => localStorage.setItem("shahzad.quality", l), level); await p.goto(s.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go); await p.waitForFunction(() => window.shahzad.game || !document.getElementById("bar").hidden); await p.waitForTimeout(1200);
+  if (code) await p.evaluate(`(async () => { const G = window.shahzad.game, wait = (ms) => new Promise((k) => setTimeout(k, ms)); ${code} })()`);
+  const cdp = await p.context().newCDPSession(p); await cdp.send("Emulation.setCPUThrottlingRate", { rate: +slow }); await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+  await p.evaluate(() => { let i = 0; window.__wob = setInterval(() => { i += 0.4; window.__show("point", 180 + Math.sin(i * 0.23) * 90, 330 + Math.cos(i * 0.3) * 90); }, 60); let n = 0; const f = () => { n++; window.__n = n; requestAnimationFrame(f); }; f(); });
+  await p.waitForTimeout(600); const n0 = await p.evaluate(() => window.__n); await cdp.send("Profiler.start"); await p.waitForTimeout(4000); const { profile } = await cdp.send("Profiler.stop"), n1 = await p.evaluate(() => window.__n);
+  const self = new Map(), at = new Map(profile.nodes.map((n) => [n.id, n])); let all = 0; profile.samples.forEach((id, i) => { const d = (profile.timeDeltas[i] || 0) / 1000, c = at.get(id).callFrame, k = c.functionName + " " + c.url.split("/").pop() + ":" + (c.lineNumber + 1); if (/^\((idle|program)\)/.test(c.functionName)) { if (c.functionName === "(program)") self.set("(browser itself)", (self.get("(browser itself)") || 0) + d); return; } all += d; self.set(k, (self.get(k) || 0) + d); });
+  const N = n1 - n0; console.log(`${go}, ${slow}x slower, level ${level}: ${(N / 4).toFixed(0)} frames a second, our code takes ${(all / N).toFixed(1)} ms of each frame`);
+  for (const [k, v] of [...self].sort((x, y) => y[1] - x[1]).slice(0, 14)) console.log("  ", (v / N).toFixed(2), "ms ", k);
+  await b.close(); s.close();
+})().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

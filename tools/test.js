@@ -219,4 +219,24 @@ test("likho: numbers bring things to count", "ginti", async (app) => {
   check((await game(app)).things.length === 3, "there are not three things");
 });
 
+/* ---------- drawing ---------- */
+const ringAt = (cx, cy, r) => Array.from({ length: 27 }, (_, i) => { const a = -1.4 + (i / 25) * Math.PI * 2, w = r * (1 + 0.07 * Math.sin(i * 1.3)); return [cx + Math.cos(a) * w * 1.06, cy + Math.sin(a) * w]; });
+async function drawLine(app, path, ms = 50) { await app.show("point", ...path[0]); await app.wait(160); for (const p of path.slice(1)) await app.glide(...p, ms); await app.show("open", ...path[path.length - 1]); await app.wait(700); }
+test("drawing: a rough ring turns perfect, can be thrown away and brought back", "drawing", async (app) => {
+  await drawLine(app, ringAt(200, 420, 95)); await app.shot("ring"); let d = await game(app); check(d.strokes.length === 1, "one line expected, found " + d.strokes.length);
+  const [a, b, c, e] = d.strokes[0].box; check(Math.abs(c - a - (e - b)) < 6, `not round: ${c - a} x ${e - b}`);
+  await app.show(null); await app.wait(900); check((await game(app)).strokes.length === 1, "the line did not stay");
+  await app.show("hover", a, (b + e) / 2); await app.wait(250); await app.show("pinch", a, (b + e) / 2); await app.wait(200); check((await game(app)).held, "the pinch did not pick it up"); await app.glide(a + 90, 380, 300); await app.wait(350); await app.show("hover", a + 90, 380); await app.wait(300); await app.shot("moved");
+  d = await game(app); check(d.strokes.length === 1 && d.strokes[0].box[0] > a + 50, "it did not move to the new place");
+  await app.show("pinch", d.strokes[0].box[0], (d.strokes[0].box[1] + d.strokes[0].box[3]) / 2); await app.wait(200); await app.glide(380, 250, 130); await app.show("hover", 390, 240); await app.wait(150); await app.shot("thrown"); await app.wait(300);
+  check((await game(app)).strokes.length === 0, "throwing it did not remove it"); await app.page.click("[data-t=undo]"); await app.wait(200); check((await game(app)).strokes.length === 1, "undo did not bring it back");
+});
+test("drawing: colours in the air, rubbing out, waving clears", "drawing", async (app) => {
+  const at = await app.page.evaluate(() => { const r = document.querySelectorAll(".dot")[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await app.show("point", ...at); await app.until(() => window.shahzad.game.debug().colour === 0xff2b4e, null, "holding the finger on red did not choose it");
+  await drawLine(app, [[90, 560], [130, 500], [170, 560], [210, 500], [250, 560], [290, 500], [330, 560]], 110); await app.shot("zigzag"); check((await game(app)).strokes.length === 1, "no line");
+  await app.page.click("[data-t=rub]"); await app.show("point", 210, 440); await app.wait(150); await app.glide(210, 515, 400); await app.show("open", 210, 640); await app.wait(400); await app.shot("rubbed"); const left = (await game(app)).strokes; check(left.length === 2, `rubbing out the middle should leave two pieces, not ${left.length}`);
+  await app.show("open", 120, 600); await app.wait(150); for (const x of [320, 100, 320, 100, 320]) await app.glide(x, 600, 170); await app.wait(300); await app.shot("waved"); check((await game(app)).strokes.length === 0, "waving did not clear it");
+});
+
 main();
