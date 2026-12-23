@@ -2,39 +2,24 @@
 // catches light, stroke by stroke, in the order children learn. A finished letter stays exactly where it
 // is until it is thrown away or wiped off; then the next one comes. Nothing here can go wrong or be lost.
 import { stage, begin, end, shine, glow, draw, pic, room, flush, fingers, drop } from "../engine/gl.js";
-import { mesh, drawMesh, dropMesh, even, calm, curve } from "../engine/ink.js";
+import { mesh, drawMesh, dropMesh } from "../engine/ink.js";
 import { ptr, holding, near } from "../engine/pointer.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK } from "../engine/parts.js";
-import { json, picture } from "../engine/assets.js";
+import { picture } from "../engine/assets.js";
 import { el, ui, hud, layoutChanged } from "../engine/ui.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
 import { SETS } from "./words.js";
+import { COLOURS, loadGlyphs, fitted } from "./glyphs.js";
 
-const COLOURS = [[0x18d2ff, 0x3b82ff], [0xff2f7d, 0xff7438], [0x36ff8e, 0x10d8c8], [0xffc31c, 0xff7a18], [0xa66bff, 0xff4fd2], [0xff4438, 0xff2f9a], [0x4df0ff, 0x36ff8e], [0xffe14a, 0xffa01e]];
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-let glyphs = null, set = null, setName = "", at = 0, L = null, phase = "", t0 = 0, time = 0, idle = 0, moved = 0, helped = false, hintPic = null, hintAt = null, things = [], pics = new Map(), strip = null, nextBtn = null, doneSet = new Set(), alive = false, last = { x: 0, y: 0, on: false }, streak = 0;
+let set = null, setName = "", at = 0, L = null, phase = "", t0 = 0, time = 0, idle = 0, moved = 0, helped = false, hintPic = null, hintAt = null, things = [], pics = new Map(), strip = null, nextBtn = null, doneSet = new Set(), alive = false, last = { x: 0, y: 0, on: false }, streak = 0;
 
 /* ---------- building a letter ---------- */
-function shape(keys) {                                      // letters side by side, as lines of points
-  const out = []; let x = 0;
-  for (const k of keys) {
-    const g = glyphs[k].map((s) => { const p = []; for (let i = 0; i < s.length; i += 2) p.push([s[i], s[i + 1]]); return p; }); let a = 1e9, b = -1e9;
-    for (const s of g) for (const p of s) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); }
-    for (const s of g) out.push(s.map((p) => [p[0] - a + x, p[1]])); x += b - a + 26;
-  }
-  return out;
-}
 function build(i) {
-  free(); at = (i + set.items.length) % set.items.length; const it = set.items[at], raw = shape(it.keys), W = stage.W, H = stage.H;
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of raw) for (const [x, y] of s) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const bw = Math.min(W * 0.72, 460), bh = Math.min(H * 0.40, 470), k = Math.min(bw / Math.max(x1 - x0, 20), bh / Math.max(y1 - y0, 20), (bh / 100) * 1.2), R = clamp(5.2 * k, 9, 20), cx = W / 2, cy = H * 0.385;
-  const ox = cx - ((x0 + x1) / 2) * k, oy = cy - ((y0 + y1) / 2) * k, [c0, c1] = COLOURS[at % COLOURS.length];
-  L = { it, R, cx, cy, w: (x1 - x0) * k, h: (y1 - y0) * k, c0, c1, dx: 0, dy: 0, vx: 0, vy: 0, held: false, a: 0, n: 0, flash: 0, strokes: raw.map((s) => {
-    let p = s.map(([x, y]) => [ox + x * k, oy + y * k]); const dot = p.length === 1; if (dot) p = [p[0], [p[0][0] + 0.5, p[0][1]]]; else p = calm(even(curve(p), 5), Math.round(2 * (R * 0.8 / 5) ** 2));
-    return line(p, dot, R);
-  }) };
+  free(); at = (i + set.items.length) % set.items.length; const it = set.items[at], W = stage.W, H = stage.H, cx = W / 2, cy = H * 0.385, f = fitted(it.keys, Math.min(W * 0.72, 460), Math.min(H * 0.40, 470), cx, cy), [c0, c1] = COLOURS[at % COLOURS.length];
+  L = { it, R: f.R, cx, cy, w: f.w, h: f.h, c0, c1, dx: 0, dy: 0, vx: 0, vy: 0, held: false, a: 0, n: 0, flash: 0, strokes: f.strokes.map((s) => line(s.p, s.dot, f.R)) };
   phase = "in"; t0 = time; idle = 0; moved = 0; things = []; paintStrip(); nextBtn.classList.remove("show");
   want(it); want(set.items[(at + 1) % set.items.length]);
 }
@@ -161,7 +146,7 @@ export async function open(opt) {
   nextBtn = el("button.round.next", { air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });
   loadVoice(set.voice); loadVoice("wah");
   if (!hintPic || !hintPic.t) { picture("hand/point.webp").then((r) => { if (alive) hintPic = r; else drop(r); }).catch(() => {}); hintAt = [(0.437 * 600 - 199) / 193, (0.0883 * 600 - 32) / 399]; }
-  glyphs ||= await json("letters.json"); if (!alive) return;
+  await loadGlyphs(); if (!alive) return;
   let first = 0; while (first < set.items.length - 1 && doneSet.has(first)) first++; if (doneSet.size >= set.items.length) first = 0;
   build(first);
 }

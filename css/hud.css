@@ -18,6 +18,10 @@
 .chip { flex: none; min-width: 46px; height: 46px; padding: 4px 11px 0 !important; border-radius: 15px; font: 700 21px/1 "Baloo", var(--font); background: rgba(255,255,255,.12); touch-action: pan-x; }
 .chip.done { background: rgba(70,230,150,.26); color: #a9ffd2 !important; }
 .chip.on { background: #fff; color: #0a0e15 !important; }
+/* which letters: A, अ, 1 */
+.sets { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom,0px)); display: flex; justify-content: center; gap: 16px; }
+.sets .round { position: relative; width: 54px; height: 54px; padding-top: 4px !important; font: 700 25px/1 "Baloo", var(--font); }
+.sets .round.on { color: #0a0e15 !important; }
 /* drawing: colours on top, tools at the side. They step back while a line is being drawn. */
 .tray { position: absolute; inset: 0; transition: opacity .25s; }
 .drawing .tray { opacity: .22; }

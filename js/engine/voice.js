@@ -9,9 +9,12 @@ export async function loadVoice(name) {
 }
 export const canSay = (id) => where.has(id);
 /** Say a phrase; a new one cuts off the old one. Returns how long it takes, in seconds. */
-export function say(id, delay = 0) {
-  const w = where.get(id), c = audio(); if (!w || !c || !on || c.state !== "running") return 0;
-  hush(); const s = c.createBufferSource(), g = c.createGain(); s.buffer = w[0]; g.gain.value = 1.5; s.connect(g).connect(out()); s.start(c.currentTime + delay, w[1], w[2]); now = { s, g }; s.onended = () => { if (now?.s === s) now = null; };
-  return delay + w[2];
+export const say = (id, delay = 0) => sayAll([id], 0, delay);
+/** Several phrases, one after the other. */
+export function sayAll(ids, gap = 0.12, delay = 0) {
+  const c = audio(), list = ids.map((i) => where.get(i)).filter(Boolean); if (!list.length || !c || !on || c.state !== "running") return 0;
+  hush(); const g = c.createGain(), me = { all: [], g }; g.gain.value = 1.5; g.connect(out()); let t = delay;
+  for (const w of list) { const s = c.createBufferSource(); s.buffer = w[0]; s.connect(g); s.start(c.currentTime + t, w[1], w[2]); me.all.push(s); t += w[2] + gap; }
+  now = me; me.all[me.all.length - 1].onended = () => { if (now === me) now = null; }; return t - gap;
 }
-export function hush() { if (!now) return; try { const c = audio(); now.g.gain.setTargetAtTime(0, c.currentTime, 0.015); now.s.stop(c.currentTime + 0.08); } catch {} now = null; }
+export function hush() { if (!now) return; try { const c = audio(); now.g.gain.setTargetAtTime(0, c.currentTime, 0.015); for (const s of now.all) s.stop(c.currentTime + 0.08); } catch {} now = null; }

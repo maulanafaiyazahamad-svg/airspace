@@ -1,7 +1,7 @@
 // Ball Uchhalo: keep the ball in the air with the hand, the voice counts. The balloon gets bigger with every touch and bursts
 // at ten, the next ball falls out of it. Every ten brings another ball, after the last kind two fly at once. A ball that
 // falls bounces and hops up again by itself: the count starts anew, nothing else is lost.
-import { stage, begin, end, room, draw, quad, glow, shade, line, drop, pic, region, paint } from "../engine/gl.js";
+import { stage, begin, end, room, draw, quad, glow, shade, drop, pic, region, paint } from "../engine/gl.js";
 import { openScore, closeScore, number, crownAt } from "../engine/score.js";
 import { ptr } from "../engine/pointer.js";
 import { solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
@@ -10,10 +10,11 @@ import * as sfx from "../engine/sfx.js";
 import { loadVoice, say, hush, canSay } from "../engine/voice.js";
 import { demoPoint, loadPoint, dropDemo } from "../engine/demo.js";
 import { BALLS, KINDS, loadBalls, dropBalls } from "./balls.js";
+import { DYES, sway, thread, squeezed } from "./balloon.js";
 import { buzz } from "../core.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
-const DYES = [0xff2338, 0x2a8bff, 0xffb400, 0x22c65b, 0xff4fa8, 0x9b4dff], PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KEY = "shahzad.best.ball", KNOWS = "shahzad.knows.ball";
+const PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KEY = "shahzad.best.ball", KNOWS = "shahzad.knows.ball";
 let O = null, ring = null, alive = false, W = 0, H = 0, U = 1, G = 1250, floor = 0, time = 0, real = 0;
 let balls = [], rings = [], count = 0, best = 0, kind = 0, pace = 1, slow = 0, pop = 0, fallen = null, medal = null, waiting = true, idle = 0, shows = false, later = [], drops = 0, hops = 0, record = 0, newBest = false;
 const was = { on: false, lost: 9, p: Array.from({ length: 6 }, () => [0, 0]) };
@@ -98,22 +99,12 @@ function moveBall(o, dt) {
     }
     if (o.low) { o.low += dt; if (o.low > 2.1 && !o.leaving) { const [v, T] = arc(o.y - H * 0.36, g, f.air); o.vy = -v; o.vx = ((W / 2 - o.x) / T) * 1.6; o.low = 0; o.w = [-3, rand(-1, 1), rand(-1, 1)]; squash(o, 0, 1, 0.2); if (++hops > 3) { waiting = true; hops = 0; idle = 0; } else sfx.tap(o.n, 0.4); } }
   }
-  if (o.n === "gubbara") { o.vt += (-o.tilt * 26 - o.vt * 2.6 + o.vx * 0.012) * dt; o.tilt = clamp(o.tilt + o.vt * dt, -0.7, 0.7); const c = Math.cos(o.tilt), s = Math.sin(o.tilt); o.R = turned([c, s, 0], [-s, c, 0]); spin(o.R, 0.2, 0, 0, 1); sway(o, dt); } else spin(o.R, o.w[0], o.w[1], o.w[2], dt);
+  if (o.n === "gubbara") { o.vt += (-o.tilt * 26 - o.vt * 2.6 + o.vx * 0.012) * dt; o.tilt = clamp(o.tilt + o.vt * dt, -0.7, 0.7); const c = Math.cos(o.tilt), s = Math.sin(o.tilt); o.R = turned([c, s, 0], [-s, c, 0]); spin(o.R, 0.2, 0, 0, 1); sway(o, r, U, time, dt, floor); } else spin(o.R, o.w[0], o.w[1], o.w[2], dt);
   const soft = o.n === "gubbara" ? 0.5 : 1; o.vs += (-o.sq * 1500 * soft - o.vs * 15) * dt; o.sq = clamp(o.sq + o.vs * dt, -0.36, 0.3);
   const p = o.path; for (const q of p) q[2] += dt; while (p.length && p[0][2] > 0.16) p.shift(); if (Math.hypot(o.vx, o.vy) > 420 * U) p.push([o.x, o.y, 0]); if (p.length > 14) p.shift();
 }
-/** The thread under the balloon. */
-const L = 13;
-function sway(o, dt) {
-  const r = radius(o), R = o.R, k = 1.34 * r, ax = o.x - R[6] * k, ay = o.y + R[7] * k; let s = o.string; if (!s) s = o.string = Array.from({ length: 8 }, (_, i) => [ax, ay + i * L * U, ax, ay + i * L * U]);
-  for (let i = 1; i < 8; i++) { const p = s[i], vx = (p[0] - p[2]) * 0.965, vy = (p[1] - p[3]) * 0.965; p[2] = p[0]; p[3] = p[1]; p[0] += vx + Math.sin(time * 2.1 + i) * 0.05 * U; p[1] += vy + 900 * U * dt * dt; }
-  s[0][0] = ax; s[0][1] = ay; for (let n = 0; n < 3; n++) for (let i = 1; i < 8; i++) { const a = s[i - 1], b = s[i], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, e = (d - L * U) / d; if (i === 1) { b[0] -= dx * e; b[1] -= dy * e; } else { a[0] += dx * e * 0.5; a[1] += dy * e * 0.5; b[0] -= dx * e * 0.5; b[1] -= dy * e * 0.5; } if (b[1] > floor) b[1] = floor; }
-  for (let i = 2; i < 8; i++) { const a = s[i - 2], b = s[i], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, e = (1.7 * L * U - d) / d; if (e > 0) { b[0] += dx * e * 0.35; b[1] += dy * e * 0.35; } }      // it does not fold sharply
-}
 
 /* ---------- drawing ---------- */
-const M = new Float32Array(9);
-function squeezed(o) { if (Math.abs(o.sq) < 0.004) return o.R; const s = 1 + o.sq, p = 1 / Math.sqrt(s), x = o.dx, y = -o.dy; for (let i = 0; i < 9; i += 3) { const d = (o.R[i] * x + o.R[i + 1] * y) * (s - p); M[i] = o.R[i] * p + x * d; M[i + 1] = o.R[i + 1] * p + y * d; M[i + 2] = o.R[i + 2] * p; } return M; }
 const lights = [];
 export function frame(t, dt) {
   real = Math.min(dt, 0.05); time += real; begin(t); if (!O) { end(); return; }
@@ -126,12 +117,11 @@ export function frame(t, dt) {
   if (medal && !count) { const m = medal; m.t += real; const k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((2.6 - m.t) * 3, 0, 1); if (a <= 0) medal = null; else { const y = H * 0.36; if (m.gold) glow(W / 2, y, 190 * U * k, 0xffb21c, 0.5 * a); crownAt(W / 2, y - 62 * U, 104 * U * k, 0, a); number(m.n, W / 2, y + 34 * U, 116 * U * k, a, 0, 0xffe08a); } } else if (count) medal = null;
   for (const o of balls) { const h = clamp((floor - o.y) / H, 0, 1), r = radius(o); shade(o.x, floor + 2 * U, r * (1.5 - 0.5 * h), r * (0.24 - 0.06 * h), 0.62 * (1 - h) ** 1.3 + 0.1); }
   for (const o of balls) trail(o);
-  for (const o of balls) if (o.string) thread(o.string);
+  for (const o of balls) if (o.string) thread(o.string, U);
   solids(O.set); for (const o of balls) { const far = 1 - 0.1 * clamp((floor - o.y) / H, 0, 1); solid(O.things[o.n], 0, o.x, o.y, radius(o) * far, squeezed(o), o.f.gloss, 1, null, o.dye, o.f.lamp); } solidsEnd();
   for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.28; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.5 + 1.1 * (1 - (1 - q.t) ** 2)); draw(ring, q.x, q.y, s * 2, s * 2, 0, 0.75 * (1 - q.t), 0xffffff, 1); }
   drawParts(); idle += real; if (waiting && (shows || idle > 5)) teach(); end();
 }
-function thread(s) { let x = s[0][0], y = s[0][1]; for (let i = 1; i < 8; i++) { const a = s[i], b = s[Math.min(7, i + 1)], ex = i < 7 ? (a[0] + b[0]) / 2 : a[0], ey = i < 7 ? (a[1] + b[1]) / 2 : a[1], x0 = x, y0 = y; for (let k = 1; k <= 3; k++) { const t = k / 3, u = 1 - t, nx = u * u * x0 + 2 * u * t * a[0] + t * t * ex, ny = u * u * y0 + 2 * u * t * a[1] + t * t * ey; line(x, y, nx, ny, 1.7 * U, 0.85, 0xf4efe4); x = nx; y = ny; } } }
 const TRAIL = { gubbara: 0, beach: 0xffffff, football: 0xffffff, basket: 0xffa04a, tennis: 0xe6ff6a, leather: 0xff7a6a };
 function trail(o) {
   const P = o.path, n = P.length; if (n < 3 || !TRAIL[o.n]) return; let lx = 0, ly = 0, rx = 0, ry = 0;

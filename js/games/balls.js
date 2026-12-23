@@ -1,10 +1,11 @@
 // The balls of Ball Uchhalo: shape, size, weight and sound of each. The pictures are in assets/khel/ball3d (tools/art/balls.py).
 import { round, stalk, workshop, skins, dropSkins, dropSolids } from "../engine/solid.js";
+import { dropAt, KNOT } from "./balloon.js";
 const ball = round((x, y, z) => [x, y, z], { nu: 48, nv: 26 });
-const drop = round((x, y, z) => { const t = Math.max(0, -z), k = 1 - 0.16 * t ** 1.5 - 0.10 * t ** 4; return [x * k, y * k, z < 0 ? z * (1 + 0.24 * t) : z * 0.98]; }, { nu: 40, nv: 24 });
+const drop = round(dropAt, { nu: 40, nv: 24 });
 // size: from the middle to the edge, px on a normal phone. gloss: sharp, wide, how much its pattern stands out. g: how fast it falls. lamp: light and dark side. jump: how much it bounces on the floor
 export const BALLS = {
-  gubbara: { size: 60, gloss: [0.95, 0.34, 0], g: 0.42, air: 1.5, jump: 0.35, lamp: [1.5, 0.42], shape: drop, parts: [stalk([[0, 0, -1.2], [0, 0, -1.26], [0, 0, -1.36]], 0.045, "safed", 2.6)] },
+  gubbara: { size: 60, gloss: [0.95, 0.34, 0], g: 0.42, air: 1.5, jump: 0.35, lamp: [1.5, 0.42], shape: drop, parts: [stalk(KNOT, 0.045, "safed", 2.6)] },
   beach: { size: 64, gloss: [0.8, 0.24, 0], g: 0.66, air: 0.5, jump: 0.62, lamp: [1.9, 0.2], shape: ball },
   football: { size: 50, gloss: [0.34, 0.2, 0], g: 0.86, air: 0, jump: 0.6, shape: ball },
   basket: { size: 55, gloss: [0.1, 0.18, 4], g: 0.95, air: 0, jump: 0.68, shape: ball },

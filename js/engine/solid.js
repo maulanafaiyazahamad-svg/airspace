@@ -13,9 +13,9 @@ let P = null, light = null;
 const VS = HEAD + `layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 s; layout(location=3) in vec2 t;
 uniform mat3 R; uniform vec4 view; uniform vec3 at; uniform vec2 edge; out vec3 N; out vec2 uv; out vec2 e;
 void main(){ vec3 q=R*p; N=R*n.xyz; uv=t; e=vec2(n.w, edge.x>.5 ? 1. : edge.y>.5 ? smoothstep(.12,-.06,(R*s.xyz).z) : 0.); vec2 c=at.xy+vec2(q.x,-q.y)*at.z*(1.+q.z*.09); gl_Position=vec4(c*view.xy+view.zw,0.,1.); }`;
-// g: sharp shine, wide shine, how much the pattern stands out, two-sided. tint: colour laid over it, and how much. lamp: how strong the light is, and how bright the dark side. dye: colours a white skin
+// g: sharp shine, wide shine, how much the pattern stands out, two-sided. tint: colour laid over it, and how much. lamp: how strong the light is, and how bright the dark side. dye: colours a white skin; where the skin is see-through it stays white, that is how letters get onto balloons
 const FS = HEAD + `in vec3 N; in vec2 uv; in vec2 e; uniform sampler2D s, l; uniform vec4 g, tint; uniform vec3 dye; uniform vec2 lamp; uniform float al; out vec4 o;
-void main(){ vec3 c=texture(s,uv).rgb*dye, n=normalize(N); if(g.w>.5 && n.z<0.) n=-n; float a=g.w>.5 ? 1. : clamp(n.z/max(fwidth(n.z),.002),0.,1.);
+void main(){ vec4 k=texture(s,uv); vec3 c=k.rgb*dye+1.-k.a, n=normalize(N); if(g.w>.5 && n.z<0.) n=-n; float a=g.w>.5 ? 1. : clamp(n.z/max(fwidth(n.z),.002),0.,1.);
   a*=mix(1.,clamp(e.x/max(fwidth(e.x),.0005),0.,1.),e.y); if(g.z>0.){ float h=dot(c,vec3(.3,.5,.2)); n.xy-=clamp(vec2(dFdx(h),dFdy(h))*g.z,-.5,.5); n=normalize(n); }
   vec4 m=texture(l,n.xy*.47+.5); c*=c; vec3 q=c*mix(vec3(.62,.74,.98),vec3(1.12,1.03,.90),m.r)*(m.r*lamp.x+lamp.y)+vec3(1.,.98,.94)*(m.g*g.x+m.b*g.y)*(.55+.45*m.a)+c*m.a*.35;
   q=sqrt(q/(1.+max(max(q.r,q.g),q.b)*.10)); q=mix(q,tint.rgb,tint.a); a*=al; o=vec4(q*a,a); }`;
@@ -53,13 +53,13 @@ export function workshop(at, W, H) {
   const rect = (name) => at[name] || [0, 0, 1, 1], tu = (r, u) => (r[0] + 0.5 + u * (r[2] - 1)) / W, tv = (r, v) => (r[1] + 0.5 + v * (r[3] - 1)) / H;
   const normal = (f, u, v) => { const e = 0.004, v0 = Math.min(0.985, Math.max(0.015, v)); return unit(cross(sub(f(u + e, v0), f(u - e, v0)), sub(f(u, v0 + e), f(u, v0 - e)))); };
   const out = (f, u, v, c) => { const m = normal(f, u, v), p = f(u, v); return m[0] * (p[0] - c[0]) + m[1] * (p[1] - c[1]) + m[2] * (p[2] - c[2]) < 0 ? -1 : 1; };
-  /** One thing: its shape, the names of its pictures, and more parts. dish: how deep the inside is hollow. */
+  /** One thing: its shape, the names of its pictures, and more parts. dish: how deep the inside is hollow. shape.uv(u, v) says which place of the picture lies there, if not simply u, v. */
   function add(shape, skin, inside, { parts = [], dish = 0 } = {}) {
     const { nu, nv, long, at: f } = shape, S = rect(skin), C = rect(inside), thing = {}, sides = [-1, 1], edge = {};
     for (const side of sides) {
       const u0 = long ? (side > 0 ? 0 : 0.5) : 0, u1 = long ? u0 + 0.5 : 1, v0 = long || side < 0 ? 0 : 0.5, v1 = long || side > 0 ? 1 : 0.5, cu = long ? nu / 2 : nu, cv = long ? nv : nv / 2, rows = [], start = I.length;
       const mid = f(0.3, 0.5).map((q, i) => (q + f(0.8, 0.5)[i]) / 2), sg = out(f, 0.37, 0.5, mid);
-      for (let j = 0; j <= cv; j++) { const row = []; for (let i = 0; i <= cu; i++) { const u = u0 + ((u1 - u0) * i) / cu, v = v0 + ((v1 - v0) * j) / cv, m = normal(f, u, v).map((q) => q * sg), e = long ? Math.min(i, cu - i, 1) : side < 0 ? Math.min(cv - j, 1) : Math.min(j, 1); row.push(vert(f(u, v), m, e, [0, 0, 1], tu(S, u), tv(S, v))); } rows.push(row); }
+      for (let j = 0; j <= cv; j++) { const row = []; for (let i = 0; i <= cu; i++) { const u = u0 + ((u1 - u0) * i) / cu, v = v0 + ((v1 - v0) * j) / cv, m = normal(f, u, v).map((q) => q * sg), e = long ? Math.min(i, cu - i, 1) : side < 0 ? Math.min(cv - j, 1) : Math.min(j, 1); const [su, sv] = shape.uv ? shape.uv(u, v) : [u, v]; row.push(vert(f(u, v), m, e, [0, 0, 1], tu(S, su), tv(S, sv))); } rows.push(row); }
       for (let j = 0; j < cv; j++) for (let i = 0; i < cu; i++) { const a = rows[j][i], b = rows[j][i + 1], c = rows[j + 1][i], d = rows[j + 1][i + 1]; tri(a, b, c); tri(b, d, c); }
       thing[side < 0 ? "skinL" : "skinR"] = [start, I.length - start];
       const ring = []; if (long) { for (let j = 0; j <= cv; j++) ring.push(rows[j][0]); for (let j = cv - 1; j > 0; j--) ring.push(rows[j][cu]); } else for (let i = 0; i < cu; i++) ring.push(rows[side < 0 ? cv : 0][i]);

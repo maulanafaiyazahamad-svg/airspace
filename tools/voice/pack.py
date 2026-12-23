@@ -1,12 +1,14 @@
 # speaks every line of a pack and joins them into one small mp3 with an index: python pack.py <pack> [voice] [speed]
-import sys, json, os, re, subprocess, warnings; warnings.filterwarnings('ignore')
+import sys, json, os, re, subprocess, unicodedata, warnings; warnings.filterwarnings('ignore')
 import numpy as np, soundfile as sf
 from say import k
 from words import PACKS
 name=sys.argv[1]; voice=sys.argv[2] if len(sys.argv)>2 else 'hf_beta'; speed=float(sys.argv[3]) if len(sys.argv)>3 else .9
 OUT=os.environ.get('OUT','out'); os.makedirs(OUT,exist_ok=True); os.makedirs('w/'+name,exist_ok=True)
 FIX={'keː ':'kˈeː ','jə ':'jˈə ','r.h':'ɽʰ','r.':'ɽ'}                    # small corrections of the phonemes
+# (a nasal vowel must be a letter with a loose tilde, else the voice leaves it out)
 OWN={'अः':'ˈʌhə','ङ':'ˈʌŋə','ण':'ˈʌɳə','ञ':'ˈɪjã','क्ष':'kʃˈə','c6':'ɔːɾ jeː lˈʌɡaː ʧʰˈʌkːaː!'}
+OWN={i:unicodedata.normalize('NFD',t) for i,t in OWN.items()}
 HOLD={'c6':(.9,.07)}                                                   # a double k keeps the mouth shut longer: at this second, for so long
 def trim(a,sr):
     e=np.convolve(np.abs(a),np.ones(240)/240,'same'); on=np.where(e>max(.0022,e.max()*.010))[0]; i=max(0,on[0]-int(.045*sr)); j=min(len(a),on[-1]+int(.09*sr)); a=a[i:j].copy()

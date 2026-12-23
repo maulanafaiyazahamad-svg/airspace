@@ -1,5 +1,5 @@
 // Short sounds, made on the phone. Every one ends by itself: nothing hums on, and there is no music.
-import { audio, noise, ping, thump, boom } from "../core.js";
+import { audio, out, noise, ping, thump, boom } from "../core.js";
 const T = () => { const c = audio(); return c && c.state === "running" ? c.currentTime : -1; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 /** glass lighting up under the finger; k goes 0..1 along the line */
@@ -46,6 +46,13 @@ export function tap(n, v = 1) {
 export function squeak() { const t = T(); if (t < 0) return; const f = noise(t + 0.02, 0.13, "bandpass", 1150, 14, 0.9, 0.02); f?.frequency?.exponentialRampToValueAtTime(1750, t + 0.13); }
 /** air leaving a balloon */
 export function phuss() { const t = T(); if (t < 0) return; const f = noise(t, 0.34, "bandpass", 3400, 1.2, 0.5, 0.01); f?.frequency?.exponentialRampToValueAtTime(1500, t + 0.32); }
+/** a balloon flies off and loses its air: a flapping squeal that falls */
+export function whizz(len = 1.1) {
+  const t = T(); if (t < 0) return; const c = audio(), env = c.createGain(), chop = c.createGain(), flap = c.createOscillator(), deep = c.createGain(), o = c.createOscillator(), og = c.createGain(), fall = (p, a, b) => { p.setValueAtTime(a, t); p.exponentialRampToValueAtTime(b, t + len); };
+  flap.type = "square"; fall(flap.frequency, 46, 18); deep.gain.value = 0.42; chop.gain.value = 0.5; flap.connect(deep).connect(chop.gain);
+  const f = noise(t, len, "bandpass", 2300, 4, 1, 0.01); f.disconnect(); f.connect(chop); fall(f.frequency, 2400, 640); o.type = "sawtooth"; fall(o.frequency, rnd(560, 700), 150); og.gain.value = 0.11; o.connect(og).connect(chop);
+  env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.75, t + 0.03); env.gain.setValueAtTime(0.75, t + len * 0.55); env.gain.exponentialRampToValueAtTime(0.0001, t + len); chop.connect(env).connect(out()); for (const s of [flap, o]) { s.start(t); s.stop(t + len + 0.05); }
+}
 /** the machine lets a ball go */
 export function thup() { const t = T(); if (t < 0) return; thump(t, 260, 90, 0.07, 0.45); noise(t, 0.05, "bandpass", 900, 1, 0.35, 0.002); }
 /** stumps and bails knocked over: wood on wood, a few times, then quiet */
