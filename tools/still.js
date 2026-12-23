@@ -1,0 +1,10 @@
+// One sharp picture of what is worn on the hand: the real tracker on a film, then the game's state is set and a picture taken.
+// node tools/still.js film.mjpeg out.png <go id> "<js with G: runs once the hand is seen>" [seconds to wait after that] ; env SCALE=2 LEVEL=3 CROP=x,y,w,h FRONT=1
+const { serve, launch } = require("./lib.js"), [,, film, out, go = "mehndi", code = "", wait = "0.4"] = process.argv;
+(async () => {
+  const s = await serve(), b = await launch(film), p = await (await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: +(process.env.SCALE || 2), permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).slice(0, 400)));
+  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); });
+  await p.addInitScript((l) => localStorage.setItem("shahzad.quality", l), process.env.LEVEL || "3"); await p.goto(s.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); if (process.env.FRONT) await p.click("[data-cam=user]"); await p.evaluate((g) => { window.shahzad.quality.fixed = true; document.querySelector(`[data-go=${g}]`).click(); }, go);
+  await p.waitForFunction(() => window.shahzad.tracker.ready && window.shahzad.game?.debug().ready && window.shahzad.game.debug().on, null, { timeout: 60000 }); const r = await p.evaluate(`(async () => { const G = window.shahzad.game, wait = (ms) => new Promise((k) => setTimeout(k, ms)); ${code} })()`); if (r !== undefined) console.log(JSON.stringify(r));
+  await p.waitForTimeout(+wait * 1000); const c = process.env.CROP?.split(",").map(Number); await p.screenshot({ path: out, ...(c ? { clip: { x: c[0], y: c[1], width: c[2], height: c[3] } } : {}) }); await b.close(); s.close();
+})().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

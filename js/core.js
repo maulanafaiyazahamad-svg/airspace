@@ -172,6 +172,8 @@ async function watchdog() {
   if (performance.now() - lastDetect > 1200) schedule();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); video.play().catch(() => {}); setTimeout(watchdog, 300); } });
+/** Called with the time of every new camera picture, just before the tracker may get it. engine/mirror.js keeps them. */
+export const eachFrame = new Set();
 let lastTs = 0, lastVT = -1, frames = 0, fpsT = performance.now(), pending = false;
 function schedule() {
   if (pending) return; pending = true;
@@ -183,7 +185,7 @@ function count(ts, ms) {
   if (ts - fpsT > 1000) { tracker.fps = Math.round((frames * 1000) / (ts - fpsT)); frames = 0; fpsT = ts; }
 }
 function detect() {
-  const now = performance.now(); lastDetect = now;
+  const now = performance.now(); lastDetect = now; for (const f of eachFrame) f(now);
   // tracker.gap: a weak phone looks at fewer camera frames, so the drawing gets its share of the chip
   if (!rebuilding && !tracker.rest && video.readyState >= 2 && video.videoWidth && now - lastTs >= tracker.gap - 4) {
     if (worker) {
@@ -229,7 +231,7 @@ function toScreen(lm) {
 const TIPS = [8, 12, 16, 20], MCPS = [5, 9, 13, 17];
 const SIGNS = [["open", [1, 1, 1, 1]], ["fist", [0, 0, 0, 0]], ["point", [1, 0, 0, 0]], ["v", [1, 1, 0, 0]], ["rock", [1, 0, 0, 1]], ["three", [1, 1, 1, 0]]];
 export const hand = window.__hand = {
-  present: false, seen: 0, detT: 0, side: "",
+  present: false, seen: 0, detT: 0, side: "", raw: Array.from({ length: 21 }, () => [0, 0]), world: null,      // raw: as seen, not smoothed; world: the same points in space (metres), if the tracker gave them
   pts: Array.from({ length: 21 }, () => [0, 0]),
   vel: Array.from({ length: 21 }, () => [0, 0]),
   fx: Array.from({ length: 21 }, () => [new OneEuro(), new OneEuro()]),
@@ -249,7 +251,7 @@ export const hand = window.__hand = {
     if (first) this.fx.forEach((p) => { p[0].x = null; p[1].x = null; });
     for (let i = 0; i < 21; i++) {
       const [x, y] = toScreen(lms[i]);
-      const p = this.pts[i], f = this.fx[i];
+      const p = this.pts[i], f = this.fx[i]; this.raw[i][0] = x; this.raw[i][1] = y;
       p[0] = f[0].f(x, t); p[1] = f[1].f(y, t);
       this.vel[i][0] = f[0].dx; this.vel[i][1] = f[1].dx;
     }
@@ -258,7 +260,7 @@ export const hand = window.__hand = {
     this.palm = dist(P[0], P[9]) || 1;
     // Shape is read in 3D (metres), so a fist or open hand reads the same from any angle.
     const wl = res.worldLandmarks && res.worldLandmarks[0];
-    const G = wl ? wl.map((q) => [q.x, q.y, q.z]) : P.map((q) => [q[0], q[1], 0]);
+    const G = wl ? wl.map((q) => [q.x, q.y, q.z]) : P.map((q) => [q[0], q[1], 0]); this.world = wl ? G : null;
     const palm3 = dist3(G[0], G[9]) || 1;
     let sum = 0;
     for (let k = 0; k < 4; k++) {
@@ -320,8 +322,8 @@ export const hand = window.__hand = {
     for (let i = 0; i < 21; i++) {
       const prev = this.pts[i], nx = pose.pts[i][0], ny = pose.pts[i][1], dt = Math.max(1e-3, (t - this.detT) / 1000);
       this.vel[i][0] = first ? 0 : (nx - prev[0]) / dt; this.vel[i][1] = first ? 0 : (ny - prev[1]) / dt;
-      prev[0] = nx; prev[1] = ny;
-    }
+      prev[0] = this.raw[i][0] = nx; prev[1] = this.raw[i][1] = ny;
+    } this.world = pose.world || null;
     this.present = true; this.seen = t; this.detT = t;
     this.palm = dist(this.pts[0], this.pts[9]) || 1;
     this.ext = pose.ext.slice(); this.open = pose.open; this.thumbOut = !!pose.thumbOut; this.sign = this._signCand = pose.sign || "other";

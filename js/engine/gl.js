@@ -227,15 +227,17 @@ export function shine(fn, strength = 1.5) {
 }
 
 /* ---------- the player's fingers in front of things ---------- */
-let camT = null, camTime = -1;
+let camT = null, camTime = -1, late = null;
 const cam = { sx: 0, sy: 0, ox: 0, oy: 0 };
+/** From now on the camera's picture is this older one ({t, w, h}, see mirror.js); null = the newest again. */
+export function lateCamera(shot) { late = shot; }
+export const cameraTexture = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); bound = t; for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
 function cameraFrame() {
-  if (!video.videoWidth || video.readyState < 2) return false;
-  gl.activeTexture(gl.TEXTURE0);
-  if (!camT) { camT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, camT); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
-  gl.bindTexture(gl.TEXTURE_2D, camT); bound = camT;
-  if (video.currentTime !== camTime) { camTime = video.currentTime; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); } catch { return false; } }
-  const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(W / vw, H / vh), m = view.facing === "user" ? -1 : 1;
+  if (!late && (!video.videoWidth || video.readyState < 2)) return false;
+  if (!late) camT ||= cameraTexture();
+  gl.activeTexture(gl.TEXTURE0); bound = late ? late.t : camT; gl.bindTexture(gl.TEXTURE_2D, bound);
+  if (!late && video.currentTime !== camTime) { camTime = video.currentTime; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); } catch { return false; } }
+  const vw = late ? late.w : video.videoWidth, vh = late ? late.h : video.videoHeight, s = Math.max(W / vw, H / vh), m = view.facing === "user" ? -1 : 1;
   cam.sx = m / (vw * s); cam.sy = 1 / (vh * s); cam.ox = m > 0 ? -(W - vw * s) / 2 / (vw * s) : (W - (W - vw * s) / 2) / (vw * s); cam.oy = -(H - vh * s) / 2 / (vh * s);
   return true;
 }
@@ -250,4 +252,4 @@ export function fingers(bones, clip = null, soft = 5) {
   forget();
 }
 /** The whole camera picture as something to draw with (photos). */
-export function cameraPicture() { flush(); return cameraFrame() ? { t: camT, ...cam } : null; }
+export function cameraPicture() { flush(); return cameraFrame() ? { t: bound, ...cam } : null; }

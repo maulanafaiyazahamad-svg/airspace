@@ -12,6 +12,9 @@ export const SECTIONS = [
     { id: "drawing", name: "Drawing", game: "drawing", wide: true },
     { id: "design", name: "Design", game: "drawing", opt: { sym: 8 }, wide: true },
   ] },
+  { name: "Sajo", items: [
+    { id: "mehndi", name: "Mehndi", game: "sajao", opt: { start: "mehndi" }, wide: true },
+  ] },
   { name: "Khelo", items: [
     { id: "aam", name: "Aam Todo", game: "aam", wide: true },
     { id: "phal", name: "Phal Kaato", game: "phal", wide: true },

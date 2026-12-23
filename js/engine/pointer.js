@@ -95,6 +95,8 @@ function measure(now) {
   const hue = (q) => { const n = q[0] + q[1] + q[2] + 0.03; return [q[0] / n, q[1] / n]; }, m = hue(c); for (const q of all) { const p = hue(q); if (Math.hypot(p[0] - m[0], p[1] - m[1]) > 0.06) return; }      // not all of them on the hand
   tone = tone ? tone.map((v, j) => v + (c[j] - v) * 0.5) : c; toneT = now + 2200;
 }
+/** The colour of the player's hand [r, g, b], or null while it is not known. */
+export const skinTone = () => { asked = performance.now(); return tone; };
 /** The fingers that hold something: thumb and first finger, a little past their tips, or all of them for a fist. */
 export function holding() {
   const over = (a, b, k) => { const s = bone(a, b, 1.4, 1.3); s[2] += (s[2] - s[0]) * k; s[3] += (s[3] - s[1]) * k; return s; };
