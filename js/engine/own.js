@@ -7,7 +7,7 @@
 // between them, and every point there is as much hand as its colour is on the way from the wall to the hand.
 // Now and then the tracker is wrong about a fast hand. Then the bones lie on the wall and don't have the colour of skin;
 // the graphics chip sees that by itself and shows the picture before.
-import { hand, video, view, sentFrame } from "../core.js";
+import { hand, video, light, sentFrame } from "../core.js";
 import { stage, program, HEAD, FULL, flush, forget, viewUniform, surface, dropSurface, into, cameraTexture, cameraMap } from "./gl.js";
 import { ptr, BONES, skinTone } from "./pointer.js";
 import { quality } from "./quality.js";
@@ -16,7 +16,7 @@ const N = 21, PALM = [0, 5, 9, 13, 17], WIDE = 0.105, SIZE = 112, SHOWN = 3;
 let shots = [], known = [], off = null, P = null, vao = null;
 /** The hand as it is drawn: the points, and how sure it is that there is one (0 = no hand in the picture). off: this phone is too weak for it, a game shows a drawn hand instead. */
 export const own = { on: false, pts: Array.from({ length: N }, () => [0, 0]), a: 0, off: false };
-let hard = 0;
+let hard = 0, lamp = 1;                                                   // lamp: a hand in a dim room is shown as bright as the painted world
 
 function newShot() {
   const gl = stage.gl, s = { t: cameraTexture(), w: 0, h: 0, at: 0, p: Array.from({ length: N }, () => [0, 0]), flat: new Float32Array(N * 2), wait: false, raw: true, box: [0, 0, 1, 1], cam: [0, 0, 0, 0], arm: [0, 0, 0, 0], turn: [1, 0, 0, 0], mid: [0, 0], D: surface(SIZE, SIZE), F: surface(SIZE, SIZE), B: surface(SIZE, SIZE) };
@@ -84,6 +84,7 @@ function carry(s) {
 }
 /** Where the cut-out hand belongs in this frame. Call it once per frame, before anything asks for own.pts. */
 export function ownHand(dt) {
+  lamp += (Math.max(1, Math.min(1.9, 0.36 / Math.max(0.1, light.level))) - lamp) * Math.min(1, dt * 1.5);
   hard = quality.level === 0 && quality.frame > 28 ? hard + dt : Math.max(0, hard - dt); if (hard > 4 && !own.off) { own.off = true; known = []; }
   own.on = !!(ptr.on && known.length && P); own.a += ((own.on ? 1 : 0) - own.a) * Math.min(1, dt * (own.on ? 14 : 12)); if (!own.on) return own;
   known.forEach(carry); const s = known[0], t = s.turn; for (let i = 0; i < N; i++) { const x = s.p[i][0] - s.mid[0], y = s.p[i][1] - s.mid[1]; own.pts[i][0] = t[2] + x * t[0] - y * t[1]; own.pts[i][1] = t[3] + x * t[1] + y * t[0]; } return own;
@@ -92,7 +93,7 @@ const flat = new Float32Array(N * 2 * SHOWN), maps = new Float32Array(4 * SHOWN)
 /** Draws it. tint = [r, g, b]: the light of the painted world on the hand, 1 1 1 = as the camera saw it. */
 export function drawOwn(tint = [1, 1, 1], a = 1) {
   a *= own.a; if (!own.on || a < 0.01) return; for (const s of known) if (s.raw) look(s); flush(); const gl = stage.gl, u = P.hand.u, n = known.length; gl.useProgram(P.hand.p); gl.bindVertexArray(vao); viewUniform(u.view); known.forEach((s, i) => { flat.set(s.flat, i * N * 2); maps.set(s.cam, i * 4); });
-  gl.uniform2fv(u.p, flat); gl.uniform4fv(u.map, maps); gl.uniform1i(u.many, n); gl.uniform4f(u.tone, ...tone4()); gl.uniform3f(u.tint, tint[0], tint[1], tint[2]); gl.uniform1f(u.al, a); for (let i = 0; i < SHOWN; i++) { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, known[Math.min(i, n - 1)].t); gl.uniform1i(u["s" + i], 4 + i); } ["s", "d", "f", "b"].forEach((k, i) => gl.uniform1i(u[k], i));
+  gl.uniform2fv(u.p, flat); gl.uniform4fv(u.map, maps); gl.uniform1i(u.many, n); gl.uniform4f(u.tone, ...tone4()); gl.uniform3f(u.tint, tint[0] * lamp, tint[1] * lamp, tint[2] * lamp); gl.uniform1f(u.al, a); for (let i = 0; i < SHOWN; i++) { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, known[Math.min(i, n - 1)].t); gl.uniform1i(u["s" + i], 4 + i); } ["s", "d", "f", "b"].forEach((k, i) => gl.uniform1i(u[k], i));
   known.forEach((s, me) => {
     [s.t, s.D.t, s.F.t, s.B.t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(u.me, me); gl.uniform4f(u.box, ...s.box); gl.uniform4f(u.turn, ...s.turn); gl.uniform2f(u.at, s.mid[0], s.mid[1]); gl.uniform4f(u.cam, ...s.cam); gl.uniform4f(u.arm, ...s.arm); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }); gl.activeTexture(gl.TEXTURE0); forget();

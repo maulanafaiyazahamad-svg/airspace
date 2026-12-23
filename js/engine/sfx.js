@@ -109,6 +109,6 @@ export function chopper() { const t = T(); if (t < 0) return; let at = 0, gap = 
 /** two strings rub against each other; f = how high */
 export function zip(v = 0.5, f = 1) { const t = T(); if (t < 0) return; noise(t, 0.055, "bandpass", rnd(4300, 5600) * f, 5, 0.8 * v, 0.004); noise(t + 0.02, 0.03, "bandpass", rnd(2300, 2900) * f, 7, 0.5 * v, 0.003); }
 /** a tight string is cut: one hard snap, its end whips away */
-export function kaata(f = 1) { const t = T(); if (t < 0) return; noise(t, 0.02, "highpass", 2600, 0, 1, 0.0006); thump(t, 980 * f, 130 * f, 0.1, 0.75); ping(t + 0.004, 1240 * f, 0.13, 0.08); ping(t + 0.004, 1870 * f, 0.09, 0.05); const w = noise(t + 0.03, 0.26, "bandpass", 3000 * f, 1.4, 0.42, 0.01); w.frequency.exponentialRampToValueAtTime(520 * f, t + 0.28); }
+export function kaata(f = 1) { const t = T(); if (t < 0) return; noise(t, 0.02, "highpass", 2600, 0, 0.75, 0.0006); thump(t, 980 * f, 130 * f, 0.1, 0.55); ping(t + 0.004, 1240 * f, 0.13, 0.08); ping(t + 0.004, 1870 * f, 0.09, 0.05); const w = noise(t + 0.03, 0.26, "bandpass", 3000 * f, 1.4, 0.42, 0.01); w.frequency.exponentialRampToValueAtTime(520 * f, t + 0.28); }
 /** paper caught in the hand */
 export function catchPaper() { const t = T(); if (t < 0) return; for (let i = 0; i < 8; i++) noise(t + rnd(0, 0.15), rnd(0.008, 0.028), "bandpass", rnd(2000, 6200), 1.3, 0.42 * rnd(0.4, 1), 0.001); thump(t, 300, 150, 0.07, 0.5); }

@@ -80,6 +80,11 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. Its juice fills the glass, a full glass is drunk and the next round is faster. A chilli costs juice. Missed fruit costs nothing |
 | Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every ten brings another ball, the balloon bursts at ten, after the last kind two fly at once. A ball that falls hops up again by itself |
 | Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out, three wickets end the innings and the next one starts by itself. The ball waits while no hand is seen. The palm holds the bat in front, a hand seen from behind covers the handle |
+| Patang | the hand holds the string, any hand shape | the kite follows it, only higher up. A tug makes it leap |
+| | the string across another one, moving fast | cuts it. A resting string takes long. The cut kite sails down |
+| | any touch on a falling kite | catches it, one more point. A gold one counts three for the cut and five for the catch |
+| | (black kites with eyes, from 5 points on) | come and cut the player's string if it rests. The lost kite can be caught too, then nothing is lost. Three lost kites end the round, the next one starts by itself |
+| | (12 and 25 points) | evening and night with lanterns and rockets, then day again |
 | Gubbare | a moving finger or hand on a balloon | the right letter bursts, flies into the sign and lights one of five lamps. A wrong one loses its air and whizzes off, that is all. Five right ones bring the thing (or as many balloons as the number says) and the next letter |
 | | an open hand that rests | bursts nothing, balloons go around it. A finger held on a balloon bursts it |
 | | the buttons A, अ, 1 | change what is asked. The place in each row is kept |
@@ -117,7 +122,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
     tracker's points lie 3 to 9 px beside the fingers. `fit` has the corrected points, widths, which side of every bone is seen, the arm, the
     colour of the skin and the light of the room. Not for games that need quick answers.
-  - `score.js`: big numbers and the crown for a record.
+  - `own.js`: the player's own hand in front of a **painted world**. It keeps the picture the tracker looked at (`sentFrame` in `core.js`), cuts the hand out of exactly
+    that one and moves it to where the hand is now. Wrong sightings are skipped, a dim room is made brighter, `drawOwn(tint)` puts it into the light of the world, and a phone that is too
+    weak gets `own.off` (then draw `demoHand`). Better than `fingers(whole())`, which Cricket still uses.
+  - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
@@ -127,7 +135,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) `chudi.js` (bangles
   as rings in space, the sets, how they slide) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`),
-  `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
+  `js/games/patang.js` (`STAGES`: how hard it is from how many points) with `kites.js` (twelve paper kites painted as dye masks, all drawn in one go, their light at each time of day, the strings and where
+  two of them cross), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -191,4 +200,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Weak phones got no smooth edges on the models, and thin parts turned into dotted lines. Four samples per pixel cost next to nothing there, so every level has them.
 - The finished car ran out of the picture when it turned. The camera steps back before it drives, and it is steered to stay in sight.
 - Things that happen "once from this moment on" (the boosters fall off) happened on every picture. Give them a step number.
+- A thread thinner than a pixel falls into dots on weak phones. `dor()` keeps it one pixel wide and makes it paler.
+- The hand was cut out of the newest camera picture, but the bones come from an older one: a fast hand brought pieces of the curtain along (`own.js` came from that).
+- The player's own cut kite fell straight into the hand that had held it, so nobody ever lost one. It sails to the side now.
 - Skin was told from the wall by red and green alone. Fair skin before a yellow wall differs in blue. Try light, dark and dim (`outline.js`).
