@@ -18,6 +18,7 @@ file.
     node tools/film.js out.png phal "<scene>" "<hand at t>" 0 700 100     a row of pictures of something that moves
     node tools/still.js film.mjpeg out.png mehndi "<code>"   one picture with the real tracker on a film of a hand
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
+    node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
 
@@ -68,6 +69,11 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Chudi | an arm held up / shaken | bangles come over the hand and slide along the arm with its slope / they jingle |
 | Nail | a hand seen from its back, a turned or folded finger too | wears a look on its nails. From the inside only the ends show beyond the fingertips. A new look runs over the old one like polish |
 | Mehndi, Chudi, Nail | the buttons: flower, dot, rings, a fingertip | next design / real henna, gold, white / next set of bangles / next look for the nails. In the air only a pointing finger presses them, because an open hand is always about. All of it can be worn together |
+| Jodo | pinch or fist on a floating piece, carry it | its places glow, the thing turns so that one can be seen, near it the piece snaps in. Let go elsewhere it floats back |
+| | pinch or fist on the thing itself, move sideways | turns it round |
+| | the finished car / helicopter | drives / flies after the finger. Without a hand it goes its own way and leaves, then the next thing comes |
+| | the finished rocket | counts down and takes off, its capsule comes back on a parachute and can be caught with the hand |
+| | the buttons car, rocket, helicopter | bring that one. Every time it is finished it gets another colour |
 | Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud, ten fill the basket |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
@@ -103,6 +109,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it.
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
+  - `model.js`: things made of many parts (`assets/jodo/*.bin`, made in `tools/jodo/`, a light version `_s.bin` for weak phones). `loadModel`, then `models(list)` draws all parts
+    in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
+    turnings are quaternions (`about`, `after`, `facing`). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
     which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
@@ -113,7 +122,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
-  `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
+  `js/games/jodo.js` (the building) with `vahan.js` (`THINGS`: parts, places, order, colours, words; and what every finished thing does. **A new thing to build** is a model from `tools/jodo/`, one entry there and one
+  icon in `jodo.js`), `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
   `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) `chudi.js` (bangles
   as rings in space, the sets, how they slide) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`),
@@ -177,4 +187,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A fingertip was searched for by how much the colour differs from the finger. Dark skin shades too much, fair skin has a bright rim. What counts is how far a colour is on the way
   from the finger to the wall (`outline.js`, try changes with `tools/rows.js` and `tools/art/tips.py`).
 - Three films with the real tracker at once are too much for a cloud machine: the hand is lost and the pictures show nothing. Two are fine.
+- Two round windows side by side on the rocket's capsule looked like the eyes of a face. One window, turned to the viewer.
+- Weak phones got no smooth edges on the models, and thin parts turned into dotted lines. Four samples per pixel cost next to nothing there, so every level has them.
+- The finished car ran out of the picture when it turned. The camera steps back before it drives, and it is steered to stay in sight.
+- Things that happen "once from this moment on" (the boosters fall off) happened on every picture. Give them a step number.
 - Skin was told from the wall by red and green alone. Fair skin before a yellow wall differs in blue. Try light, dark and dim (`outline.js`).

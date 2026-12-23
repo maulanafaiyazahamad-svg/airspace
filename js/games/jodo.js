@@ -20,7 +20,7 @@ const ICON = {
   rocket: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M16 3c4 4 5 8 5 12v7H11v-7c0-4 1-8 5-12z"/><circle cx="16" cy="12.5" r="2"/><path d="M11 16l-4 5v4l4-3M21 16l4 5v4l-4-3M14 25.5v3.5M18 25.5v3.5"/></svg>',
   heli: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7h22M15 7v4"/><path d="M8 17c0-4 3-6 7-6h3c2 0 3 1 3.5 3l8.5-1.5V17l-8 1.5c-1 2.5-3 3.5-6 3.5h-3c-3 0-5-2-5-5z"/><path d="M8.5 16.5H14V11.5M7 26h15M11 22.5v3.5M18 22.5v3.5"/></svg>',
 };
-let W = 0, H = 0, U = 1, alive = false, m = null, K = null, name = "", dye = null, places = [], pieces = [], queue = [], held = null, live = null, A = null, S = null, turn = 0;
+let W = 0, H = 0, U = 1, alive = false, m = null, K = null, name = "", dye = null, places = [], pieces = [], queue = [], held = null, live = null, A = null, S = null, turning = null;
 let time = 0, since = 0, wait = 0, noGrab = 0, done = 0, ended = -1, asked = 0, knows = false, idle = 0, demo = null, buttons = {}, spare = null, fade = 0, cheer = 0;
 
 /* ---------- one thing after the other ---------- */
@@ -30,7 +30,7 @@ async function bring(id, tell = true) {
   const me = ++asked; for (const k in buttons) buttons[k].classList.toggle("on", k === id); keep({ next: id }); let n;
   if (spare?.name === id) { n = spare; spare = null; } else { try { n = await loadModel(id); } catch { if (me === asked && alive && !m) setTimeout(() => alive && me === asked && bring(id, tell), 2500); return; } }
   if (!alive || me !== asked) { dropModel(n); return; } if (m && m !== n) dropModel(m); m = n; name = id; K = THINGS[id];
-  const count = (saved().made || {})[id] || 0; dye = K.dyes[count % K.dyes.length]; live = null; ended = -1; done = 0; held = null; since = 0; wait = 0; clearSmoke(); fade = 0; idle = 0; demo = null; cheer = 0;
+  const count = (saved().made || {})[id] || 0; dye = K.dyes[count % K.dyes.length]; live = null; ended = -1; done = 0; held = null; since = 0; wait = 0; clearSmoke(); fade = 0; idle = 0; demo = null; cheer = 0; turning = null;
   A = { x: W / 2, y: K.cy * H, size: K.size * U, yaw: K.yaw + 1.1, want: K.yaw, tip: K.tip, ox: 0, oy: 0, vx: 0, vy: 0, roll: 0, vr: 0, Q: facing(K.yaw, K.tip) }; S = { m, K, A, dye, W, H, U };
   places = K.places.map(([part, at, view, word, more]) => ({ kind: part, part: K.shape?.[part] || part, at, view, word, more, full: false, flash: 0 })); pieces = []; queue = [...K.order]; if (tell) say(K.next, 0.35);
 }
@@ -71,12 +71,15 @@ function attach(p) {
   A.vx += clamp((p.x0 - s[0]) * -3, -260 * U, 260 * U); A.vy += (90 + 170 * heavy) * U * (s[1] < A.y ? 1 : -0.6); A.vr += clamp((s[0] - A.x) / (130 * U), -1, 1) * 0.9 * heavy;
   if (q.part === "wheel") sfx.ratchet(); sfx.clunk(0.45 + 0.55 * heavy); buzz([30, 30, 18]); say(q.word, 0.22);
   burst(s[0], s[1], 20, 520 * U, [0xffd98a, 0xffffff, 0xffb347], { size: 2.6 * U, life: 0.5 }); for (let i = 0; i < 4; i++) { const a = rand(0, 6.28); burst(s[0] + Math.cos(a) * r * 0.55, s[1] + Math.sin(a) * r * 0.4, 5, 330 * U, [0xffd98a, 0xffffff], { size: 2.1 * U, life: 0.42 }); }
-  if (!knows) { knows = true; keep({ knows: 1 }); } if (places.every((e) => e.full)) { ended = 0; const c = saved().made || {}; keep({ made: { ...c, [name]: (c[name] || 0) + 1 }, next: upcoming() }); }
+  if (!knows) { knows = true; keep({ knows: 1 }); } if (places.every((e) => e.full)) { ended = 0; A.want += wrap(K.yaw - A.want); const c = saved().made || {}; keep({ made: { ...c, [name]: (c[name] || 0) + 1 }, next: upcoming() }); }
 }
 function movePieces(dt) {
   wait -= dt; noGrab -= dt; if (wait <= 0 && since > 0.5) { if (pieces.length < 3 && queue.length) { supply(); wait = pieces.length < 3 ? 0.28 : 0; } }
   const free = pieces.filter((p) => p.mode === "float");
-  if (ptr.grab && !held && noGrab <= 0 && !live) { let best = null, bd = 1e9; for (const p of free) { const d = Math.hypot(p.x - ptr.gx, p.y - ptr.gy), far = ptr.down ? bigness(p) + 30 * U * near() : bigness(p) * 0.8; if (d < far && d < bd && p.age > 0.35) { bd = d; best = p; } } if (best) take(best); }
+  if (ptr.grab && !held && noGrab <= 0 && !live) { let best = null, bd = 1e9; for (const p of free) { const d = Math.hypot(p.x - ptr.gx, p.y - ptr.gy), far = ptr.down ? bigness(p) + 30 * U * near() : bigness(p) * 0.8; if (d < far && d < bd && p.age > 0.35) { bd = d; best = p; } } if (best) take(best);
+    // an empty hand on the thing itself turns it round
+    else if (ptr.down && !turning && ended < 0 && Math.abs(ptr.gx - A.x) < 165 * U && Math.abs(ptr.gy - A.y) < 135 * U) { turning = { x: ptr.gx, yaw: A.yaw }; sfx.soft(); demo = null; idle = 0; } }
+  if (turning) { if (ptr.grab) A.want = turning.yaw + (ptr.gx - turning.x) / (80 * U); else { A.want += clamp(ptr.fx / (80 * U), -7, 7) * 0.22; turning = null; } }
   if (held && ptr.up) { const p = held, [q, d] = target(p); if (q && d < (46 * U + 0.35 * radius(p.part)) * 1.35) fly(p, q); else { held = null; p.mode = "float"; p.vx = clamp(ptr.fx, -1500 * U, 1500 * U); p.vy = clamp(ptr.fy, -1500 * U, 1500 * U); if (Math.hypot(p.vx, p.vy) > 700 * U) sfx.swish(0.5); } }
   for (const p of [...pieces]) {
     p.age += dt; p.a = Math.min(1, p.a + dt * 3);
@@ -94,15 +97,15 @@ function movePieces(dt) {
 }
 function moveThing(dt) {
   A.vx += (-A.ox * 190 - A.vx * 11) * dt; A.ox += A.vx * dt; A.vy += ((Math.sin(time * 1.1) * 5 * U - A.oy) * 190 - A.vy * 11) * dt; A.oy += A.vy * dt; A.vr += (-A.roll * 150 - A.vr * 9) * dt; A.roll += A.vr * dt;
-  A.yaw += (A.want + (held || live ? 0 : 0.13 * Math.sin(time * 0.55)) - A.yaw) * go(dt, 4.2); A.Q = facing(A.yaw, A.tip, 0); if (A.roll) A.Q = after(about(0, 0, 1, A.roll), A.Q); for (const q of places) { if (q.flash > 0) q.flash = Math.max(0, q.flash - dt * 3.2); if (q.vs) { q.spin += q.vs * dt; q.vs *= Math.exp(-dt * 1.2); } }
+  A.yaw += (A.want + (held || turning ? 0 : 0.13 * Math.sin(time * 0.55)) - A.yaw) * go(dt, turning ? 18 : 4.2); A.Q = facing(A.yaw, A.tip, 0); if (A.roll) A.Q = after(about(0, 0, 1, A.roll), A.Q); for (const q of places) { if (q.flash > 0) q.flash = Math.max(0, q.flash - dt * 3.2); if (q.vs) { q.spin += q.vs * dt; q.vs *= Math.exp(-dt * 1.2); } }
 }
 
 /* ---------- the drawn hand shows it once ---------- */
 function showHow(dt) {
-  if (held || ptr.grab || live || ended >= 0) { demo = null; idle = 0; return; } idle += dt; if (!demo && idle > (knows ? 13 : 2.2) && pieces.some((p) => p.mode === "float" && p.age > 1.2) && (!knows || !ptr.on)) { loadDemo(); demo = { t: 0, p: pieces.find((p) => p.mode === "float") }; }
+  if (held || turning || live || ended >= 0) { demo = null; idle = 0; return; } idle += dt; if (!demo && idle > (knows ? 13 : 2.2) && pieces.some((p) => p.mode === "float" && p.age > 1.2) && (!knows || !ptr.on)) { loadDemo(); demo = { t: 0, p: pieces.find((p) => p.mode === "float") }; }
   if (demo) { demo.t += dt; if (demo.t > 3.6 || !pieces.includes(demo.p)) { demo = null; idle = knows ? 0 : 0.6; } }
 }
-function demoAt() { const p = demo.p, t = demo.t, q = fits(p)[0]; if (!q) return null; const s = onScreen(q), a = ease(t / 0.7), b = ease((t - 1.05) / 1.25), x = p.x + (s[0] - p.x) * b, y = p.y + (s[1] - p.y) * b; return { x: x + (1 - a) * 60 * U, y: y + (1 - a) * 190 * U, px: x, py: y, b, closed: t > 0.85 && t < 2.45, a: Math.min(1, t * 3) * clamp((3.2 - t) * 3, 0, 1), q }; }
+function demoAt() { const p = demo.p, t = demo.t, turned = (q) => (q.view == null ? 0 : Math.abs(wrap(q.view - A.yaw))), q = fits(p).sort((a, b) => turned(a) - turned(b))[0]; if (!q) return null; const s = onScreen(q), a = ease(t / 0.7), b = ease((t - 1.05) / 1.25), x = p.x + (s[0] - p.x) * b, y = p.y + (s[1] - p.y) * b; return { x: x + (1 - a) * 60 * U, y: y + (1 - a) * 190 * U, px: x, py: y, b, closed: t > 0.85 && t < 2.45, a: Math.min(1, t * 3) * clamp((3.2 - t) * 3, 0, 1), q }; }
 
 /* ---------- every picture ---------- */
 export function frame(now, dt) {
@@ -133,4 +136,4 @@ async function getNext() { const id = upcoming(); if (spare?.name === id) return
 
 /* ---------- for the tests ---------- */
 export const test = { get pieces() { return pieces.map((p) => ({ kind: p.kind, x: p.x, y: p.y, r: bigness(p), mode: p.mode, age: p.age })); }, get aim() { const t = held && target(held)[0]; return t ? onScreen(t) : null; }, get A() { return A; }, get live() { return live; }, get places() { return places; }, bring, fill(n = 99) { let i = 0; for (const q of places) if (!q.full && i++ < n) { q.full = true; done++; } pieces = []; queue = places.filter((q) => !q.full).map((q) => q.kind); if (!queue.length) ended = 0; }, get model() { return m; } };
-export const debug = () => ({ ready: !!m, name, done, total: places.length, held: held?.kind || null, floating: pieces.filter((p) => p.mode === "float").length, live: !!live, over: !!live?.over, ended });
+export const debug = () => ({ ready: !!m, name, done, total: places.length, held: held?.kind || null, turning: !!turning, floating: pieces.filter((p) => p.mode === "float").length, live: !!live, over: !!live?.over, ended, demo: !!demo, yaw: A?.want });

@@ -58,7 +58,7 @@ function drawTrail(q, t) {
 }
 function carShow(S) {
   const { m, K, A, W, H, U } = S, c = { X: 0, Z: 0, vx: 0, vz: 0, yaw: A.yaw, w: 0, steer: 0, roll: 0, vr: 0, pitch: 0, vp: 0, heave: 0, vh: 0, turn: 0, on: 0, spin: 0 }, o = rotate(A.Q, K.mid), y0 = A.y + o[1] * A.size, trails = [[], []], light = [0, 0, 100, 0xffe6c0, 0];
-  let t = 0, landed = false, gone = 0, step = 0, over = false, skid = 0, puffT = 0, brake = 0, leave = false, leaveT = 0, side = 1, rev = 0, marking = false;
+  let t = 0, landed = false, gone = 0, step = 0, over = false, skid = 0, puffT = 0, brake = 0, leave = false, leaveT = 0, side = 1, rev = 0, marking = false, rest = 3;
   Object.assign(ground, { x: A.x, y: y0, tip: A.tip, size: A.size }); const y1 = H * 0.66, y2 = H * 0.755, path = [[2.6, -4], [2.4, -13], [-2.8, -15], [-2.6, -5], [2.8, -9], [0.4, -1.5], [-3, -10]]; let leg = 0;
   const F = () => [-Math.sin(c.yaw), -Math.cos(c.yaw)], body = () => after(facing(c.yaw, ground.tip), after(about(0, 1, 0, c.roll), about(1, 0, 0, c.pitch)));
   const wheelAt = (i) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), [x, y] = W4[i]; return [c.X + x * k - y * s, c.Z - x * s - y * k]; }, scale = () => ground.size / 88;
@@ -89,6 +89,7 @@ function carShow(S) {
       // smoke and rubber behind the wheels
       const hot = landed && (rev || slip > 1.7 || (drive && push > 11 && v2 < 5)); puffT -= dt; skid -= dt;
       if (hot && puffT <= 0) { puffT = 0.024; for (const i of [2, 3]) { const [x, z] = wheelAt(i), q = ground.see(x, 0.05, z), k = q[2] * scale(); puff(q[0] + rand(-8, 8) * k, q[1] - 6 * k, (-f2[0] * 210 * (rev ? 1 : 0.4) + rand(-50, 50)) * k, rand(-46, -8) * k, rand(13, 20) * k, 60 * k, rand(0.8, 1.35), rev ? 0.5 : 0.42, 0xf1f1f1, 0xc9ccd2, { up: 46 * k, z: z < c.Z ? -1 : 1 }); } }
+      rest -= dt; if (drive && push > 11 && v2 < 1.5 && rest <= 0) { rest = 3; sfx.vroom(0.6); }
       if (hot && skid <= 0 && (rev || slip > 2.2)) { skid = 0.5; sfx.screech(rev ? 1 : clamp(slip / 6, 0.35, 1)); }
       if (hot && !rev) { [2, 3].forEach((i, k) => { const p = wheelAt(i), q = trails[k], l = q[q.length - 1]; if (!marking || !l || Math.hypot(l[0] - p[0], l[1] - p[1]) > 0.22) q.push([p[0], p[1], t, clamp(0.35 + slip / 5, 0.4, 1), !marking]); }); marking = true; } else marking = false;
       for (const q of trails) while (q.length && (t - q[0][2] > 5.5 || q.length > 110)) q.shift();
@@ -144,7 +145,7 @@ function rocketShow(S) {
       if (cap.on) {
         cap.ph += dt; cap.th = 0.17 * Math.sin(cap.ph * 1.5) * (cap.got || cap.down ? 0.15 : 1); if (!cap.got && !cap.down) { cap.y += (cap.y < 0 ? 420 : 122) * U * dt; cap.x = W * 0.5 + Math.sin(cap.ph * 0.75) * W * 0.17; }
         const r = 0.36 * size; if (!cap.got && !cap.down && ptr.on && cap.y > 60 * U && Math.abs(ptr.cx - cap.x) < ptr.size * 0.75 + r && ptr.cy - cap.y > -ptr.size * 0.6 && ptr.cy - cap.y < ptr.size * 0.9 + r) { cap.got = true; cap.dx = cap.x - ptr.cx; cap.dy = cap.y - ptr.cy; sfx.clunk(0.5); sfx.hitBig(); buzz(30); burst(cap.x, cap.y, 26, 420 * U, [0xffd76a, 0xffffff, 0xff9a3c], { size: 3 * U, life: 0.7, up: 90 * U }); say("wah" + (1 + ((Math.random() * 5) | 0)), 0.15); }
-        if (cap.got) { cap.got2 += dt; cap.dx *= Math.exp(-dt * 8); cap.dy += (-ptr.size * 0.42 - r * 0.5 - cap.dy) * go(dt, 8); if (ptr.on) { cap.x += (ptr.cx + cap.dx - cap.x) * go(dt, 26); cap.y += (ptr.cy + cap.dy - cap.y) * go(dt, 26); } cap.open = Math.min(1, cap.open + dt * 1.1); if (cap.got2 > 3.2) over = true; }
+        if (cap.got) { cap.got2 += dt; cap.dx *= Math.exp(-dt * 8); cap.dy += (-ptr.size * 0.42 - r * 0.5 - cap.dy) * go(dt, 8); if (ptr.on) { cap.x += (ptr.cx + cap.dx - cap.x) * go(dt, 26); cap.y += (ptr.cy + cap.dy - cap.y) * go(dt, 26); } cap.open = Math.min(1, cap.open + dt * 1.1); if (cap.got2 > 2.4) over = true; }
         if (!cap.got && !cap.down && cap.y > H - 74 * U) { cap.down = true; sfx.thud(0.9); buzz(20); for (let i = 0; i < 9; i++) puff(cap.x, H - 40 * U, rand(-170, 170) * U, rand(-40, 0) * U, 11 * U, 40 * U, 0.9, 0.4, 0xd8cfc0); }
         if (cap.down) { cap.got2 += dt; cap.open = Math.min(1, cap.open + dt * 0.9); if (cap.got2 > 2.2) over = true; }
       }

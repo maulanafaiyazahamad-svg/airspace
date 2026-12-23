@@ -106,7 +106,7 @@ function mirrorRoom(now) {
 }
 
 /* ---------- drawing ---------- */
-export const lens = { get far() { return stage.H * 1.5; } };          // how far the player's eye is from the glass, in pixels
+export const lens = { fixed: 0, get far() { return this.fixed || stage.H * 1.5; } };          // how far the player's eye is from the glass, in pixels
 /** Where a point of the room (x, y, z) is seen on the screen, and how much bigger it looks there: [x, y, k] */
 export function seen(x, y, z) { const D = lens.far, k = D / Math.max(D * 0.06, D - z), cx = stage.W / 2, cy = stage.H / 2; return [cx + (x - cx) * k, cy + (y - cy) * k, k]; }
 // the lamp's own axes: right, up, and away from it (columns of a matrix that turns the room into its view)
