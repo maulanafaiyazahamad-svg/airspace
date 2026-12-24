@@ -23,7 +23,7 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 | `patang/` | the city of the kite game, at day, sunset and night. In this order: `get_sky.py` fetches three skies, `sheher.py <din\|shaam\|raat> sky/<it>_b 1700 44` builds and renders the roofs (about 8 minutes each), `milao.py <it> sky/<it>_b 1700` puts light and haze on them, `pack.py <folder>` writes the nine pictures in `assets/khel/`. The kites themselves are painted by the app (`js/games/kites.js`) |
 | `art/carrom/` | the carrom board and its pieces: `print.py` paints what is printed on the wood, `board.py board 160 1000`, `board.py pieces 200 256` and `board.py tile 220 1120` render them, `pack.py <folder of the app>` brightens them and writes the files of the game. Needs `tex/white_maple_veneer.jpg` and `tex/rosewood_veneer1.jpg`, the 2k "diff" pictures from Poly Haven (`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/<name>/<name>_diff_2k.jpg`), and a folder `out` |
 | `art/mkcarrom.py`, `aim.js` | a film of a hand that plays carrom, and how well the real tracker plays with it |
-| `carrom/tune.mjs`, `levels.mjs`, `phys.mjs` | how strong the robot is at every level, and how far a piece slides, worked out without a phone |
+| `carrom/tune.mjs`, `levels.mjs`, `phys.mjs`, `pull.mjs` | how strong the robot is at every level, how far a piece slides, and whether the striker stays where a pull began, worked out without a phone |
 | `home.js`, `sheet.py` | a picture of the home screen from one tile on, and many pictures put together into one |
 | `art/teen.py`, `art/ginti.py` | the hands that show how to play against the robot (`assets/hand/teen_*.webp`) and how to count with the fingers (`assets/hand/ginti_*.webp`) |
 | `art/fitfingers.py` | finds a pose in which the fingers of the hand model are really folded or stretched, for `poses.json` |
@@ -43,6 +43,15 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
     uv venv voice --python 3.12 && uv pip install --python voice/bin/python kokoro-onnx soundfile faster-whisper scikit-image scipy pillow fonttools brotli
 
 The scripts were written in a temporary folder, so check the paths at the top of each before running it.
+
+Films of a hand need that folder (about five minutes, all of it is fetched or made here):
+
+    mkdir art room art/hand; cp <app>/tools/art/*.py <app>/tools/art/*.json art/; cd art
+    mkdir xr && (cd xr && npm pack @webxr-input-profiles/assets && tar xzf *.tgz)       # the hand model
+    # ../room/lythwood_lounge_0.png is <app>/tools/room.jpg saved as png
+    ../blend/bin/python hand_render.py open; ../blend/bin/python hand_render.py point   # each writes hand/pts_<first pose>.json, which mkvideo.py reads
+    ../blend/bin/python hand_render.py pinch1 pinch0 pinch2 pinch3 pinch4 pinch5
+    ../blend/bin/python mkcarrom.py back; ../blend/bin/python mkcarrom.py palm          # or another mk*.py, see its first line
 
 ## Where things come from
 

@@ -21,6 +21,7 @@ file.
     node tools/counts.js film.mjpeg true.json    are the raised fingers counted right by the real tracker? (films from tools/art/mkginti.py)
     node tools/crush.js film.mjpeg 40 [front]    how often does a real tracked fist take and crush what floats to it? (Robo Haath)
     node tools/aim.js film.mjpeg 26 [front] [pictures]    how well does the real tracker play carrom? Every take, shot and direction (films from tools/art/mkcarrom.py)
+    node tools/carrom/pull.mjs    does the striker stay where the pull began? Hands of many kinds, worked out in two seconds. Run it after every change in `takes()` or `began()`
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
@@ -98,7 +99,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Ginti Rail | as many fingers held up as the number on the wagon says, either side of the hand | a fruit comes out of every finger. Held for half a second, they drop into the wagon and are counted aloud. Too few hang and wait, too many shake their head. The train moves on to the next wagon |
 | | the button + | sums: the robot's hand brings the first part, the player adds the rest (up to 10). The button 1 goes back to counting |
 | | (all wagons full) | the train runs around the player's own hand. The number of fingers is its speed, a fist stops it with a whistle. Then the next train comes |
-| Carrom (v40, on `wip`) | pinch on the striker, slide sideways | takes it and slides it along the line |
+| Carrom | pinch on the striker, slide sideways | takes it and slides it along the line |
 | | pull back, any direction, let go | a rubber band and a line show where it goes and how hard, the line helps a little. It stays where the pull began. A golden line means that the piece goes into the pocket. Letting go without a pull does nothing |
 | | (a piece in the pocket) | black 1, white 2, red queen 5 for whoever has the turn, and they go on. The striker in a pocket gives one piece back. 17 points win |
 | | (the robot's turn) | its finger flicks the striker. A lost board breaks its hand, the next one is better and has another colour. When it wins it shows its thumb and the next one is easier |
@@ -171,7 +172,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`); `WHOLE` in `sajao.js` are the whole looks of Dulhan,
   `js/games/patang.js` (`STAGES`: how hard it is from how many points) with `kites.js` (twelve paper kites painted as dye masks, all drawn in one go, their light at each time of day, the strings and where
   two of them cross), `js/games/patthar.js` (the round as phases: count, read, fight, hurt; `LEVELS` how fast, `FIGHTS` what the things do as a function of time) with `haath.js` (**the robot's hand for every game against the robot**: `POSES`
-  in degrees, springs in the fingers, `burst` and coming together again), `js/games/rail.js` (the train as phases: come, ask, drop, go, curl, party, uncurl; `at(n)` where every wheel and wagon is, straight or in the ring; the model comes from `tools/jodo/rail.py`), `js/games/carrom.js` (the turns as phases: set, mine, roll, after, robot, end; `LEVELS` how well the robot plays) with `takhta.js` (the board without any picture: how pieces slide and knock, the line that shows the way, the little help while aiming, how the robot thinks; change it with `tools/carrom/tune.mjs`), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
+  in degrees, springs in the fingers, `burst` and coming together again), `js/games/rail.js` (the train as phases: come, ask, drop, go, curl, party, uncurl; `at(n)` where every wheel and wagon is, straight or in the ring; the model comes from `tools/jodo/rail.py`), `js/games/carrom.js` (the turns as phases: set, mine, roll, after, robot, end; `LEVELS` how well the robot plays) with `takhta.js` (the board without any picture: how pieces slide and knock, the line that shows the way, `began()` the place where a hand began to pull back, the little help while aiming, how the robot thinks; change it with `tools/carrom/tune.mjs`), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -257,5 +258,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - How long a lost fist is waited for was worked out again on every picture, from what was left to do, so the end came nearer and nearer and the fist let go just before. Such a time is fixed once, when it begins.
 - Painted bands on a model vanished or got ragged edges in its light version, because the corners between two colours were taken away. Give such parts a higher number in `lows`. A thin sticker needs `o['sticker']=True`, or it gets a dark rim.
 - The hand in front of the carrom board was cut out of the live camera picture, and a fast hand dragged pieces of the curtain along. The camera is shown a moment late there and the hand is cut along its measured edges.
-- Pulling the striker back to one side dragged it along the line, because sliding and pulling were told apart only by how far down the hand was. Now it goes back to where the hand began to go down (`takes()` in `carrom.js`).
+- Pulling the striker back to one side dragged it along the line, because sliding and pulling were told apart only by how far down the hand was. `began()` in `takhta.js` now looks back over the way of the hand for the place where it began to go down.
+- In a dim room, and in the tests, one picture of the late camera stays for several frames. `lag` stands still for that time, and it looked as if the hand rested in the middle of its pull. Count only new pictures (`worn.at` in `mirror.js`), never frames.
+- The robot worked out two shots in every picture. One takes up to 1.2 ms here and six times as long on a weak phone, so it thinks one shot per picture now. Whatever thinks for long is cut into pieces that fit into one picture.
+- `outline.js`, `model.js` and `mirror.js` worked out the same roots, powers and weights thousands of times per picture. They come from tables now, with the same results. Before calling a phone too slow, look with `TREE=30` for what is worked out again and again.
 - A striker that hits a piece straight into a pocket falls in after it. A test needs a shot from the side.
