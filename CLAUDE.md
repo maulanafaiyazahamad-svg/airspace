@@ -244,6 +244,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - The shadow of a high stone fell far away on a finger that lay sideways and looked like a stain. It fades with the distance from the ring.
 - A test asked "are the new rings on?" before they were loaded, and the old ones answered. Ask for the thing itself (`rings().set`), not for the number of the button.
 - Lines drawn with `stroke` in an icon also go around what is filled, because the buttons set a line width. A hole in a filled shape needs `stroke="none"`.
-- A fast fist jumped right over the melon between two pictures and hit nothing. What is hit by a hand is measured along its whole way since the last picture (`things()` in `robo.js`).
+- A fast fist jumped right over the melon between two pictures and hit nothing. What is hit by a hand is measured along its whole way since the last picture, and so is its speed (`things()` in `robo.js`).
 - How long a lost fist is waited for was worked out again on every picture, from what was left to do, so the end came nearer and nearer and the fist let go just before. Such a time is fixed once, when it begins.
 - Painted bands on a model vanished or got ragged edges in its light version, because the corners between two colours were taken away. Give such parts a higher number in `lows`. A thin sticker needs `o['sticker']=True`, or it gets a dark rim.
