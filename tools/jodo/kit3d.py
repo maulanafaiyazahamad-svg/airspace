@@ -1,7 +1,7 @@
 # Models made of parts for the game Jodo. Everything is built from code: boxes, plates, turned things, tubes, with soft edges, in metres, x to the right of the
 # driver, y forward, z up. save() works out how much light every corner gets (ao), and writes one file with all parts for js/engine/model.js.
 import bpy, bmesh, math, json, struct, gzip, sys, os, random, numpy as np
-from mathutils import Vector as V, Matrix, Euler
+from mathutils import Vector as V, Matrix, Euler, noise
 from mathutils.bvhtree import BVHTree
 pi=math.pi; HERE=os.path.dirname(os.path.abspath(__file__)); OUT=HERE+'/../../assets/jodo/'; R=random.Random(5)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -118,8 +118,8 @@ def shadows(P,N,extra=None,rays=40,far=.55):
             s+=1 if h is None else min(1,(h/far))**.8
         ao[i]=key[k]=s/rays
     return ao
-def save(name,meta=None,around={},low=.42):
-    """around: which other parts darken a part, because it is always seen together with them"""
+def save(name,meta=None,around={},low=.42,grain={}):
+    """around: which other parts darken a part, because it is always seen together with them. grain: {part: (how much, how fine)} makes a surface spotted, like stone"""
     os.makedirs(OUT,exist_ok=True); data={p:grab(p) for p in ORDER}; info={}; half=max(np.abs(np.concatenate([d[0] for d in data.values()])).max(),.001)
     for fine in (1,0):
         verts=[]; index=[]; parts=[]; at=0
@@ -132,7 +132,9 @@ def save(name,meta=None,around={},low=.42):
                             if m.type=='BEVEL': m.segments=1
                         if not o.get('keep') and len(o.data.polygons)>40: x=o.modifiers.new('d','DECIMATE'); x.ratio=low; x.use_collapse_triangulate=True
                 bpy.context.view_layer.update(); P,N,M=grab(p)
-            ex=[data[q][0] for q in around.get(p,[])]; A=shadows(P,N,np.concatenate(ex) if ex else None,rays=40 if fine else 24); mid=(P.min(0)+P.max(0))/2; r=float(np.linalg.norm(P-mid,axis=1).max())
+            ex=[data[q][0] for q in around.get(p,[])]; A=shadows(P,N,np.concatenate(ex) if ex else None,rays=40 if fine else 24); mid=(P.min(0)+P.max(0))/2
+            if p in grain: k,f=grain[p]; A=A*(1-k*np.clip(np.array([.5+.9*noise.fractal(V(q)*f,1.,2.1,4) for q in P]),0,1))
+            r=float(np.linalg.norm(P-mid,axis=1).max())
             q=np.concatenate([np.round(P/half*32767),np.round(N*511),(M*256+np.round(np.clip(A,0,1)*255))[:,None]],1).astype(np.int64); u,inv=np.unique(q,axis=0,return_inverse=True); inv=inv.reshape(-1,3); good=(inv[:,0]!=inv[:,1])&(inv[:,1]!=inv[:,2])&(inv[:,0]!=inv[:,2]); inv=inv[good]; m=M.reshape(-1,3)[good][:,0]; clear=m==ID['glass']
             tri=np.concatenate([inv[~clear],inv[clear]]); start=sum(len(i) for i in index); first=sum(len(v) for v in verts); verts.append(u); index.append(tri.reshape(-1)+first); solid=int((~clear).sum()*3)
             parts.append({'name':p,'solid':[start,solid],'glass':[start+solid,int(clear.sum()*3)],'mid':[round(float(v),4) for v in mid],'r':round(r,4)})

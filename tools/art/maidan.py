@@ -1,4 +1,4 @@
-# the cricket ground at night, seen from behind the batsman: stands full of people, grass, pitch. It gets see-through towards the bottom, where the player's own hand is
+# the cricket ground at night, seen from behind the batsman: stands full of people, grass, pitch. Only the sky lets a little of the room through
 # python maidan.py <out.webp> <quality> [height in px]. The numbers of the view (HY, F, HC, ZT) are the same as in js/games/cricket.js
 import sys, os
 from skins import noise, fbm, hexc, smooth
@@ -36,7 +36,7 @@ stair=(np.abs((s2/13.+.5)%1-.5)<.035); crowd=np.where(stair[...,None],C(0x59606e
 crowd*=(.62+.38*smooth(1.,8.,h2)*(1-smooth(12.5,16.5,h2)))[...,None]*(1-.35*smooth(.16,.31,np.abs(x)))[...,None]; top=band(h2,16.1,roof,.06); crowd=mix(crowd,C(0xaab4c4)*(.55+.6*(np.abs((s2/3.)%1-.5)<.17))[...,None],top)
 up=(y<=HY+F*(HC-1.0)/z2).astype(np.float32)*st; im=mix(im,crowd,up); a=np.maximum(a,up); im=mix(im,col*.86,led); a=np.maximum(a,led)
 soft=np.asarray(Image.fromarray((np.clip(im,0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(HP/1280*1.5))).astype(np.float32)/255; im=mix(im,soft,(y<HY+.004).astype(np.float32)); haze=np.exp(-((y-HY)/.05)**2)*.16; im=mix(im,C(0xbfe0ff),haze*a)
-# ---- light and how much of the room is seen through
-im*=(1.06-.30*smooth(.20,.34,np.abs(x)))[...,None]; see=1-.70*smooth(.46,.86,y); see=np.where(y<HY,.96,see); a*=see
+# ---- light
+im*=(1.06-.30*smooth(.20,.34,np.abs(x))-.16*smooth(.74,1.02,y))[...,None]; a*=np.where(y<HY,.96,1.)
 z3,h3,_=wall(58.); a=np.maximum(a,0)
 R=np.dstack([np.clip(im,0,1),np.clip(a,0,1)]); Image.fromarray((R*255).astype(np.uint8),'RGBA').save(out,'WEBP',quality=q,alpha_quality=80,method=6); print(WP,HP,os.path.getsize(out)//1024,'KB')
