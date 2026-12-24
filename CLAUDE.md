@@ -226,3 +226,5 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A number at the beginning of a spoken line comes out blurred ("tin ungliyan" sounded like "kin"). The line gets something in front that is cut away again, see `tools/voice/lead.py`, or simply begins with another word.
 - The hand in front of the train was a copy of the camera picture with one darkness for the whole hand: a pale patch at the wrist, and nothing at all on the weakest phones. `cutOut()` in `gl.js` came from that.
 - The light version of a model was made by one number for all parts. The rails lost their joints and the ring got corners, the wheels kept more than anyone can see. Look at what one picture draws, not at the size of the file (`lows` and `keep` in `kit3d.py`).
+- Some tests failed now and then, and it was called bad luck for weeks. The scripted hand changed its shape within a millisecond, that was taken for a speed of thousands of pixels, and the grab landed
+  outside the screen. A new shape is no movement now (`jump` in `inject()`). When a test fails sometimes, write down every picture around that moment and look for the reason.

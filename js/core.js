@@ -320,10 +320,10 @@ export const hand = window.__hand = {
   // Demo driver: feed a scripted hand pose through exactly the same path as the camera.
   inject(pose, t = performance.now()) {
     if (!pose) { if (this.present) { this.reset(); this.emit("lost", t); } return; }
-    const first = !this.present, was = this.pinched;
+    const first = !this.present, was = this.pinched, still = first || pose.jump;      // another shape of the hand from one picture to the next is no movement
     for (let i = 0; i < 21; i++) {
-      const prev = this.pts[i], nx = pose.pts[i][0], ny = pose.pts[i][1], dt = Math.max(1e-3, (t - this.detT) / 1000);
-      this.vel[i][0] = first ? 0 : (nx - prev[0]) / dt; this.vel[i][1] = first ? 0 : (ny - prev[1]) / dt;
+      const prev = this.pts[i], nx = pose.pts[i][0], ny = pose.pts[i][1], dt = Math.max(0.012, (t - this.detT) / 1000);
+      this.vel[i][0] = still ? 0 : (nx - prev[0]) / dt; this.vel[i][1] = still ? 0 : (ny - prev[1]) / dt;
       prev[0] = this.raw[i][0] = nx; prev[1] = this.raw[i][1] = ny;
     } this.world = pose.world || null;
     this.present = true; this.seen = t; this.detT = t;

@@ -41,12 +41,12 @@ const ANCHOR = { point: [-30, -192], hover: [-35, -125], pinch: [-35, -125] };
 
 function handDriver(POSES, ANCHOR) {
   window.__demo = true; // skips loading the real tracker
-  const S = 1.25; let cur = null;
+  const S = 1.25; let cur = null, shown = "";
   const pose = () => {
     const p = POSES[cur.name], a = ANCHOR[cur.name] || [8, -90];
     return { pinch: 0, pinched: false, ...p, ext: p.ext.map(Boolean), pts: p.pts.map(([x, y]) => [cur.x + (x - a[0]) * S, cur.y + (y - a[1]) * S]) };
   };
-  const send = () => { if (window.__hand && !window.__quiet) window.__hand.inject(cur && pose()); };       // film.js sets __quiet and moves the hand itself
+  const send = () => { if (!window.__hand || window.__quiet) return; const p = cur && pose(); if (p) p.jump = cur.name !== shown; shown = cur ? cur.name : ""; window.__hand.inject(p); };       // film.js sets __quiet and moves the hand itself
   setInterval(send, 30);
   // resolves once the app has drawn with the new pose, however slow this machine is
   window.__show = (name, x, y) => new Promise((done) => { cur = name ? { name, x, y } : null; send(); requestAnimationFrame(() => requestAnimationFrame(() => done())); });
