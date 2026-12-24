@@ -19,8 +19,9 @@ file.
     node tools/still.js film.mjpeg out.png mehndi "<code>"   one picture with the real tracker on a film of a hand
     node tools/signs.js film.mjpeg true.json     are stone, paper and scissors read right by the real tracker? (films from tools/art/mkpkk.py)
     node tools/counts.js film.mjpeg true.json    are the raised fingers counted right by the real tracker? (films from tools/art/mkginti.py)
+    node tools/crush.js film.mjpeg 40 [front]    how often does a real tracked fist take and crush what floats to it? (Robo Haath)
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
-    node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
+    node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
@@ -96,6 +97,11 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Ginti Rail | as many fingers held up as the number on the wagon says, either side of the hand | a fruit comes out of every finger. Held for half a second, they drop into the wagon and are counted aloud. Too few hang and wait, too many shake their head. The train moves on to the next wagon |
 | | the button + | sums: the robot's hand brings the first part, the player adds the rest (up to 10). The button 1 goes back to counting |
 | | (all wagons full) | the train runs around the player's own hand. The number of fingers is its speed, a fist stops it with a whistle. Then the next train comes |
+| Robo Haath | a hand held up | puts on a robot's glove: the parts fly in and lock on. It follows every finger, from both sides |
+| | a fist around the thing that floats there | holds and presses it: cracks, then it bursts. Opening the hand lets go, the cracks stay. An open hand that waits gets the thing by itself. A fist that the camera loses finishes what it holds |
+| | a fast swing, fist or open | breaks soft things at once, hard ones after two or three blows. Coal can only be pressed |
+| | (five broken things, five lamps) | a lump of coal comes, glows while it is pressed and leaves a diamond. The diamonds are counted for good, the glove changes its colour. Nobody can lose |
+| | the button with the dot | next of six colours |
 | Gubbare | a moving or hand on a balloon | the right letter bursts, flies into the sign and lights one of five lamps. A wrong one loses its air and whizzes off, that is all. Five right ones bring the thing (or as many balloons as the number says) and the next letter |
 | | an open hand that rests | bursts nothing, balloons go around it. A finger held on a balloon bursts it |
 | | the buttons A, अ, 1 | change what is asked. The place in each row is kept |
@@ -129,6 +135,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `model.js`: things made of many parts (`assets/jodo/*.bin`, made in `tools/jodo/`, a light version `_s.bin` for weak phones). `loadModel`, then `models(list)` draws all parts
     in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. `bend` curls a flat part like paper (three numbers) or lays it on a circle (a fourth one: the train and its track). `casts: false` gets shadows and throws none. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
     turnings are quaternions (`about`, `after`, `facing`). `skin: true` is the unseen finger inside a ring: it hides what is behind it and carries the shadow. `silver` and `gilt` are metals for jewellery (`steel` and `gold` mirror a dark room and look black on something small).
+    `Q` may also be nine numbers, where the model's own x, y and z go: so a part gets the length and width of a real bone. A model with `grain` in its head has stone, brick, coal, ice, melon and the like, worked out for every pixel, and `heat` lets light through its cracks. `among` draws something flat between the parts, with depth.
+    Give things that look the same the same `dye` and `glow` object, a new one is sent to the chip every time.
   - `gems.js`: cut stones. The light is followed through the real sides of the stone, split into colours. Loaded by itself when a model has stones (`gems` in its file). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
@@ -147,7 +155,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
   `js/games/jodo.js` (the building) with `vahan.js` (`THINGS`: parts, places, order, colours, words; and what every finished thing does. **A new thing to build** is a model from `tools/jodo/`, one entry there and one
-  icon in `jodo.js`), `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
+  icon in `jodo.js`), `js/games/robo.js` (the crushing: `THINGS` says how big, how hard and how many pieces, `ROUNDS` the order) with `dastana.js` (**a robot's glove on the player's own hand**: `follow()` lays the bones
+  through the measured points, `grasp()` closes the robot's fingers around `hold` only until they touch it, `stand()` is a hand that isn't there, `rubber()` the black glove between the parts, `parts()` and `gleam()` draw it), `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
   `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) `chudi.js` (bangles
   as rings in space, the sets, how they slide), `anguthi.js` (rings: `SETS` says which ring sits on which finger, `lie()` how every finger bone lies in space, the butterfly, the snake; loaded only when wanted) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`); `WHOLE` in `sajao.js` are the whole looks of Dulhan,
@@ -235,3 +244,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - The shadow of a high stone fell far away on a finger that lay sideways and looked like a stain. It fades with the distance from the ring.
 - A test asked "are the new rings on?" before they were loaded, and the old ones answered. Ask for the thing itself (`rings().set`), not for the number of the button.
 - Lines drawn with `stroke` in an icon also go around what is filled, because the buttons set a line width. A hole in a filled shape needs `stroke="none"`.
+- A fast fist jumped right over the melon between two pictures and hit nothing. What is hit by a hand is measured along its whole way since the last picture (`things()` in `robo.js`).
+- How long a lost fist is waited for was worked out again on every picture, from what was left to do, so the end came nearer and nearer and the fist let go just before. Such a time is fixed once, when it begins.
+- Painted bands on a model vanished or got ragged edges in its light version, because the corners between two colours were taken away. Give such parts a higher number in `lows`. A thin sticker needs `o['sticker']=True`, or it gets a dark rim.
