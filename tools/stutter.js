@@ -34,7 +34,7 @@ function watchFirsts() {
 
 (async () => {
   const srv = await serve(), b = await launch(room()), c = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, permissions: ["camera"] }), p = await c.newPage(); p.on("pageerror", (e) => console.log("ERROR in the app:", String(e.stack || e).split("\n").slice(0, 4).join(" | ")));
-  await p.addInitScript(([l, go, store]) => { localStorage.setItem("shahzad.quality", l); if (store && !localStorage.getItem("shahzad." + go)) localStorage.setItem("shahzad." + go, store); }, [level, go, STORE]);
+  await p.addInitScript(([l, go, store]) => { localStorage.setItem("shahzad.fixed", l); if (store && !localStorage.getItem("shahzad." + go)) localStorage.setItem("shahzad." + go, store); }, [level, go, STORE]);
   await p.addInitScript(eval(`(() => { ${kit}; return "(" + handDriver + ")(" + JSON.stringify(POSES) + "," + JSON.stringify(ANCHOR) + ")"; })()`)); if (FIRST) await p.addInitScript(watchFirsts);
   await p.goto(srv.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); await p.waitForTimeout(1200); await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: +slow });
   if (TRACE) await b.startTracing(p, { categories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "toplevel", "gpu", "gpu.angle", "disabled-by-default-gpu.angle", "blink.user_timing", "disabled-by-default-v8.cpu_profiler", "disabled-by-default-gpu.service"] });

@@ -4,7 +4,7 @@ const { serve, launch } = require("./lib.js"), fs = require("fs"), [,, film, tru
 (async () => {
   const s = await serve(), b = await launch(film), p = await (await b.newContext({ viewport: { width: 412, height: 915 }, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).slice(0, 400)));
   await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); });
-  await p.addInitScript((l) => localStorage.setItem("shahzad.quality", l), process.env.LEVEL || "1"); await p.goto(s.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); if (process.env.FRONT) await p.click("[data-cam=user]"); await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go);
+  await p.addInitScript((l) => localStorage.setItem("shahzad.fixed", l), process.env.LEVEL || "1"); await p.goto(s.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); if (process.env.FRONT) await p.click("[data-cam=user]"); await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go);
   await p.waitForFunction(() => window.shahzad.tracker.ready && window.shahzad.game?.debug().ready, null, { timeout: 60000 }); if (process.env.SCENE) await p.evaluate(`(() => { const G = window.shahzad.game; ${process.env.SCENE} })()`);
   await p.evaluate(async () => {
     const m = await import("./js/engine/mirror.js"), g = await import("./js/engine/gl.js"), o = await import("./js/engine/outline.js"), gl = g.stage.gl, px = new Uint8Array(4), S = g.stage; window.__rows = []; let last = -1;

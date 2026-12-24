@@ -67,7 +67,7 @@ const SCENES = {
   for (const [id, [[w, h], c0, c1, fn]] of Object.entries(SCENES)) {
     if (only.length && !only.includes(id)) continue;
     const p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 })).newPage(); p.on("pageerror", (e) => console.log(id, "ERR", String(e.stack || e).split("\n").slice(0, 3).join(" | ")));
-    await p.addInitScript(() => { window.__demo = true; localStorage.setItem("shahzad.quality", "4"); }); await p.goto(srv.url + "?u=1"); await p.waitForTimeout(300);
+    await p.addInitScript(() => { window.__demo = true; localStorage.setItem("shahzad.fixed", "4"); }); await p.goto(srv.url + "?u=1"); await p.waitForTimeout(300);
     await p.addStyleTag({ content: `body>*:not(#stage){display:none!important} #stage{display:block!important} html,body{background:radial-gradient(120% 95% at 50% 34%, ${c0}, ${c1} 78%)!important}` });
     await p.evaluate(async (src) => {
       const g = await import("/js/engine/gl.js"), ink = await import("/js/engine/ink.js"), as = await import("/js/engine/assets.js"), core = await import("/js/core.js"); g.openStage(); g.canvas.hidden = false; g.fit(); const L = await as.json("letters.json"), todo = [], pics = {}, W = g.stage.W, H = g.stage.H;

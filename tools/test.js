@@ -139,7 +139,8 @@ test("home opens and shows the version", null, async (app) => {
 test("real hand tracker loads", null, async (app) => {
   await app.page.goto(app.base + "?u=1");
   await app.page.evaluate(() => document.querySelector("[data-go=kb]").click());
-  await app.until(() => document.getElementById("lamp").dataset.s === "off", null, "the tracker did not load", 120000);
+  await app.until(() => window.shahzad.tracker.ready, null, "the tracker did not load", 120000); await app.until(() => window.shahzad.tracker.fps > 0 && document.getElementById("loading").hidden, null, "it doesn't look at the camera", 20000);
+  const t = await app.page.evaluate(() => ({ ...window.shahzad.tracker })); check(t.where === "worker" && t.model === "lite", "the wrong tracker: " + JSON.stringify(t));
 });
 
 /* ---------- keyboard ---------- */

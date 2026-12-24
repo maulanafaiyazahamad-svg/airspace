@@ -3,7 +3,7 @@
 const { serve, launch } = require("./lib.js"), fs = require("fs"), [,, film, truth, secs = "58", shot = ""] = process.argv;
 (async () => {
   const s = await serve(), b = await launch(film), p = await (await b.newContext({ viewport: { width: 412, height: 915 }, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).slice(0, 400)));
-  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); localStorage.setItem("shahzad.quality", "0"); });
+  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); localStorage.setItem("shahzad.fixed", "0"); });
   await p.goto(s.url + "?u=1"); await p.waitForSelector("[data-go=patthar]"); if (process.env.FRONT) await p.click("[data-cam=user]"); await p.evaluate(() => document.querySelector("[data-go=patthar]").click());
   await p.waitForFunction(() => window.shahzad.tracker.ready && window.shahzad.game?.debug().ready, null, { timeout: 60000 });
   await p.evaluate(async () => {

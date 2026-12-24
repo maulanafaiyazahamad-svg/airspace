@@ -6,7 +6,7 @@ const [,, out, name, code, level = "3"] = process.argv, [w, h] = (process.env.VI
 (async () => {
   const s = await serve(), b = await launch(), dir = fs.mkdtempSync(path.join(os.tmpdir(), "model-")), views = code.split(";;");
   const p = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: S })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).split("\n").slice(0, 3).join(" | "))); p.on("console", (m) => m.type() === "error" && console.log("console:", m.text().slice(0, 300)));
-  await p.addInitScript((l) => { window.__demo = true; localStorage.setItem("shahzad.quality", l); }, level); await p.goto(s.url + "?u=1"); await p.waitForTimeout(300);
+  await p.addInitScript((l) => { window.__demo = true; localStorage.setItem("shahzad.fixed", l); }, level); await p.goto(s.url + "?u=1"); await p.waitForTimeout(300);
   await p.addStyleTag({ content: `body>*:not(#stage){display:none!important} #stage{display:block!important} html,body{background:${process.env.BACK || "radial-gradient(120% 95% at 50% 34%, #4d5a66, #12161b 78%)"}!important}` });
   await p.evaluate(async (n) => { const g = window.g = await import("/js/engine/gl.js"), M = window.M = await import("/js/engine/model.js"); g.openStage(); g.canvas.hidden = false; g.fit(); window.m = await M.loadModel(n); }, name);
   for (let i = 0; i < views.length; i++) {

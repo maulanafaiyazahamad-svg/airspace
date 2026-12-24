@@ -1,45 +1,46 @@
 // Camera + hand tracking shared by every mode.
-// Detection runs once per camera frame; rendering runs at screen refresh and
+// The tracker looks at the camera in a worker; rendering runs at screen refresh and
 // predicts the hand forward from its filtered velocity, so motion feels instant.
-import { FilesetResolver, HandLandmarker } from "../vendor/mediapipe/vision_bundle.mjs";
+import { bytes, bitmap } from "./engine/assets.js";
+import { TEXTS } from "./files.js";
 
 export const video = document.getElementById("cam");
 export const view = { W: innerWidth, H: innerHeight, dpr: Math.min(devicePixelRatio || 1, 1.5), facing: "environment" };
 addEventListener("resize", () => { view.W = innerWidth; view.H = innerHeight; });
 /** How sharp the robot and the keyboard are drawn. 1.5 is as good as it gets on a phone. */
 export function sharpness(d) { view.dpr = Math.min(devicePixelRatio || 1, d); }
+const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+const BASE = document.baseURI, near = (path) => new URL(path, BASE).href;
 
 /* ---------- camera ---------- */
-let stream = null;
-export async function startCamera(facing = view.facing) {
-  if (stream) stream.getTracks().forEach((t) => t.stop());
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
-    });
-  } catch (e) {
-    if (e.name === "NotAllowedError") throw e;
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing } });
-  }
-  view.facing = facing;
-  video.srcObject = stream;
-  video.classList.toggle("mirror", facing === "user");
-  await video.play();
-  if (!video.videoWidth) await new Promise((r) => video.addEventListener("loadedmetadata", r, { once: true }));
-  hand.reset();
-  tuneCamera();
+/** The longer side of the camera's picture. A small one looks blurred on a phone's screen, a weak phone can't carry a big one (quality.js). */
+export const lens = { long: 1280 };
+let stream = null, starting = null, side = "";              // side: which camera it is, front or back
+/** Opens the camera, or waits for it if it is opening already. */
+export function startCamera(facing = view.facing) {
+  if (starting?.facing === facing) return starting.p;
+  const before = starting?.p, p = open(facing, before).finally(() => { if (starting?.p === p) starting = null; }); starting = { facing, p }; return p;
 }
+async function open(facing, before) {
+  if (before) await before.catch(() => {}); if (side === facing && cameraOn()) return;
+  if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null;
+  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: "NoCam" }); let s;
+  try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: lens.long }, height: { ideal: lens.long > 800 ? Math.round(lens.long * 9 / 16) : 480 }, frameRate: { ideal: 30 } } }); }
+  catch (e) { if (e.name === "NotAllowedError") throw e; s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing } }); }
+  stream = s; view.facing = side = facing; video.srcObject = s; video.classList.toggle("mirror", facing === "user");
+  await video.play(); if (!video.videoWidth) await new Promise((r) => video.addEventListener("loadedmetadata", r, { once: true }));
+  hand.reset(); schedule(); tuneCamera();
+}
+/** Nobody needs it: the phone stays cool. */
+export function stopCamera() { if (starting) return; stream?.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; }
+export const cameraOn = () => !!stream && stream.getVideoTracks()[0]?.readyState === "live";
 
 /* ---------- camera tuning: focus, exposure, torch ---------- */
 export const light = { level: 1, torch: false, canTorch: false, userTorch: null, boost: false };
 async function tuneCamera() {
   const track = stream && stream.getVideoTracks()[0]; if (!track) return;
-  const caps = track.getCapabilities ? track.getCapabilities() : {};
-  const adv = {};
-  if (caps.focusMode && caps.focusMode.includes("continuous")) adv.focusMode = "continuous";
-  if (caps.exposureMode && caps.exposureMode.includes("continuous")) adv.exposureMode = "continuous";
-  if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes("continuous")) adv.whiteBalanceMode = "continuous";
+  const caps = track.getCapabilities ? track.getCapabilities() : {}, set = track.getSettings ? track.getSettings() : {}, adv = {};
+  for (const k of ["focusMode", "exposureMode", "whiteBalanceMode"]) if (caps[k]?.includes("continuous") && set[k] !== "continuous") adv[k] = "continuous";      // most phones do so by themselves, and asking makes the picture stop for a moment
   try { if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] }); } catch {}
   light.canTorch = !!caps.torch; light.torch = false;
   document.dispatchEvent(new Event("shahzad:camera"));
@@ -50,141 +51,116 @@ export async function setTorch(on) {
   document.dispatchEvent(new Event("shahzad:camera"));
   return true;
 }
-// how bright the room is (0..1), measured a couple of times a second on a tiny copy of the frame
-const meter = document.createElement("canvas"); meter.width = 32; meter.height = 24;
-const mctx = meter.getContext("2d", { willReadFrequently: true });
-setInterval(() => {
-  if (!stream || !video.videoWidth || tracker.rest) return;
-  try {
-    mctx.drawImage(video, 0, 0, 32, 24); const d = mctx.getImageData(0, 0, 32, 24).data; let sum = 0;
-    for (let i = 0; i < d.length; i += 4) sum += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
-    light.level = sum / (d.length / 4) / 255;
-  } catch { return; }
-  light.boost = light.level < 0.33;
+/** How bright the room is (0..1). The worker measures it now and then, because on this thread it would stop the picture. */
+function lit(level) {
+  light.level = level; light.boost = level < 0.33;
   // a dark room: switch the back camera's torch on by itself (unless the user switched it off)
-  if (light.level < 0.2 && !light.torch && light.canTorch && view.facing === "environment" && light.userTorch !== false) setTorch(true);
-}, 1400);
-// a brightened copy of the frame for the tracker when the room is dim
-const lift = document.createElement("canvas"), lctx = lift.getContext("2d");
-function trackerInput() {
-  if (!light.boost) return video;
-  if (lift.width !== video.videoWidth) { lift.width = video.videoWidth; lift.height = video.videoHeight; }
-  const k = Math.min(2.6, 0.45 / Math.max(0.05, light.level));
-  lctx.filter = `brightness(${k.toFixed(2)}) contrast(1.25)`;
-  lctx.drawImage(video, 0, 0);
-  return lift;
+  if (level < 0.2 && !light.torch && light.canTorch && view.facing === "environment" && light.userTorch !== false) setTorch(true);
 }
-export const cameraOn = () => !!stream;
 
 /* ---------- tracker ---------- */
-// The tracker runs in a worker when the phone allows it. If that fails it runs here, as it used to.
-let landmarker = null, loading = null, worker = null, busyAt = 0;
-export const tracker = { ready: false, fps: 0, latency: 0, delegate: "", where: "", gap: 0, rest: false };   // rest: nobody needs the hand, for example on the home screen
-const OPTIONS = { runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4 };
-const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
-async function download(url, onProgress = () => {}, size = 0) {
-  const res = await fetch(url); if (!res.ok) throw new Error(url + " " + res.status);
-  if (!res.body) return new Uint8Array(await res.arrayBuffer());
-  const total = +res.headers.get("content-length") || size, reader = res.body.getReader(), parts = []; let got = 0;
-  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) onProgress(Math.min(1, got / total)); }
-  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
-  return buf;
-}
-export function loadTracker(onProgress = () => {}) {
+// It runs in a worker and on the processor, so that drawing never waits for it and the graphics chip belongs to the game alone. Only a phone whose processor is too slow for that lets the chip do it.
+// The model inside the app is big. The quick one is twice as fast and as good (tools/hands/): its part for the points comes once from the internet, the part that finds hands is taken from the big one.
+let landmarker = null, loading = null, worker = null, busyAt = 0, frames = typeof VideoFrame !== "undefined" && remember("shahzad.frames") !== "0", lightT = 0, dark = 0;
+export const tracker = { ready: false, fps: 0, latency: 0, own: 0, delegate: "", where: "", model: "", bench: 0, gap: 0, rest: true };   // rest: nobody needs the hand, for example on the home screen. own: how long the looking itself takes. bench: the same, measured at the start
+const OPTIONS = { runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4 }, SEE = 640;       // SEE: the longer side of the picture it gets
+async function download(path) { const r = await fetch(near(path)); if (!r.ok) throw new Error(path + " " + r.status); return new Uint8Array(await r.arrayBuffer()); }
+/** The part of MediaPipe that fits this phone. */
+const simd = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } };
+const wasm = "vendor/mediapipe/wasm/vision_wasm_" + (simd() ? "" : "nosimd_") + "internal";
+const model = () => download("hand_landmarker.task");
+/** The quick part. Whoever has no internet the very first time gets the big model alone, and the quick one at the next start. */
+const quick = () => Promise.race([bytes("model/hand_points_lite.tflite").catch(() => null), new Promise((k) => setTimeout(k, 6000, null))]);
+/** Gets everything ready. Call it as early as possible: it takes a second or two, and nobody should ever see that. */
+export function loadTracker() {
   if (loading) return loading;
   loading = (async () => {
-    modelBuf = await download(new URL("../hand_landmarker.task", import.meta.url), (f) => onProgress(f * 0.7), 7819105);
-    filesets = await FilesetResolver.forVisionTasks(new URL("../vendor/mediapipe/wasm", import.meta.url).href);
-    onProgress(0.75);
-    if (!(await startWorker())) await build(useCpu ? "CPU" : "GPU");
-    onProgress(1);
-    tracker.ready = true;
-    schedule();
-    setInterval(watchdog, 500);
-  })();
-  return loading;
+    if (!(await startWorker())) await build("CPU");
+    tracker.ready = true; schedule(); setInterval(watchdog, 500);
+  })(); loading.catch(() => { loading = null; }); return loading;
 }
 
 async function startWorker() {
   if (remember("shahzad.worker") === "0" || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return false;
-  const urls = [], link = (data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); urls.push(u); return u; };
+  const urls = [], link = (data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); urls.push(u); return u; }, chip = remember("shahzad.chip"), big = remember("shahzad.model") === "full";
   try {
-    const [code, bundle, loader, wasm] = await Promise.all([new URL("track-worker.js", import.meta.url), new URL("../vendor/mediapipe/vision_bundle.mjs", import.meta.url), filesets.wasmLoaderPath, filesets.wasmBinaryPath].map((u) => download(u)));
-    const w = new Worker(link(code, "text/javascript"));
+    const [code, bundle, loader, binary, buf, lite, warm] = await Promise.all([TEXTS["js/track-worker.js"] || download("js/track-worker.js"), download("vendor/mediapipe/vision_bundle.mjs"), download(wasm + ".js"), download(wasm + ".wasm"), model(), big ? null : quick(), bitmap("hand/warm.webp").catch(() => null)]);
+    const w = new Worker(link(code, "text/javascript")), delegate = chip === "gpu" || chip === "try" ? "GPU" : "CPU";
     const ok = await new Promise((done) => {
-      const t = setTimeout(() => done(false), 15000);
+      const t = setTimeout(() => done(false), 25000);
       w.onmessage = ({ data }) => { clearTimeout(t); done(!!data.ready); }; w.onerror = () => { clearTimeout(t); done(false); };
-      w.postMessage({ init: true, bundle: link(bundle, "text/javascript"), loader: link(loader, "text/javascript"), wasm: link(wasm, "application/wasm"),
-        options: { ...OPTIONS, baseOptions: { modelAssetBuffer: modelBuf.slice(), delegate: useCpu ? "CPU" : "GPU" } } });
+      w.postMessage({ init: true, bundle: link(bundle, "text/javascript"), loader: link(loader, "text/javascript"), wasm: link(binary, "application/wasm"), warm, model: buf, lite, options: { ...OPTIONS, baseOptions: { delegate } } }, [buf.buffer, lite, warm].filter(Boolean));
     });
-    if (!ok) { w.terminate(); return false; }
+    if (!ok) { w.terminate(); if (chip) remember("shahzad.chip", "no"); return false; }
     worker = w; w.onmessage = fromWorker; w.onerror = () => { errRun = 99; };
-    tracker.where = "worker"; tracker.delegate = useCpu ? "CPU" : "GPU";
+    tracker.where = "worker"; tracker.delegate = delegate; tracker.model = lite ? "lite" : "full";
     return true;
-  } catch { return false; } finally { urls.forEach((u) => URL.revokeObjectURL(u)); }
+  } catch { return false; } finally { setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 30000); }
+}
+/** The worker has looked at a picture of a hand a few times and says how long it takes. What fits this phone is chosen for the next start. */
+function measured(ms) {
+  tracker.bench = ms; const chip = remember("shahzad.chip");
+  if (tracker.delegate === "GPU") { if (chip === "try") { const cpu = +remember("shahzad.bench") || 99; remember("shahzad.chip", ms < cpu * 0.6 ? "gpu" : "no"); } return; }
+  if (tracker.model === "lite") { remember("shahzad.bench", ms.toFixed(1)); if (ms < 11) remember("shahzad.model", "full"); else if (ms > 75 && !chip) remember("shahzad.chip", "try"); }
+  else if (ms > 30 && remember("shahzad.model") === "full") remember("shahzad.model", "lite");
 }
 function fromWorker({ data: m }) {
+  if (m.bench) { measured(m.bench); return; }
   busyAt = 0;
+  if (m.light !== undefined) {
+    // some phones hand over a black picture this way: then it goes the old way
+    if (m.light < 0.004 && frames) { if (++dark === 2 && !blackHere()) { frames = false; remember("shahzad.frames", "0"); } } else dark = 0; lit(m.light);
+  }
   if (m.error) { errRun++; return; }
-  errRun = 0; count(m.t, performance.now() - m.t);
+  errRun = 0; count(m.t, performance.now() - m.t); tracker.own = tracker.own ? tracker.own * 0.9 + m.ms * 0.1 : m.ms;
   if (!m.points) { hand.update({}, m.t); return; }
-  if (!proven) { proven = true; remember("shahzad.worker", "1"); }
   const f = m.points, a = [], w = [];
   for (let i = 0; i < 126; i += 6) { a.push({ x: f[i], y: f[i + 1], z: f[i + 2] }); w.push({ x: f[i + 3], y: f[i + 4], z: f[i + 5] }); }
   hand.update({ landmarks: [a], worldLandmarks: [w], side: m.side }, m.t);
 }
-// Until the worker has found its first hand on this phone, nobody knows whether it really sees the camera. If it finds
-// none for ten seconds, a second tracker looks from this thread. If that one sees a hand, the worker has to go.
-let proven = remember("shahzad.worker") === "1", doubt = 0;
-async function secondOpinion() {
-  let t, n = 0, ts = performance.now(); try { t = await HandLandmarker.createFromOptions(filesets, { ...OPTIONS, baseOptions: { modelAssetBuffer: modelBuf.slice(), delegate: "CPU" } }); } catch { return; }
-  for (; n < 24 && worker && !proven; n++) {
-    let sees = false; if (!tracker.rest && !document.hidden) try { sees = !!t.detectForVideo(trackerInput(), (ts += 500)).landmarks?.[0]; } catch {}
-    await new Promise((k) => setTimeout(k, sees ? 1500 : 500)); if (sees && !proven && worker) { rebuilding = true; try { t.close(); t = null; await leaveWorker(); } catch {} rebuilding = false; break; }
-  }
-  try { t?.close(); } catch {}
+function blackHere() { try { const c = document.createElement("canvas"); c.width = c.height = 8; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(video, 0, 0, 8, 8); return x.getImageData(0, 0, 8, 8).data.every((v, i) => i % 4 === 3 || v < 3); } catch { return true; } }
+/** The newest camera picture goes to the worker. It costs this thread next to nothing. */
+function send(t) {
+  const m = { t, size: SEE, lift: light.boost ? Math.min(2.6, 0.45 / Math.max(0.05, light.level)) : 1, light: t - lightT > 1300 }; if (m.light) lightT = t;
+  if (frames) try { m.frame = new VideoFrame(video, { timestamp: Math.round(t * 1000) }); worker.postMessage(m, [m.frame]); return; } catch { frames = false; }
+  const k = Math.min(1, SEE / Math.max(video.videoWidth, video.videoHeight)); createImageBitmap(video, { resizeWidth: Math.round(video.videoWidth * k), resizeHeight: Math.round(video.videoHeight * k), resizeQuality: "low" }).then((f) => { m.frame = f; worker ? worker.postMessage(m, [f]) : f.close(); }).catch(() => { busyAt = 0; errRun++; });
 }
 // The worker stopped answering: put the tracker on this thread, and start there next time.
 async function leaveWorker() {
   try { worker?.terminate(); } catch {}
-  worker = null; busyAt = 0; remember("shahzad.worker", "0"); await build(useCpu ? "CPU" : "GPU");
+  worker = null; busyAt = 0; if (tracker.delegate === "GPU") remember("shahzad.chip", "no"); else remember("shahzad.worker", "0"); await build("CPU");
 }
 
-let modelBuf = null, filesets = null, rebuilding = false, errRun = 0, lastDetect = 0, useCpu = remember("shahzad.cpu") === "1";
+let rebuilding = false, errRun = 0, lastDetect = 0;
 async function build(delegate) {
-  const opts = (d) => ({ ...OPTIONS, baseOptions: { modelAssetBuffer: modelBuf, delegate: d } });
-  try { landmarker?.close(); } catch {}
-  landmarker = null;
-  try { landmarker = await HandLandmarker.createFromOptions(filesets, opts(delegate)); tracker.delegate = delegate; }
-  catch { landmarker = await HandLandmarker.createFromOptions(filesets, opts("CPU")); tracker.delegate = "CPU"; }
-  tracker.where = "page"; lastTs = 0; errRun = 0;
+  const { HandLandmarker } = await import(near("vendor/mediapipe/vision_bundle.mjs")), files = { wasmLoaderPath: near(wasm + ".js"), wasmBinaryPath: near(wasm + ".wasm") }, opts = { ...OPTIONS, baseOptions: { modelAssetBuffer: await model(), delegate } };
+  try { landmarker?.close(); } catch {} landmarker = null; landmarker = await HandLandmarker.createFromOptions(files, opts); tracker.delegate = delegate; tracker.where = "page"; tracker.model = "full"; lastTs = 0; errRun = 0;
 }
 // Keeps hand tracking alive: restarts the camera if the phone stopped it, restarts detection if it
 // stalled, and rebuilds the tracker (falling back from the GPU to the CPU) if it keeps failing.
 async function watchdog() {
   if (rebuilding || !stream) return;
   const track = stream.getVideoTracks()[0];
-  if (!track || track.readyState === "ended") { try { await startCamera(view.facing); } catch {} return; }
+  if (!track || track.readyState === "ended") { if (!document.hidden && !starting) try { await startCamera(view.facing); } catch {} return; }
   if (video.paused) { try { await video.play(); } catch {} }
   if (worker && !document.hidden && (errRun > 8 || (busyAt && performance.now() - busyAt > 9000))) { rebuilding = true; try { await leaveWorker(); } catch {} rebuilding = false; }
-  else if (errRun > 8) { rebuilding = true; useCpu = true; remember("shahzad.cpu", "1"); try { await build("CPU"); } catch {} rebuilding = false; }
-  if (worker && !proven && !tracker.rest && !document.hidden && (doubt += 0.5) === 10) secondOpinion();
+  else if (!worker && errRun > 8) { rebuilding = true; try { await build("CPU"); } catch {} rebuilding = false; }
   if (performance.now() - lastDetect > 1200) schedule();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); video.play().catch(() => {}); setTimeout(watchdog, 300); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); if (stream) video.play().catch(() => {}); setTimeout(watchdog, 300); } });
 /** Called with the time of every new camera picture, just before the tracker may get it. engine/mirror.js keeps them. */
 export const eachFrame = new Set();
 /** The same, but only for the pictures that the tracker really gets; the answer carries the same time. engine/own.js keeps those. */
 export const sentFrame = new Set();
-let lastTs = 0, lastVT = -1, frames = 0, fpsT = performance.now(), pending = false;
+let lastTs = 0, lastVT = -1, seen = 0, fpsT = performance.now(), pending = false;
 function schedule() {
   if (pending) return; pending = true;
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => { pending = false; detect(); });
   else requestAnimationFrame(() => { pending = false; video.currentTime !== lastVT ? detect() : schedule(); });
 }
 function count(ts, ms) {
-  tracker.latency = tracker.latency * 0.9 + ms * 0.1; frames++;
-  if (ts - fpsT > 1000) { tracker.fps = Math.round((frames * 1000) / (ts - fpsT)); frames = 0; fpsT = ts; }
+  tracker.latency = tracker.latency ? tracker.latency * 0.9 + ms * 0.1 : ms; seen++;
+  if (ts - fpsT > 1000) { tracker.fps = Math.round((seen * 1000) / (ts - fpsT)); seen = 0; fpsT = ts; }
 }
 function detect() {
   const now = performance.now(); lastDetect = now; for (const f of eachFrame) f(now);
@@ -192,12 +168,11 @@ function detect() {
   if (!rebuilding && !tracker.rest && video.readyState >= 2 && video.videoWidth && now - lastTs >= tracker.gap - 4) {
     if (worker) {
       if (!busyAt) {
-        lastVT = video.currentTime; lastTs = busyAt = now; for (const f of sentFrame) f(now);
-        createImageBitmap(trackerInput()).then((frame) => worker ? worker.postMessage({ frame, t: now }, [frame]) : frame.close()).catch(() => { busyAt = 0; errRun++; });
+        lastVT = video.currentTime; lastTs = busyAt = now; for (const f of sentFrame) f(now); send(now);
       }
     } else if (landmarker) {
       lastVT = video.currentTime; const ts = now <= lastTs ? lastTs + 0.1 : now; lastTs = ts; for (const f of sentFrame) f(ts);
-      try { const res = landmarker.detectForVideo(trackerInput(), ts); errRun = 0; count(ts, performance.now() - ts); res.side = res.handedness?.[0]?.[0]?.categoryName || ""; hand.update(res, ts); }
+      try { const res = landmarker.detectForVideo(video, ts); errRun = 0; count(ts, performance.now() - ts); res.side = res.handedness?.[0]?.[0]?.categoryName || ""; hand.update(res, ts); }
       catch { errRun++; }
     }
   } else lastVT = video.currentTime;

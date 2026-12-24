@@ -8,7 +8,7 @@ const kit = take("const OPEN =", "/* ---------- running"); const [,, out, go, co
   const [vw, vh] = (process.env.VIEW || "412x915").split("x").map(Number);
   const p = await (await b.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: +scale, permissions: ["camera"] })).newPage();
   p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).split("\n").slice(0, 4).join(" | "))); p.on("console", (m) => { if ((m.type() === "error" && !/404/.test(m.text())) || m.type() === "log") console.log("LOG", m.text().slice(0, 300)); });
-  if (level) await p.addInitScript((l) => localStorage.setItem("shahzad.quality", l), level);
+  if (level) await p.addInitScript((l) => localStorage.setItem("shahzad.fixed", l), level);
   await p.addInitScript(eval(`(() => { ${kit}; return "(" + handDriver + ")(" + JSON.stringify(POSES) + "," + JSON.stringify(ANCHOR) + ")"; })()`));
   await p.goto(srv.url + "?u=1");
   if (go !== "-") { await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go); await p.waitForFunction(() => !document.getElementById("bar").hidden && document.getElementById("cam").videoWidth, null, { timeout: 20000 }); await p.waitForTimeout(900); }

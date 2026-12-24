@@ -23,18 +23,40 @@ body.at-home #cam { opacity: 0; }
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 
 /* ---------- top bar ---------- */
-#bar { position: fixed; z-index: 5; left: 0; right: 0; top: 0; display: flex; justify-content: space-between;
+#bar { position: fixed; z-index: 5; left: 0; right: 0; top: 0; display: flex; gap: 10px;
   padding: calc(12px + env(safe-area-inset-top,0px)) max(14px, env(safe-area-inset-right,0px)) 0 max(14px, env(safe-area-inset-left,0px)); pointer-events: none; }
+#bar .gap { flex: 1; }
 #bar button { pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22);
   background: rgba(0,0,0,.32); display: grid; place-items: center; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-#loading { position: fixed; z-index: 5; left: 50%; top: calc(70px + env(safe-area-inset-top,0px)); transform: translateX(-50%);
-  width: min(300px, 80vw); text-align: center; transition: opacity .4s; }
-#loading.done { opacity: 0; }
-#loading p { margin: 0 0 10px; font-size: 14px; color: var(--ink); text-shadow: 0 1px 8px #000; }
-#loading .bar { height: 3px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
-#loading .bar b { display: block; height: 100%; width: 0; background: rgb(var(--holo)); box-shadow: 0 0 10px rgb(var(--holo)); transition: width .2s; }
+/* only on the very first start of a slow phone */
+#loading { position: fixed; z-index: 6; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; }
+#loading i { display: block; width: 100%; height: 100%; border-radius: 50%; border: 5px solid rgba(255,255,255,.2); border-top-color: #fff; animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+/* ---------- from the home screen into a game: its picture, until the game is there ---------- */
+#cover { position: fixed; inset: 0; z-index: 9; overflow: hidden; background: #06080c; pointer-events: none; }
+#cover .far { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(26px) brightness(.42) saturate(1.25); }
+#cover .card { position: absolute; left: 5%; right: 5%; top: 50%; aspect-ratio: 1.9; transform: translateY(-58%); border-radius: 28px; overflow: hidden; box-shadow: 0 26px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.16); }
+#cover .card img { width: 100%; height: 100%; object-fit: cover; }
+#cover b { position: absolute; left: 0; right: 0; top: calc(50% + 24vw); text-align: center; font: 700 clamp(36px, 11vw, 56px)/1.1 "Baloo", var(--font); color: #fff; text-shadow: 0 4px 22px rgba(0,0,0,.7); }
+#cover.up { animation: coverUp .2s ease-out both; }
+#cover.up .card, #cover.up b { animation: cardUp .34s cubic-bezier(.2,1.3,.4,1) both; }
+#cover.gone { opacity: 0; transition: opacity .32s ease-out; }
+#cover.gone .card, #cover.gone b { transition: transform .32s ease-in, opacity .24s; transform: translateY(-58%) scale(1.25); opacity: 0; }
+#cover.gone b { transform: scale(1.25); }
+@keyframes coverUp { from { opacity: 0; } }
+@keyframes cardUp { from { transform: translateY(-50%) scale(.72); opacity: 0; } }
+
+/* ---------- numbers about this phone ---------- */
+#checkPage { position: fixed; inset: 0; z-index: 30; overflow: auto; padding: 14px 8px; background: #06080c; font: 400 10.5px/1.45 var(--mono); color: #dfe9f2; touch-action: pan-y; }
+#checkPage > b { display: block; margin: 4px 4px 10px; font: 700 19px/1.2 "Baloo", var(--font); }
+#checkPage p { margin: 0 4px 5px; }
+#checkPage table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 9.5px; letter-spacing: -.04em; }
+#checkPage td { padding: 4px 2px; border-top: 1px solid rgba(255,255,255,.12); white-space: nowrap; }
+#checkPage tr:first-child td { color: var(--muted); }
+#checkPage button { margin: 18px auto; display: block; border: 1px solid rgba(255,255,255,.25); background: none; border-radius: 99px; padding: 12px 24px; font: 500 15px var(--font); }
 
 /* ---------- robot ---------- */
 #rbStatus { position: absolute; left: 70px; right: 70px; top: calc(22px + env(safe-area-inset-top,0px)); text-align: center; font-size: 15px; line-height: 1.3;
@@ -191,15 +213,6 @@ body.at-home #cam { opacity: 0; }
 .skin-hacker #kbText { justify-content: flex-start; text-align: left; padding: 10px 14px 14px; min-height: 2.4em; font: 500 clamp(22px, 6.2vw, 30px)/1.25 var(--mono); }
 .skin-hacker #kbText .pr { display: inline; color: rgba(var(--holo),1); margin-right: .45em; }
 
-/* hand lamp: grey = loading, red = no hand seen, green = hand locked */
 #bar { align-items: center; }
-#lamp { pointer-events: none; width: 14px; height: 14px; border-radius: 50%; background: #6b7480; box-shadow: 0 0 0 3px rgba(0,0,0,.35); transition: background .15s, box-shadow .15s; }
-#lamp[data-s="off"] { background: #ff3b3b; box-shadow: 0 0 0 3px rgba(0,0,0,.35), 0 0 12px #ff3b3b; }
-#lamp[data-s="on"] { background: #2dff8a; box-shadow: 0 0 0 3px rgba(0,0,0,.35), 0 0 14px #2dff8a; }
-#lamp[data-s="wait"] { animation: lampWait 1s ease-in-out infinite; }
-@keyframes lampWait { 50% { opacity: .35; } }
-
-#bar { gap: 10px; }
-#bar #lamp { margin: 0 auto; }
 #torch.on { background: rgba(255,214,90,.9); border-color: #ffd65a; }
 #torch.on svg { stroke: #1a1400; fill: #1a1400; }

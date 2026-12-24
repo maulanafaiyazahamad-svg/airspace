@@ -11,6 +11,7 @@ import { RoomEnvironment } from "../vendor/three/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "../vendor/three/RoundedBoxGeometry.js";
 import { hand, predicted, drawHand, view, boom, tick, buzz, crunch, clink, rumble, audio, blast as blastSound } from "./core.js";
 import { shatterScreen } from "./glass.js";
+import { json, link } from "./engine/assets.js";
 
 const FLOOR = -1.5, CAM_Y = 0;
 const FIST_IN = 1.32, FIST_OUT = 1.55;   // hand.open thresholds (3D finger reach ratio)
@@ -202,13 +203,12 @@ export function createRobot(root, glCanvas, fx) {
     glowMat = new THREE.MeshStandardMaterial({ color: 0x041218, emissive: 0x55e4ff, emissiveIntensity: 3 });
     eyeMat = glowMat;
     reactorLight = new THREE.PointLight(0x5fe6ff, 0, 1); scene.add(reactorLight);
-    const base = new URL("../assets/robot/", import.meta.url);
-    fetch(new URL("parts.json", base)).then((r) => r.json()).then(async (meta) => {
+    json("robot/parts.json").then(async (meta) => {
       const HEIGHT = 3.0, s = HEIGHT / meta.H, loader = new THREE.TextureLoader();
       const names = ["torso", "legR", "legL", "armR", "armL", "head"];
       await Promise.all(names.map((n, i) => new Promise((res) => {
         const q = meta.parts[n];
-        loader.load(new URL(n + ".png", base).href, (tex) => {
+        link(`robot/${n}.png`).then((address) => loader.load(address, (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
           const front = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide });
           const back = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, color: 0x1a1d22, side: THREE.DoubleSide });
@@ -233,7 +233,7 @@ export function createRobot(root, glCanvas, fx) {
           }
           g.userData.cells = cells;
           res();
-        });
+        }));
       })));
       body.updateMatrixWorld(true);
       const hidden = new THREE.MeshBasicMaterial({ visible: false });

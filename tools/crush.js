@@ -3,7 +3,7 @@
 const { serve, launch } = require("./lib.js"), [,, film, secs = "40", front = ""] = process.argv;
 (async () => {
   const s = await serve(), b = await launch(film), p = await (await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).slice(0, 400)));
-  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); localStorage.setItem("shahzad.quality", "0"); });
+  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); localStorage.setItem("shahzad.fixed", "0"); });
   await p.goto(s.url + "?u=1"); await p.waitForSelector("[data-go=robohaath]"); if (front) await p.click("[data-cam=user]"); await p.evaluate(() => { window.shahzad.quality.fixed = true; document.querySelector("[data-go=robohaath]").click(); });
   await p.waitForFunction(() => window.shahzad.tracker.ready && window.shahzad.game?.debug().loaded && window.shahzad.game.debug().on, null, { timeout: 60000 });
   const r = await p.evaluate(async (secs) => {

@@ -7,7 +7,7 @@ import { ptr, near, sighted, tips } from "../engine/pointer.js";
 import { penLine } from "../engine/pen.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK, DUST } from "../engine/parts.js";
 import { perfect, pairUp } from "../engine/shapes.js";
-import { picture } from "../engine/assets.js";
+import { picture, link } from "../engine/assets.js";
 import { el, ui, hud } from "../engine/ui.js";
 import { quality } from "../engine/quality.js";
 import * as sfx from "../engine/sfx.js";
@@ -190,14 +190,14 @@ function buildTray() {
   el("button.round", { air: clear, label: "Sab hatao", html: icon("bin") }, side).dataset.t = "bin";
   el("button.round", { air: () => { dark = (dark + 1) % DARK.length; paintTray(); }, label: "Andhera", html: icon("moon") }, side).dataset.t = "moon";
   more = el("div.brushes", {}, tray); more.hidden = true;
-  for (const k in BRUSH) { const e = el("button.brush", { air: () => { brush = k; rub = false; more.hidden = true; if (BRUSH[k].stamps) want(k); paintTray(); }, label: k, html: `<i style="background-image:url(assets/ui/brush-${k}.webp)"></i>` }, more); e.dataset.b = k; }
+  for (const k in BRUSH) { const e = el("button.brush", { air: () => { brush = k; rub = false; more.hidden = true; if (BRUSH[k].stamps) want(k); paintTray(); }, label: k, html: `<i></i>` }, more); e.dataset.b = k; link(`ui/brush-${k}.webp`).then((u) => (e.querySelector("i").style.backgroundImage = `url(${u})`)).catch(() => {}); }
   el("button.brush.size", { air: () => { size = (size + 1) % 3; paintTray(); }, label: "Mota patla", html: "<i></i>" }, more);
   paintTray();
 }
 function paintTray() {
   if (!tray) return; tray.querySelectorAll(".dot").forEach((b) => b.classList.toggle("on", +b.dataset.c === colour && brush !== "rainbow" && !BRUSH[brush].stamps)); tray.style.setProperty("--now", css(colour));
   tray.querySelector("[data-t=rub]").classList.toggle("on", rub); tray.querySelector("[data-t=undo]").disabled = !past.length; tray.querySelector("[data-t=bin]").disabled = !strokes.length; tray.querySelector("[data-t=moon]").classList.toggle("on", dark === 1);
-  tray.querySelector(".now i").style.backgroundImage = `url(assets/ui/brush-${brush}.webp)`; tray.querySelector(".now").classList.toggle("on", !more.hidden); more.querySelectorAll("[data-b]").forEach((b) => b.classList.toggle("on", b.dataset.b === brush)); more.querySelector(".size").dataset.s = size;
+  { const i = tray.querySelector(".now i"), b = brush; link(`ui/brush-${b}.webp`).then((u) => { if (b === brush) i.style.backgroundImage = `url(${u})`; }).catch(() => {}); } tray.querySelector(".now").classList.toggle("on", !more.hidden); more.querySelectorAll("[data-b]").forEach((b) => b.classList.toggle("on", b.dataset.b === brush)); more.querySelector(".size").dataset.s = size;
 }
 function want(k) { for (const n of BRUSH[k].stamps) if (!stamps.has(n)) { stamps.set(n, null); picture(`things/${n}.webp`).then((r) => { if (alive) { stamps.set(n, r); stale = true; } else drop(r); }).catch(() => stamps.delete(n)); } }
 
