@@ -24,8 +24,8 @@ const NAMES = Object.keys(MATS);
 const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; uniform float half_; uniform mat3 sun; uniform vec4 around_; uniform vec4 bend;
 vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; if(bend.w!=0.){ float t=a.x*bend.w, r=1./bend.w-a.y; a.xy=vec2(r*sin(t),1./bend.w-r*cos(t)); } return a; }
 vec3 place(){ vec3 q=Q*bent()*at.w; return vec3(at.x+q.x,at.y-q.y,at.z+q.z); } vec3 shadowAt(vec3 w){ return sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w; }`;
-const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
-void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.) C.r=a.y; vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=Q*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
+const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform mat3 R; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
+void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.) C.r=a.y; vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=R*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
   E=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;
 const NONE = HEAD + `void main(){}`;
@@ -124,7 +124,7 @@ function dyed(dye, glow, clear) {
   NAMES.forEach((k, i) => { const [c, metal, rough, coat] = MATS[k], d = dye?.[k], q = d === undefined ? c : [linear((d >> 16) & 255), linear((d >> 8) & 255), linear(d & 255)]; A.set([q[0], q[1], q[2], metal], i * 4); B.set([rough, coat, glow?.[k] || 0, k === "glass" ? clear : 0], i * 4); });
 }
 /** Draws all of them into one picture and lays it over the screen.
- *  things = [{ m: model, part, x, y, z, size, Q, dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows, casts: false = gets shadows but throws none (long things like rails, they would make the shadows of the others coarse),
+ *  things = [{ m: model, part, x, y, z, size, Q (a quaternion, or nine numbers: where x, y and z go), dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows, casts: false = gets shadows but throws none (long things like rails, they would make the shadows of the others coarse),
  *              skin: true = the finger under a ring, it hides what is behind it and only its shadow is seen. Parts that are cut stones (m.gems) are drawn by gems.js, drink: [r, g, b] = how much of each colour they swallow
  *              bend: [a, b, c, k] = a flat thing like paper is curved: y grows by a·x² + b·z² + c·x·z; k: a long thing like a rail follows a circle of radius 1/k, its middle at y = 1/k }, …]
  *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
@@ -134,13 +134,13 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   if (!things.length) return; const gl = stage.gl, W = stage.W, H = stage.H; warmUp(); mirrorRoom(now); flush();
   const b = canvasFor(canvas.width, canvas.height), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
   // only the part of the picture where something is
-  let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const t of things) { const p = t.m.parts[t.part], c = rotate(t.Q, p.mid), q = seen(t.x + c[0] * t.size, t.y - c[1] * t.size, t.z + c[2] * t.size), r = p.r * t.size * q[2] * 1.12 + 3; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
+  let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const t of things) { const p = t.m.parts[t.part], c = rotate(t.Q, p.mid), q = seen(t.x + c[0] * t.size, t.y - c[1] * t.size, t.z + c[2] * t.size), r = p.r * t.size * most3(t.Q) * q[2] * 1.12 + 3; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
   const flat = (f) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const q = seen(f.x + f.u[0] * i + f.v[0] * j, f.y - f.u[1] * i - f.v[1] * j, f.z + f.u[2] * i + f.v[2] * j); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } }; if (floor) flat(floor); discs?.forEach(flat);
   const s = b.w / W, X0 = Math.max(0, Math.floor(x0 * s)), Y0 = Math.max(0, Math.floor(y0 * s)), X1 = Math.min(b.w, Math.ceil(x1 * s)), Y1 = Math.min(b.h, Math.ceil(y1 * s)); if (X1 <= X0 || Y1 <= Y0) return;
   // first from the lamp, only the depth
   const solid = things.filter((t) => !t.ghost && !t.far && !t.skin && t.casts !== false), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
   if (dark) {
-    const L = lampView(); let c = [0, 0, 0], n = 0, r = 1; const at = solid.map((t) => { const p = t.m.parts[t.part], q = rotate(t.Q, p.mid); return [t.x + q[0] * t.size, -(t.y - q[1] * t.size), t.z + q[2] * t.size, p.r * t.size]; });
+    const L = lampView(); let c = [0, 0, 0], n = 0, r = 1; const at = solid.map((t) => { const p = t.m.parts[t.part], q = rotate(t.Q, p.mid); return [t.x + q[0] * t.size, -(t.y - q[1] * t.size), t.z + q[2] * t.size, p.r * t.size * most3(t.Q)]; });
     for (const q of at) { const w = q[3]; c[0] += q[0] * w; c[1] += q[1] * w; c[2] += q[2] * w; n += w; } c = c.map((v) => v / n); for (const q of at) r = Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) + q[3]); all = [...c, r * 1.02];
     gl.bindFramebuffer(gl.FRAMEBUFFER, L.f); gl.viewport(0, 0, L.n, L.n); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.useProgram(D_.p); gl.uniformMatrix3fv(D_.u.sun, false, SUN); gl.uniform4fv(D_.u.around_, all); let vao = null;
@@ -152,14 +152,14 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   const plane = (p, f, x) => { gl.useProgram(p.p); gl.bindVertexArray(none); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform4f(p.u.at, f.x, f.y, f.z, 0); gl.uniform3f(p.u.U_, f.u[0], -f.u[1], f.u[2]); gl.uniform3f(p.u.V_, f.v[0], -f.v[1], f.v[2]); gl.uniform1f(p.u.a, f.a); x(p.u); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); };
   if (floor && dark) { gl.disable(gl.DEPTH_TEST); plane(floorP, floor, (u) => { gl.uniform1i(u.sh, 2); gl.uniform1f(u.px, 9 / 1024); gl.uniformMatrix3fv(u.sun, false, SUN); gl.uniform4fv(u.around_, all); }); gl.enable(gl.DEPTH_TEST); gl.useProgram(P.p); }
   if (sweep) gl.uniform3fv(P.u.sweep, sweep); else gl.uniform3f(P.u.sweep, 0, 1, 0);
-  let vao = null, look = null; const set = (t) => {
+  let vao = null, look = null, flip = false; const set = (t) => {
     if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
     if (t.glow || look !== (t.dye || 0)) { look = t.glow ? null : t.dye || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
-    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
+    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniformMatrix3fv(P.u.R, false, t.Q.length === 9 ? upright(mat, nor) : mat); if (flipped(t.Q) !== flip) { flip = !flip; gl.frontFace(flip ? gl.CCW : gl.CW); } gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
   for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
   let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
-  if (cut) { gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); gl.useProgram(P.p); vao = look = null; }
+  if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); gl.useProgram(P.p); vao = look = null; }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show
@@ -177,8 +177,13 @@ export const about = (x, y, z, a) => { const s = Math.sin(a / 2) / (Math.hypot(x
 /** First b, then a. */
 export const after = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 export function between(a, b, t) { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], s = 1; if (d < 0) { d = -d; s = -1; } const r = a.map((v, i) => v + (b[i] * s - v) * t), l = Math.hypot(...r) || 1; return r.map((v) => v / l); }
-export function rotate(q, v) { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; }
-function matrix(q, m) { const [x, y, z, w] = q; m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y + z * w); m[2] = 2 * (x * z - y * w); m[3] = 2 * (x * y - z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z + x * w); m[6] = 2 * (x * z + y * w); m[7] = 2 * (y * z - x * w); m[8] = 1 - 2 * (x * x + y * y); return m; }
+export function rotate(q, v) { if (q.length === 9) return [q[0] * v[0] + q[3] * v[1] + q[6] * v[2], q[1] * v[0] + q[4] * v[1] + q[7] * v[2], q[2] * v[0] + q[5] * v[1] + q[8] * v[2]]; const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; }
+// Q may also be nine numbers: where the model's own x, y and z go. So a part can be made longer, wider or mirrored, to fit something that was measured.
+const nor = new Float32Array(9), most3 = (q) => (q.length === 9 ? Math.max(Math.hypot(q[0], q[1], q[2]), Math.hypot(q[3], q[4], q[5]), Math.hypot(q[6], q[7], q[8])) : 1);
+const flipped = (q) => q.length === 9 && q[0] * (q[4] * q[8] - q[5] * q[7]) + q[1] * (q[5] * q[6] - q[3] * q[8]) + q[2] * (q[3] * q[7] - q[4] * q[6]) < 0;
+/** How directions (not places) are turned by such a matrix. */
+function upright(q, o) { const s = flipped(q) ? -1 : 1; for (let i = 0; i < 3; i++) { const a = ((i + 1) % 3) * 3, b = ((i + 2) % 3) * 3; o[i * 3] = s * (q[a + 1] * q[b + 2] - q[a + 2] * q[b + 1]); o[i * 3 + 1] = s * (q[a + 2] * q[b] - q[a] * q[b + 2]); o[i * 3 + 2] = s * (q[a] * q[b + 1] - q[a + 1] * q[b]); } return o; }
+function matrix(q, m) { if (q.length === 9) { m.set(q); return m; } const [x, y, z, w] = q; m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y + z * w); m[2] = 2 * (x * z - y * w); m[3] = 2 * (x * y - z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z + x * w); m[6] = 2 * (x * z + y * w); m[7] = 2 * (y * z - x * w); m[8] = 1 - 2 * (x * x + y * y); return m; }
 const UP = about(1, 0, 0, -Math.PI / 2);              // a model's z goes up on the screen, its y away from the player
 /** yaw 0 = we look at its back, half a turn = at its front; tip = how much we look from above; lean = to the side */
 export const facing = (yaw, tip = 0.2, lean = 0) => after(about(1, 0, 0, tip), after(about(0, 0, 1, lean), after(about(0, 1, 0, yaw), UP)));
