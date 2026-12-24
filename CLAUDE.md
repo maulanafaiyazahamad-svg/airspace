@@ -18,6 +18,8 @@ file.
     node tools/film.js out.png phal "<scene>" "<hand at t>" 0 700 100     a row of pictures of something that moves
     node tools/still.js film.mjpeg out.png mehndi "<code>"   one picture with the real tracker on a film of a hand
     node tools/signs.js film.mjpeg true.json     are stone, paper and scissors read right by the real tracker? (films from tools/art/mkpkk.py)
+    node tools/counts.js film.mjpeg true.json    are the raised fingers counted right by the real tracker? (films from tools/art/mkginti.py)
+    node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
     tools/release.sh --check      is the live site the same as this copy?
@@ -89,6 +91,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Patthar Kaagaz | a fist that swings along three times, then a fist, an open hand or a V when the voice says "kainchi" | stone, paper, scissors against a robot's hand. The three things fly out of the hands and fight. A lost round costs the robot a lamp and its hand bursts, three make it fall to pieces, and the next one is faster and has other colours. The player has three lamps too, every second robot gives one back |
 | | (the robot's fingers twitch between the second and the third beat) | whoever watches closely knows what comes. From the fourth robot on it sometimes pretends. It chooses before the count and never looks at the player's hand |
 | | a fist that the camera loses / no clear sign | counts as a stone / the robot shakes its finger, and once more |
+| Ginti Rail | as many fingers held up as the number on the wagon says, either side of the hand | a fruit comes out of every finger. Held for half a second, they drop into the wagon and are counted aloud. Too few hang and wait, too many shake their head. The train moves on to the next wagon |
+| | the button + | sums: the robot's hand brings the first part, the player adds the rest (up to 10). The button 1 goes back to counting |
+| | (all wagons full) | the train runs around the player's own hand. The number of fingers is its speed, a fist stops it with a whistle. Then the next train comes |
 | Gubbare | a moving or hand on a balloon | the right letter bursts, flies into the sign and lights one of five lamps. A wrong one loses its air and whizzes off, that is all. Five right ones bring the thing (or as many balloons as the number says) and the next letter |
 | | an open hand that rests | bursts nothing, balloons go around it. A finger held on a balloon bursts it |
 | | the buttons A, अ, 1 | change what is asked. The place in each row is kept |
@@ -115,11 +120,12 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     `ptr.palm` which side of the hand is seen. The colour of the player's hand is measured here while it is still.
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
     and shadows. `fingers()` puts the real fingers in front of a thing
-    that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it.
+    that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it. `cutOut()` does the opposite: it takes the hand out of what is drawn, so that the
+    camera shows there, and `under()` then puts the room behind it all. That one works on weak phones too and fits the light of any room, use it for a hand in front of things that aren't held (Ginti Rail).
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
   - `model.js`: things made of many parts (`assets/jodo/*.bin`, made in `tools/jodo/`, a light version `_s.bin` for weak phones). `loadModel`, then `models(list)` draws all parts
-    in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. `bend` curls a flat part like paper. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
+    in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. `bend` curls a flat part like paper (three numbers) or lays it on a circle (a fourth one: the train and its track). `casts: false` gets shadows and throws none. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
     turnings are quaternions (`about`, `after`, `facing`). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
@@ -131,6 +137,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     weak gets `own.off` (then draw `demoHand`). Patang and Cricket use it.
   - `signs.js`: which fingers are stretched out (`straight`), for signs and for counting. The tracker's points in space are wrong about fingers it can't see, those in the picture about
     hands that lean over, so both have to agree. Try changes on `tools/fingers.js` and `tools/signs.js`.
+  - `count.js`: how many fingers are up (`count.n`, `shows(n)` is 2 when it is sure, 1 when it may be, `which(n)` which fingers). A fist is never a number, only the absence of one.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
@@ -143,7 +150,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`),
   `js/games/patang.js` (`STAGES`: how hard it is from how many points) with `kites.js` (twelve paper kites painted as dye masks, all drawn in one go, their light at each time of day, the strings and where
   two of them cross), `js/games/patthar.js` (the round as phases: count, read, fight, hurt; `LEVELS` how fast, `FIGHTS` what the things do as a function of time) with `haath.js` (**the robot's hand for every game against the robot**: `POSES`
-  in degrees, springs in the fingers, `burst` and coming together again), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
+  in degrees, springs in the fingers, `burst` and coming together again), `js/games/rail.js` (the train as phases: come, ask, drop, go, curl, party, uncurl; `at(n)` where every wheel and wagon is, straight or in the ring; the model comes from `tools/jodo/rail.py`), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -214,3 +221,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Stone, paper, scissors was read from the tracker's points in space: from the back of the hand every V was "paper" (6 of 16 rounds right). Now 16 of 16 from both sides, see `signs.js`.
 - A test hand must stand where its string really crosses the other one. A test that waits for something that can't happen fails now and then and looks like bad luck.
 - Skin was told from the wall by red and green alone. Fair skin before a yellow wall differs in blue. Try light, dark and dim (`outline.js`).
+- Fingers were counted in the camera picture by the colour of the skin. A wall or a curtain of that colour made fingers out of nothing. Only the tracker's points count now (`count.js`).
+- A fist between two numbers was taken for a "1" by the back camera, because a folded finger looks a little stretched from behind. `shows()` wants at least one finger that is surely up.
+- A number at the beginning of a spoken line comes out blurred ("tin ungliyan" sounded like "kin"). The line gets something in front that is cut away again, see `tools/voice/lead.py`, or simply begins with another word.
+- The hand in front of the train was a copy of the camera picture with one darkness for the whole hand: a pale patch at the wrist, and nothing at all on the weakest phones. `cutOut()` in `gl.js` came from that.
+- The light version of a model was made by one number for all parts. The rails lost their joints and the ring got corners, the wheels kept more than anyone can see. Look at what one picture draws, not at the size of the file (`lows` and `keep` in `kit3d.py`).
