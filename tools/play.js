@@ -36,6 +36,12 @@ function bots() {
     async cricket(p) {
       await show("fist", 345, 800); while (on()) { const b = D().ball; if (!b || b.hit != null || D().phase !== "come" || b.z > 3.25 + rnd() * p.late * 9) { await wait(0.016); continue; } const [x, y] = b.at, s = Math.max(0.13, 330 / p.speed + rnd() * 0.05); await glide(x - 106 + rnd() * p.miss * 1.3, y + 18 + rnd() * p.miss * 1.3, s); await wait(0.1); await glide(345, 800, 0.3); await wait(0.5); }
     },
+    async patang(p) {
+      localStorage.setItem("shahzad.knows.patang", "1"); await show("open", 206, 680); let way = 1; while (on()) {
+        const d = D(), f = d.falls.filter((q) => q.y > 120 && q.y < 800).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0) || b.y - a.y)[0]; if (f) { await wait(p.react * (d.kite ? 0.8 : 0.4)); const g = D().falls.filter((q) => Math.hypot(q.x - f.x, q.y - f.y) < 170).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0]; if (!g) continue; const x = g.x + rnd() * p.miss * 1.6, y = Math.min(770, g.y + 60 + rnd() * p.miss * 1.6); await glide(clampX(x), y, Math.hypot(x - hx, y - hy) / p.speed); await wait(0.05); continue; }
+        if (!d.kite || d.kite.state !== "fly" || !d.others.some((o) => o.state === "fly")) { await glide(206, 680, Math.hypot(206 - hx, 680 - hy) / p.speed); await wait(0.1); continue; } way = -way; const x = way > 0 ? 330 + rnd() * 40 : 80 + rnd() * 40; await glide(x, 680 + rnd() * 30, Math.abs(x - hx) / (p.speed * 0.62)); await wait(p.react * 0.45);
+      }
+    },
   };
   /** Draws nothing: the levels don't need it, and it takes most of the time. */
   window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
@@ -50,9 +56,9 @@ function bots() {
     while (jobs.length) {
       const [w, n] = jobs.shift(), got = []; for (let i = 0; i < +times; i++) {
         await p.evaluate(([n, me, go]) => { const t = window.shahzad.game.test; t.lv.test.put(n, Array(n - 1).fill(3)); window.__bots[go](me); }, [n, PEOPLE[w], go]); let s = 0, d = null; const full = await p.evaluate(() => window.shahzad.game.debug().lv.seconds); while (s < 150) { await p.clock.runFor(1000); s++; d = await p.evaluate(() => window.shahzad.game.debug().lv); if (d.state !== "play") break; }
-        got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s`); await p.clock.runFor(400); void full;
+        const gone = await p.evaluate(() => window.shahzad.game.debug().gone); got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s` + (gone ? `(${gone} lost)` : "")); await p.clock.runFor(400); void full;
       }
-      out.set(w + n, got);
+      out.set(w + n, got); console.log(w, n, ...got);
     }
     await c.close();
   }));
