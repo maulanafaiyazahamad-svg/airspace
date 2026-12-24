@@ -6,6 +6,7 @@ import { mesh, drawMesh, dropMesh, openInk } from "../engine/ink.js";
 import { ptr, holding, near } from "../engine/pointer.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
+import { demoPoint, loadDemo, dropDemo } from "../engine/demo.js";
 import { el, ui, hud, layoutChanged } from "../engine/ui.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import * as sfx from "../engine/sfx.js";
@@ -14,7 +15,7 @@ import { SETS } from "./words.js";
 import { COLOURS, loadGlyphs, fitted } from "./glyphs.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-let set = null, setName = "", at = 0, L = null, phase = "", t0 = 0, time = 0, idle = 0, moved = 0, helped = false, hintPic = null, hintAt = null, things = [], pics = new Map(), strip = null, nextBtn = null, doneSet = new Set(), alive = false, last = { x: 0, y: 0, on: false }, streak = 0;
+let set = null, setName = "", at = 0, L = null, phase = "", t0 = 0, time = 0, idle = 0, moved = 0, helped = false, things = [], pics = new Map(), strip = null, nextBtn = null, doneSet = new Set(), alive = false, last = { x: 0, y: 0, on: false }, streak = 0;
 
 /* ---------- building a letter ---------- */
 function build(i) {
@@ -132,7 +133,7 @@ function guide() {
   if (u > 1.05 || s.dot && u > 1) return;
   const e = u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u), d = s.dot ? 0 : start + (s.len - start) * e, fade = Math.min(1, u * 8, (1.05 - u) * 14);
   if (!s.dot) for (let i = 0; i < 12; i++) { const q = d - i * 9; if (q < start) break; const [x, y] = pointAt(s, q); glow(x, y, L.R * (1 - i / 14), i < 3 ? 0xffffff : L.c0, fade * (1 - i / 12) * 0.8); }
-  if (!helped && hintPic) { const [x, y] = pointAt(s, d), k = Math.min(stage.W * 0.62, 300) / hintPic.w; draw(hintPic, x + (0.5 - hintAt[0]) * hintPic.w * k, y + (0.5 - hintAt[1]) * hintPic.h * k, hintPic.w * k, hintPic.h * k, 0, fade * 0.92); glow(x, y, 16, 0xffffff, fade); }
+  if (!helped) { const [x, y] = pointAt(s, d); demoPoint(x, y, fade * 0.96); glow(x, y, 16, 0xffffff, fade * 0.8); }
 }
 function away(vx, vy) { L.held = false; phase = "out"; t0 = time; const v = Math.hypot(vx, vy); if (v < 260) { vx = rand(-60, 60); vy = -120; } else { const k = Math.min(1, 2200 / v); vx *= k; vy *= k; } L.vx = vx; L.vy = vy; L.flash = 0.6; sfx.swish(); carried = null; hush(); things.forEach((o) => { o.loose = true; o.held = false; o.vx = vx * 0.4 + rand(-80, 80); o.vy = Math.min(-200, vy * 0.3); o.vr = rand(-4, 4); }); nextBtn.classList.remove("show"); }
 
@@ -145,12 +146,12 @@ export async function open(opt) {
   strip = el("div.strip"); set.items.forEach((it, i) => { const b = el("button.chip", { text: it.g, label: it.g }, strip); b.type = "button"; b.addEventListener("click", () => jump(i)); });
   nextBtn = el("button.round.next", { air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });
   loadVoice(set.voice); loadVoice("wah");
-  if (!hintPic || !hintPic.t) { picture("hand/point.webp").then((r) => { if (alive) hintPic = r; else drop(r); }).catch(() => {}); hintAt = [(0.437 * 600 - 199) / 193, (0.0883 * 600 - 32) / 399]; }
+  loadDemo();
   await loadGlyphs(); if (!alive) return;
   let first = 0; while (first < set.items.length - 1 && doneSet.has(first)) first++; if (doneSet.size >= set.items.length) first = 0;
   build(first);
 }
-export function close() { alive = false; hush(); free(); pics.forEach(drop); pics.clear(); things = []; carried = null; strip = nextBtn = null; phase = ""; if (hintPic) { drop(hintPic); hintPic = null; } }
+export function close() { alive = false; hush(); free(); pics.forEach(drop); pics.clear(); things = []; carried = null; strip = nextBtn = null; phase = ""; dropDemo(); }
 export function resize() { if (L) build(at); }
 export const look = { dim: 0 };
 /** For the tests. */

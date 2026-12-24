@@ -11,7 +11,7 @@ import { openScore, closeScore, number } from "../engine/score.js";
 import { ptr, whole } from "../engine/pointer.js";
 import { burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { puff, moveSmoke, drawSmoke, readySmoke, dropSmoke, clearSmoke } from "../engine/smoke.js";
-import { sheet } from "../engine/assets.js";
+import { demoSign, demoTips, loadDemo, dropDemo } from "../engine/demo.js";
 import { quality } from "../engine/quality.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import { el } from "../engine/ui.js";
@@ -34,7 +34,7 @@ const LOOKS = [
 const GINTI = [[1, 2, 3], [2, 4, 3, 1], [3, 5, 2, 4]], JOD = [[[1, 1], [2, 1], [1, 2]], [[2, 2], [3, 1], [1, 3], [2, 1]], [[3, 2], [1, 4], [2, 3], [4, 1]]];
 const KEY = "shahzad.rail", AMBER = 0xffa51f, GREEN = 0x25e07c, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], BLUE = 0x1c49c8, TIPS = [4, 8, 12, 16, 20], ORDER = [1, 2, 3, 4, 0], SIGN = ["fist", "point", "v", "three", "four", "open"];
 
-let T = null, F = null, H = null, S = null, plates = null, alive = false, W = 0, HH = 0, U = 1, Z = 160, time = 0;
+let T = null, F = null, H = null, plates = null, alive = false, W = 0, HH = 0, U = 1, Z = 160, time = 0;
 let mode = "ginti", stages = { ginti: 0, jod: 0 }, knows = false, trains = 0, train = null, at = 0, phase = "", t = 0, buttons = {}, plans = null;
 let pos = 0, go = null, way = 0, v = 0, cam = 0, off = 0, curl = 0, low = 0, spot = { x: 0, y: 0 };         // where the train is, how far it has rolled, how fast, and what the player sees of the track
 let up = [], gone = [], hold = 0, stuck = 0, wrong = 0, spoken = 0, helped = false, landed = 0, pops = [], later = [], marks = [];
@@ -112,7 +112,7 @@ function lands(f) {
 /* ---------- what the hand shows ---------- */
 /** The end of the k-th raised finger, when m of them count. */
 function tip(k, m) {
-  if (pilot) { const p = tips(Math.max(1, ghost.n))[Math.min(k, ghost.n - 1)] || [0.5, 0.2]; const [, , w, h] = ghost.box || [0, 0, 100, 100]; return [ghost.x + (p[0] - 0.5) * w, ghost.y + (p[1] - 0.5) * h]; }
+  if (pilot) { const p = ghost.hand && demoTips(ghost.hand, Math.max(1, ghost.n))[Math.min(k, ghost.n - 1)]; return p ? [p[0], p[1]] : [ghost.x, ghost.y - 120 * U]; }
   const w = which(m), f = ORDER.filter((q) => w.includes(q))[k] ?? 1, p = ptr.pts[TIPS[f]]; return [p[0], p[1]];
 }
 /** [how many fingers, is it the right number: 2 yes, 1 it may be, 0 no] */
@@ -180,7 +180,7 @@ export function frame(now, real) {
   picture(now, dt);
 }
 /** How far up the hand reaches, the player's or the one that shows how. */
-function handTop() { if (!ptr.on) return ghost.a > 0.3 ? ghost.y - ghost.box[3] * 0.46 : HH; let y = HH; for (const i of TIPS) y = Math.min(y, ptr.pts[i][1]); return y; }
+function handTop() { if (!ptr.on) return ghost.a > 0.3 && ghost.hand ? Math.min(...demoTips(ghost.hand, 5).map((q) => q[1])) : HH; let y = HH; for (const i of TIPS) y = Math.min(y, ptr.pts[i][1]); return y; }
 /** From where the track is seen: straight before the player, or as a ring around the hand. */
 function see(dt) {
   low += ((mode === "jod" && phase !== "leave" ? 1 : 0) - low) * Math.min(1, dt * 3); const e = ease(curl), small = 54 * U; const base = HH * mix(0.415, 0.53, low), want = curl || !(ptr.on || pilot) ? 0 : clamp((base + 0.35 * Z + 16 * U - handTop()) / (120 * U), 0, 1), full = Z * (1 - 0.22 * crowd); crowd += clamp(want - crowd, -dt * 0.5, dt * 0.9);
@@ -195,13 +195,13 @@ function reaches(dt) {
 }
 /** The hand that shows how: it plays while nobody is there, and stands beside as help when somebody finds no way. */
 function showing(dt) {
-  const help = helped && phase === "ask" && !pilot, on_ = (pilot && (phase === "ask" || phase === "drop") && !(phase === "ask" && car().wait)) || help; ghost.a += ((on_ ? 1 : 0) - ghost.a) * Math.min(1, dt * 7); if (!S) return; const n = phase === "drop" || help ? need() : clamp(Math.floor((pt - 0.35) / 0.46), 1, need()); if (on_) ghost.n = n;
-  const side = help ? (me.x > W / 2 ? 0.2 : 0.8) : 0.5; ghost.x = W * side; ghost.y = HH * (help ? 0.83 : 0.77) + Math.sin(time * 1.7) * 3 * U; const r = S["g" + ghost.n], h = (help ? 190 : 290) * U; ghost.box = [0, 0, (h * r.w) / r.h, h];
+  const help = helped && phase === "ask" && !pilot, on_ = (pilot && (phase === "ask" || phase === "drop") && !(phase === "ask" && car().wait)) || help; ghost.a += ((on_ ? 1 : 0) - ghost.a) * Math.min(1, dt * 7); const n = phase === "drop" || help ? need() : clamp(Math.floor((pt - 0.35) / 0.46), 1, need()); if (on_) ghost.n = n;
+  const side = help ? (me.x > W / 2 ? 0.2 : 0.8) : 0.5; ghost.x = W * side; ghost.y = HH * (help ? 0.83 : 0.77) + Math.sin(time * 1.7) * 3 * U; ghost.big = (help ? 84 : 124) * U;
 }
 const LIST = [];
 function picture(now, dt) {
   const ring = C.k > 0 && curl > 0.3, all = LIST, sides = []; all.length = 0; begin(now); const back = () => under(() => room(ring ? 0.36 : 0.44, [[W / 2, C.y - 0.9 * C.size, 280 * U, 0xffeccc, 0.75], [me.x, me.y, 190 * U, 0xfff0da, 0.75 * me.a]]));         // the room comes last, behind it all
-  if (ghost.a > 0.02 && S) { const r = S["g" + ghost.n]; draw(r, ghost.x, ghost.y, ghost.box[2], ghost.box[3], 0, ghost.a * 0.96); }
+  if (ghost.a > 0.02) ghost.hand = demoSign(ghost.n, ghost.x, ghost.y, ghost.big, view.facing === "user", ghost.a * 0.98);
   drawSmoke(false); const edge = W / 2 / C.size + 1.5, open = C.k ? Math.min(12.6, PI / C.k + 1e-3) : edge, first = Math.ceil((cam - open - off) / PIECE), lastP = Math.floor((cam + open - off) / PIECE - 1e-6), bend = C.k ? [0, 0, 0, C.k] : null;
   for (let i = first; i <= lastP; i++) all.push(bit(on(i * PIECE + off - cam), "track", [0, 0, 0], train.dye, { casts: false, bend }));
   const near = (r) => (C.k ? Math.abs(r) < Math.min(14, PI / C.k + (curl > 0.985 ? 1 : 0)) : Math.abs(r) < edge + 0.4), re = reach(-1); if (near(re)) engine(all, on(re));
@@ -241,22 +241,16 @@ function enamel() {
     const h = c.createLinearGradient(0, 20, 0, 62); h.addColorStop(0, "rgba(255,255,255,.42)"); h.addColorStop(1, "rgba(255,255,255,0)"); c.beginPath(); c.ellipse(x, 42, 32, 19, 0, 0, 7); c.fillStyle = h; c.fill();
   })), { mip: true }); return Object.assign([0, 1].map((i) => cut(all, i * 128, 0, 128, 128)), { all });
 }
-const tips = (n) => (S?.tips || [])[n - 1] || [];
 
 /* ---------- open and close ---------- */
 export async function open() {
-  alive = true; T = F = H = S = train = null; time = way = v = cam = off = curl = low = 0; phase = ""; t = 0; at = trains = 0; up = []; gone = []; pops = []; later = []; marks = []; hold = stuck = wrong = 0; spoken = 0; helped = pilot = false; here = 0; away = 0; ghost.a = me.a = crowd = 0; plans = null; arm.y = -1.6; arm.vy = 0; clearParts(); clearSmoke(); openCount(); layout(); me.x = W / 2; me.y = HH * 0.75;
+  alive = true; T = F = H = train = null; ghost.hand = null; time = way = v = cam = off = curl = low = 0; phase = ""; t = 0; at = trains = 0; up = []; gone = []; pops = []; later = []; marks = []; hold = stuck = wrong = 0; spoken = 0; helped = pilot = false; here = 0; away = 0; ghost.a = me.a = crowd = 0; plans = null; arm.y = -1.6; arm.vy = 0; clearParts(); clearSmoke(); openCount(); layout(); me.x = W / 2; me.y = HH * 0.75;
   mode = "ginti"; stages = { ginti: 0, jod: 0 }; knows = false; try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (s.m === "jod") mode = "jod"; for (const k in stages) stages[k] = Math.max(0, (s.s?.[k] | 0) - 1); knows = !!s.k; } catch {}
   const box = el("div.sets"); buttons = {}; for (const [k, face] of [["ginti", "1"], ["jod", "+"]]) buttons[k] = el("button.round" + (k === mode ? ".on" : ""), { air: () => choose(k), text: face, label: k === "ginti" ? "Ginti" : "Jod", point: true }, box);
-  loadVoice("rail"); readySmoke(); openFingers({ cut: true }); openScore(); const side = view.facing === "user" ? "palm" : "back";
-  const [m, f, s] = await Promise.all([loadModel("rail"), orchard(() => alive, Object.keys(GOODS)), sheet("hand/ginti_" + side).catch(() => null), mode === "jod" ? robot() : 0]); if (!alive) { dropModel(m); fell(f); if (s) drop(s.all); return; } T = m; F = f; S = s; if (S) S.tips = ENDS[side]; plates = enamel(); arrive();
+  loadVoice("rail"); readySmoke(); openFingers({ cut: true }); openScore();
+  const [m, f] = await Promise.all([loadModel("rail"), orchard(() => alive, Object.keys(GOODS)), mode === "jod" ? robot() : 0, loadDemo()]); if (!alive) { dropModel(m); fell(f); return; } T = m; F = f; plates = enamel(); arrive();
 }
-// where the raised fingers of that hand end, as parts of its picture: first, middle, ring, little, thumb
-const ENDS = {
-  back: [[[0.41, 0.08]], [[0.337, 0.08], [0.64, 0.05]], [[0.318, 0.08], [0.538, 0.045], [0.76, 0.125]], [[0.284, 0.08], [0.48, 0.045], [0.693, 0.12], [0.818, 0.25]], [[0.367, 0.08], [0.572, 0.045], [0.788, 0.12], [0.917, 0.255], [0.09, 0.445]]],
-  palm: [[[0.59, 0.08]], [[0.66, 0.08], [0.35, 0.05]], [[0.68, 0.08], [0.462, 0.045], [0.24, 0.125]], [[0.708, 0.08], [0.515, 0.045], [0.31, 0.12], [0.182, 0.255]], [[0.633, 0.08], [0.432, 0.045], [0.212, 0.12], [0.087, 0.255], [0.917, 0.445]]],
-};
-export function close() { alive = false; hush(); dropModel(T); fell(F); H?.drop(); if (S) drop(S.all); if (plates) drop(plates.all); T = F = H = S = plates = train = null; closeModels(); closeScore(); dropSmoke(); clearParts(); up = []; gone = []; buttons = {}; phase = ""; }
+export function close() { alive = false; hush(); dropModel(T); fell(F); H?.drop(); dropDemo(); if (plates) drop(plates.all); T = F = H = plates = train = null; closeModels(); closeScore(); dropSmoke(); clearParts(); up = []; gone = []; buttons = {}; phase = ""; }
 export function resize() { layout(); }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!train && !!phase, on: ptr.on, phase, mode, stages: { ...stages }, trains, t: +t.toFixed(2), at, n: train?.cars[at]?.n, need: train ? need() : 0, bot: train?.cars[at]?.bot, wait: !!train?.cars[at]?.wait, up: up.length, hold: +hold.toFixed(2), sees: count.n, load: train?.cars.map((c) => c.load.length), pilot, helped, pos: +pos.toFixed(2), curl: +curl.toFixed(2), ghost: +ghost.a.toFixed(2), crowd: +crowd.toFixed(2), gear, v: +v.toFixed(1) });

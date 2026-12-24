@@ -10,7 +10,7 @@ import { ptr } from "../engine/pointer.js";
 import { straight } from "../engine/signs.js";
 import { part, burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { puff, moveSmoke, drawSmoke, readySmoke, dropSmoke, clearSmoke } from "../engine/smoke.js";
-import { sheet } from "../engine/assets.js";
+import { demoSign, loadDemo, dropDemo } from "../engine/demo.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz, hand, view } from "../core.js";
@@ -25,7 +25,7 @@ const LIFE = [0x2a2d33, 0xff3b30, 0xffb21c, 0x3dff8a], OFF = 0x2a2d33, HOT = [0x
 // what the hand that shows the game plays: its sign, the robot's sign
 const SHOW = [[PAPER, STONE], [SCISSORS, PAPER], [STONE, SCISSORS]];
 
-let H = null, C = null, S = null, alive = false, W = 0, HH = 0, U = 1, SZ = 200, time = 0, slow = 0;
+let H = null, C = null, alive = false, W = 0, HH = 0, U = 1, SZ = 200, time = 0, slow = 0;
 let phase = "wait", t = 0, u = 0, beat = 0, spoken = 0, choice = 0, last = [], fake = 0, seenAs = [], mine = 0, fight = null, things = [], later = [], flash = [];
 let robot = { n: 0, lives: 3 }, lives = 3, shown = 3, beaten = 0, best = 0, pulse = 0, result = null, shows = true, pilot = false, round = 0, here = 0, away = 9, called = 0, told = [0, 0, 0], ties = 0, smokeT = 0, sparkT = 0, next = null, shake = 0;
 const me = { x: 0, y: 0, a: 0 }, ghost = { a: 0, x: 0, y: 0, pose: "fist" };
@@ -205,7 +205,7 @@ function wounds(dt) {
 function halo(p, n, rgb, r, a) { if (n < 0.15) return; const [x, y, k] = seen(...p); glow(x, y, r * k, rgb, a * n); glow(x, y, r * 0.42 * k, 0xffffff, a * n * 0.5); }
 function picture(now, dt) {
   begin(now); room(0.5, [[me.x, me.y, 205 * U, 0xfff0da, 0.85 * me.a], [W / 2, HH * 0.3, 270 * U, 0xc6dcff, 0.5], [W / 2, HH * 0.98, 150 * U, LIFE[lives], 0.2]]);
-  if (ghost.a > 0.02 && S) { const r = S[ghost.pose], w = Math.min(W * 0.72, 300 * U), h = (w * r.h) / r.w; draw(r, ghost.x + (view.facing === "user" ? -1 : 1) * 0.02 * w, ghost.y, w, h, 0, ghost.a * 0.96); }
+  if (ghost.a > 0.02) demoSign(ghost.pose, ghost.x, ghost.y - 14 * U, Math.min(W * 0.31, 128 * U), view.facing === "user", ghost.a * 0.98);
   drawSmoke(false); const list = H.list([]), P = panel(), n = lives, c = LIFE[n]; P.dye = { paint: 0x1f6fe0, amber: n > 0 ? c : OFF, tail: n > 1 ? c : OFF, lamp: n > 2 ? c : OFF }; P.glow = { amber: n > 0 ? 2.4 : 0, tail: n > 1 ? 2.4 : 0, lamp: n > 2 ? 2.4 : 0 }; list.push(P); for (const q of things) if (!q.hide) list.push(q); models(list, now); drawSmoke(true);
   const back = H.spot[4], look = rotate(back.Q, [0, -1, 0])[2]; if (!H.apart && look > 0.2) [-0.066, 0, 0.066].forEach((x, i) => { if (robot.lives > i) halo(H.point(4, [x, -0.105, 0.108]), look, LIFE[robot.lives], 26 * U, 0.55); }); for (let i = 0; i < lives; i++) halo(lampAt(i), 1, c, 30 * U, 0.5);
   for (const f of flash) { f.t += dt; const k = f.t / 0.28; if (k < 1) { glow(f.x, f.y, f.r * (0.5 + k * 0.7), f.rgb, (1 - k) * 0.9); glow(f.x, f.y, f.r * 0.4, 0xffffff, (1 - k) ** 2); } } if (flash.length && flash[0].t > 0.28) flash.shift(); drawParts();
@@ -216,11 +216,11 @@ function picture(now, dt) {
 
 /* ---------- open and close ---------- */
 export async function open() {
-  alive = true; H = C = S = null; time = slow = shake = pulse = 0; phase = "wait"; t = 0; things = []; later = []; flash = []; fight = null; seenAs = []; told = [0, 0, 0]; pilot = false; here = 0; away = 0; called = 0; ghost.a = me.a = 0; next = null; clearParts(); clearSmoke(); best = 0; shows = true; result = null; fresh(); shown = 3; layout(); me.x = W / 2; me.y = HH * 0.75;
+  alive = true; H = C = null; time = slow = shake = pulse = 0; phase = "wait"; t = 0; things = []; later = []; flash = []; fight = null; seenAs = []; told = [0, 0, 0]; pilot = false; here = 0; away = 0; called = 0; ghost.a = me.a = 0; next = null; clearParts(); clearSmoke(); best = 0; shows = true; result = null; fresh(); shown = 3; layout(); me.x = W / 2; me.y = HH * 0.75;
   try { best = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadVoice("patthar"); readySmoke(); openScore();
-  const [h, c, s] = await Promise.all([loadHand(), loadModel("cheez"), sheet("hand/teen_" + (view.facing === "user" ? "palm" : "back")).catch(() => null)]); if (!alive) { h.drop(); dropModel(c); if (s) drop(s.all); return; } H = h; C = c; S = s; H.click = () => sfx.clank(0.55); layout(); beat = 0; enter();
+  const [h, c] = await Promise.all([loadHand(), loadModel("cheez"), loadDemo()]); if (!alive) { h.drop(); dropModel(c); return; } H = h; C = c; H.click = () => sfx.clank(0.55); layout(); beat = 0; enter();
 }
-export function close() { alive = false; hush(); H?.drop(); dropModel(C); if (S) drop(S.all); drop(result?.r); result = null; H = C = S = null; things = []; closeModels(); closeScore(); dropSmoke(); clearParts(); }
+export function close() { alive = false; hush(); H?.drop(); dropModel(C); dropDemo(); drop(result?.r); result = null; H = C = null; things = []; closeModels(); closeScore(); dropSmoke(); clearParts(); }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!H && phase !== "wait", phase, t: +t.toFixed(2), beat, pilot, robot: { ...robot, choice: NAMES[choice] }, lives, beaten, best, mine: NAMES[mine], win: fight?.win ?? null, things: things.length, sight: seenAs.slice(-1)[0] || null, apart: !!H?.apart, result: result ? { gold: result.gold } : null });
 export const test = { get H() { return H; }, POSES, choose: (k) => (next = k), lives: (p, r) => { if (p != null) lives = p; if (r != null) { robot.lives = r; lamps(); } }, robot: (n) => { robot.n = n; dress(); }, beaten: (n) => (beaten = n), begin: () => { pilot = false; shows = false; pause(0); }, start: () => { pilot = false; shows = false; things = []; fight = null; later = []; lives = robot.lives = 3; beaten = 0; H.whole(); lamps(); count(); }, play: (k, c) => { pilot = false; shows = false; things = []; choice = c; H.pose(POSE[c], 900); me.x = W / 2; me.y = HH * 0.78; decide(k); }, get B() { return B; }, get things() { return things; }, sign };

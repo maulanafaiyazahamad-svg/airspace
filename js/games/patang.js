@@ -4,7 +4,8 @@
 import { stage, begin, end, draw, glow, shade, drop, pic, region, part as piece, paint, strip } from "../engine/gl.js";
 import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { ptr, hit, near } from "../engine/pointer.js";
-import { openOwn, closeOwn, ownHand, drawOwn, own } from "../engine/own.js";
+import { openMine, followMine, me } from "../engine/myhand.js";
+import { drawHands, handReady } from "../engine/hand3d.js";
 import { part, burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { bytes } from "../engine/assets.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
@@ -153,13 +154,12 @@ function pilotHand(dt) {
   if (f) { tx = f.x + clamp(f.vx, -80 * U, 80 * U) * 0.2; ty = clamp(f.y + 24 * U, 0.55 * H, 0.86 * H); } else if (o && show.t > 1.6) { const side = Math.sin(show.t * 1.5); tx = W / 2 + side * 0.3 * W; ty = 0.74 * H + Math.cos(show.t * 1.5) * 10 * U; }
   const v = 400 * U, k = Math.min(1, dt * 6); show.x += clamp((tx - show.x) * k, -v * dt, v * dt); show.y += clamp((ty - show.y) * k, -v * dt, v * dt); return show;
 }
-/** Where the string is in the player's hand: between thumb and finger, or over the first finger while the hand is open or closed. */
-const HOLD = { x: 0, y: 0, k: 0 };
-function held() { const p = own.pts; HOLD.k += ((ptr.pinch > 0.62 && !ptr.fist ? 1 : 0) - HOLD.k) * Math.min(1, real * 10); const k = ease(HOLD.k); HOLD.x = mix(p[6][0] * 0.7 + p[5][0] * 0.3, (p[4][0] + p[8][0]) / 2, k); HOLD.y = mix(p[6][1] * 0.7 + p[5][1] * 0.3, (p[4][1] + p[8][1]) / 2, k); return HOLD; }
+/** The string lies between thumb and first finger; the other fingers do what the player's do. */
+function held(dt) { const q = followMine(dt, { pinch: ptr.fist ? 0.55 : 1, least: 78 * U, most: 124 * U }); return { x: q[0], y: q[1] }; }
 function theHand(dt) {
   if (ptr.on) { away = 0; } else away += real; G.px = G.x; G.py = G.y; const was_ = G.on; if (pilot && ptr.on) { pilot = false; clearRound(); }
   else if (!pilot && !ptr.on && phase === "play" && away > (shows ? 1 : 7) && !score && lives === 3) { pilot = true; clearRound(); show.x = W * 0.62; show.y = H * 0.8; show.t = 0; }
-  ownHand(real); const q = pilot ? pilotHand(dt) : own.on ? held() : ptr.on ? { x: ptr.gx, y: ptr.gy } : null; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
+  if (!ptr.on) me.on = false; const q = pilot ? pilotHand(dt) : !ptr.on ? null : handReady() ? held(real) : { x: ptr.gx, y: ptr.gy }; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
   if (!was_ && G.a < 0.1) { G.x = G.px = q.x; G.y = G.py = q.y; } const k = was_ ? 1 : Math.min(1, dt * 12); G.x += (q.x - G.x) * k; G.y += (q.y - G.y) * k; const d = Math.max(dt, 0.004); G.vx += (clamp((G.x - G.px) / d, -5000 * U, 5000 * U) - G.vx) * 0.45; G.vy += (clamp((G.y - G.py) / d, -5000 * U, 5000 * U) - G.vy) * 0.45;
 }
 function clearRound() { K = null; falls = []; gone = 0; others = []; wait = 0.15; score = shown = 0; lives = 3; flights = []; }
@@ -229,11 +229,11 @@ function fireworks() {
   if (dayNow("raat") > 0.9 && (bangT -= real) <= 0) { bangT = rand(2.6, 6); rocket(); }
   for (let i = bangs.length - 1; i >= 0; i--) { const b = bangs[i]; b.t += real; if (b.t < b.up) { const e = 1 - (1 - b.t / b.up) ** 2, y = mix(cy(0.76, "sky"), b.y, e); glow(b.x, y, 5 * U, 0xffd9a0, 0.9); glow(b.x, y + 7 * U, 3 * U, 0xff9a4a, 0.6); continue; } const q = (b.t - b.up) / 1.5; if (q >= 1) { bangs.splice(i, 1); continue; } const r = b.r * (1 - (1 - q) ** 3), a = (1 - q) ** 1.4; if (q < 0.12) glow(b.x, b.y, b.r * 1.6, 0xffffff, 0.8 * (1 - q / 0.12)); for (let j = 0; j < b.n; j++) { const g = (j / b.n) * 6.283 + b.n, s = 0.62 + 0.38 * ((j * 7) % 5) / 4, x = b.x + Math.cos(g) * r * s, y = b.y + Math.sin(g) * r * s + 26 * U * q * q; glow(x, y, (4.4 - 2 * q) * U, j % 3 ? b.rgb : 0xffffff, a * (q > 0.5 && (j + ((time * 20) | 0)) % 2 ? 0.4 : 1)); } }
 }
-/** The player's own hand in front of the city, in the light of the time of day. */
-const LIT = { din: [1.06, 1.03, 0.98], shaam: [1.02, 0.86, 0.74], raat: [0.6, 0.6, 0.78] }, lit = [1, 1, 1];
+/** The player's hand in front of the city, in the light of the time of day. */
+const LIT = { din: [1.06, 1.03, 0.98], shaam: [1.0, 0.72, 0.52], raat: [0.34, 0.36, 0.6] }, lit = [1, 1, 1];
 function hand() {
   if (pilot) { demoHand(G.x, G.y, true, G.a * 0.97); return; } const a = LIT[(was || now_).name], b = LIT[now_.name], t = ease(blendT); for (let i = 0; i < 3; i++) lit[i] = mix(a[i], b[i], t);
-  if (own.off) { if (ptr.on) demoHand(G.x, G.y, true, G.a * 0.96); } else drawOwn(lit);
+  if (me.on || G.a > 0.02) drawHands([me], stage.t, { light: lit, alpha: clamp(G.a * 1.4, 0, 1) });
 }
 function verdict() {
   if (!result) return; const m = result, k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((3.6 - m.t) * 3, 0, 1), y = H * 0.4; if (a <= 0) return; shade(W / 2, y + 20 * U, 250 * U * k, 190 * U * k, 0.5 * a); glow(W / 2, y, 210 * U * k, m.gold ? 0xffb21c : 0x3a7bff, 0.5 * a); if (m.gold) crownAt(W / 2, y - 112 * U, 128 * U * k, 0, a); const h = 210 * U * k, w = (h * m.r.w) / m.r.h, z = Math.min(1, (W * 0.84) / (w || 1)); draw(m.r, W / 2, y + 26 * U, w * z, h * z, 0, a);
@@ -252,9 +252,9 @@ function scatter() { far = Array.from({ length: [7, 10, 14, 18, 20][quality.leve
 export async function open() {
   alive = true; time = slow = pulse = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; score = shown = 0; lives = 3; phase = "play"; result = null; best = 0; shows = true; said = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
   try { best = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("patang"); layout(); G.x = G.px = W / 2; G.y = G.py = H * 0.75;
-  const s = await loadTime("din"); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openOwn(); openKites(); openScore(); scatter(); A = o; for (const t of ["shaam", "raat"]) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
+  const s = await loadTime("din"); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openMine(); openKites(); openScore(); scatter(); A = o; for (const t of ["shaam", "raat"]) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
 }
-export function close() { alive = false; hush(); clearParts(); if (A) { drop(A.sheet); drop(result?.r); result = null; dropTime(now_); dropTime(was); now_ = was = null; closeKites(); closeOwn(); closeScore(); A = null; } dropDemo(); others = []; falls = []; later = []; K = null; }
+export function close() { alive = false; hush(); clearParts(); if (A) { drop(A.sheet); drop(result?.r); result = null; dropTime(now_); dropTime(was); now_ = was = null; closeKites(); closeScore(); A = null; } dropDemo(); others = []; falls = []; later = []; K = null; }
 export function resize() { if (A) { layout(); scatter(); } }
 export { looks as look };
 const looks = { dim: 0 };
