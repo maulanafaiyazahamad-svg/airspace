@@ -5,7 +5,7 @@ from mathutils import Vector as V, Matrix, Euler, noise
 from mathutils.bvhtree import BVHTree
 pi=math.pi; HERE=os.path.dirname(os.path.abspath(__file__)); OUT=HERE+'/../../assets/jodo/'; R=random.Random(5)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-MATS=['paint','paint2','plastic','rubber','chrome','steel','glass','lamp','tail','amber','seat','white','black','gold','fire','dark','skin','pearl','gem','silver','gilt']
+MATS=['paint','paint2','plastic','rubber','chrome','steel','glass','lamp','tail','amber','seat','white','black','gold','fire','dark','skin','pearl','gem','silver','gilt','agate']
 ID={m:i for i,m in enumerate(MATS)}
 for m in MATS: bpy.data.materials.new(m)
 PARTS={}; ORDER=[]; now=[None]; POINTS={}

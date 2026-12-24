@@ -10,16 +10,16 @@ import * as sfx from "../engine/sfx.js";
 
 /* ---------- the sets: which ring sits on which finger (0 first finger ... 3 little finger, 4 thumb) ---------- */
 // at: moved along the finger, in finger radii. big: next to the finger. live: what moves by itself. stars: where stones flash, [x, y, z, how far around]
-const RED = { paint: 0xc20f2e, paint2: 0x0a7a43 }, LEAF = { paint2: 0x2c8a3c }, BLUE = { paint: 0x1746e0, paint2: 0x2cc7d6, black: 0x05060f };
+const RED = { paint: 0xc20f2e, paint2: 0x0a7a43 }, LEAF = { paint2: 0x3aa84a }, BLUE = { paint: 0x1f62ff, paint2: 0x36dbe6, black: 0x05060f };
 const big = (z, r) => [[0, 0, z, r]], halo = (z, r) => [[0, 0, z, r], [0, 0, z, r * 1.25]], hoop = [[0, 0, 0, 0]];
 export const SETS = [
   { file: "angu_heera", on: [[0, "boond", { stars: big(1.4, 0.2) }], [1, "ete", { stars: hoop }], [2, "sol", { stars: big(1.8, 0.62), at: 0.06 }], [3, "ete", { stars: hoop }]] },
   { file: "angu_dulhan", dye: RED, on: [[0, "kun", {}], [1, "phool", { stars: big(1.4, 0.8) }], [2, "kun", {}], [3, "moti", {}], [4, "aarsi", {}]] },
   { file: "angu_titli", dye: LEAF, on: [[0, "bel", {}], [1, "titli", { live: "titli", dye: BLUE }], [2, "boond", { stars: big(1.4, 0.2) }], [3, "gul", { big: 1.02 }]] },
   { file: "angu_ratan", on: [[0, "man", { stars: halo(1.6, 0.5) }], [1, "pan", { stars: halo(1.6, 0.5) }], [2, "nee", { stars: halo(1.6, 0.5) }]] },
-  { file: "angu_saanp", dye: { paint: 0x0b7d4b }, on: [[0, "dori", {}], [1, "saanp", { live: "saanp", at: 0.16 }], [2, "boond", { stars: big(1.4, 0.2) }], [3, "dori", {}]] },
-  { file: "angu_mard", dye: { paint: 0x1fb0ab, amber: 0x8c1c08 }, on: [[0, "feroza", {}], [1, "kada", {}], [2, "sang", {}], [3, "aqeeq", {}]] },
-  { file: "angu_rani", dye: { paint: 0xb80a2a }, on: [[0, "ete", { stars: hoop }], [1, "taj", { stars: big(1.35, 0.5) }], [2, "dil", { stars: big(1.25, 0.6) }], [3, "moti", {}]] },
+  { file: "angu_saanp", dye: { lamp: 0x07b35a }, on: [[0, "dori", {}], [1, "saanp", { live: "saanp", at: 0.16 }], [2, "boond", { stars: big(1.4, 0.2) }], [3, "dori", {}]] },
+  { file: "angu_mard", dye: { paint: 0x1fb0ab }, on: [[0, "feroza", {}], [1, "kada", {}], [2, "sang", {}], [3, "aqeeq", {}]] },
+  { file: "angu_rani", dye: { paint: 0xb80a2a }, on: [[0, "ete", { stars: hoop }], [1, "taj", { stars: [[0, 0.32, 1.3, 0.4], [0, 0, 1.15, 0.2]] }], [2, "dil", { stars: big(1.25, 0.6) }], [3, "moti", {}]] },
 ];
 const HOME = [0.68, 0.68, 0.68, 0.7, 1.62];            // where a ring rests: number of the bone, and how far along it
 
@@ -38,9 +38,11 @@ function measured(f, v) {
   const rows = T.scans[f], g = FING[f], pos = (r) => g.indexOf(r[0]) + r[2]; let a = rows[0]; for (const b of rows) { const p = pos(b); if (v <= p) { const q = pos(a), u = b === a ? 0 : clamp((v - q) / (p - q || 1), 0, 1), o = (r) => (r[4] - r[3]) / 2, w = (r) => (r[4] + r[3]) / 2, A = f === 4 && a === rows[0] ? rows[1] : a; return [o(A) * (1 - u) + o(b) * u, w(A) * (1 - u) + w(b) * u]; } a = b; }
   return [(a[4] - a[3]) / 2, (a[4] + a[3]) / 2];
 }
+/** How wide a finger is. All fingers of a hand are thick or thin together, so one that differs much from the others was measured wrong. */
+function wide(f) { const a = [...fit.wide].sort((x, y) => x - y)[2]; return clamp(fit.wide[f], a * 0.93, a * 1.07); }
 /** The place v on finger f on the screen: middle of the finger and half its width. */
 function placeOn(f, v, o) {
-  const P = fit.pts, g = FING[f], i = Math.min(2, Math.floor(v)), t = v - i, a = P[g[i]], b = P[g[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, [off, half] = measured(f, v), w = fit.wide[f] * fit.k;
+  const P = fit.pts, g = FING[f], i = Math.min(2, Math.floor(v)), t = v - i, a = P[g[i]], b = P[g[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, [off, half] = measured(f, v), w = wide(f) * fit.k;
   o.x = a[0] + dx * t - (fit.m * dy * off * w) / l; o.y = a[1] + dy * t + (fit.m * dx * off * w) / l; o.r = half * w; o.len = l; return o;
 }
 function lie(hand, dt) {
@@ -57,6 +59,8 @@ function lie(hand, dt) {
     }
     // folded over the palm: the ring lies behind the rest of the finger. The thumb hides it as well when it lies over its root
     let over = f < 4 && palm ? ease(0.35, -0.1, fit.face[3 + f * 3]) : 0; if (f < 4 && palm) { const o = placeOn(f, HOME[f], {}); for (const [a, b] of [[2, 3], [3, 4]]) { const A = P[a], B = P[b], x = B[0] - A[0], y = B[1] - A[1], t = clamp(((o.x - A[0]) * x + (o.y - A[1]) * y) / (x * x + y * y || 1), 0, 1); if (Math.hypot(o.x - A[0] - x * t, o.y - A[1] - y * t) < o.r * 1.5) over = 1; } }
+    // a finger that points away from the viewer has its ring behind the knuckle
+    const far = -rotate(F.Q[f === 4 ? 1 : 0], [0, 1, 0])[2]; F.far = far > (F.far ? 0.7 : 0.8); if (F.far) over = 1;
     F.fold += (over - F.fold) * (F.on ? Math.min(1, dt * 14) : 1); F.on = true;
   }
   first = false;
@@ -78,7 +82,7 @@ export const LAND = 0.62;                             // seconds a ring takes to
 const HIDDEN = { x: 0, y: 0, r: 1, Q: null }, spot = { x: 0, y: 0, r: 1, Q: null }, stars = [];
 /** Draws all rings. hand = the hand as in mirror.js */
 export function drawRings(hand, now, dt) {
-  if (!list.length || !fit.k) return; clock += dt; if (hand.on) lie(hand, dt); const l = Math.min(1, 0.2 + 0.8 * fit.lamp), tint = l < 0.985 ? [0, 0, 0, 1 - l] : null, things = [], speed = Math.hypot(hand.vx || 0, hand.vy || 0) / fit.k; stars.length = 0;
+  if (!list.length || !fit.k) return; clock += dt; if (hand.on) lie(hand, dt); const l = Math.min(1, 0.1 + 0.9 * fit.lamp), tint = l < 0.985 ? [0, 0, 0, 1 - l * l] : null, things = [], speed = Math.hypot(hand.vx || 0, hand.vy || 0) / fit.k; stars.length = 0;
   for (const r of list) {
     if (hand.on) { r.t += dt; if (r.off) r.off += dt * 3.2; } const F = fingers[r.f], home = HOME[r.f]; if (!F.on || r.t < 0) continue;
     const u = Math.min(1, r.t / LAND), z = (1 - u) ** 3, gone = Math.max(0, r.off - 1), v = home + (3.95 - home) * z + gone * gone * 3.4; if (v > 4.05 || F.fold > 0.5) { if (r.life) r.life.lost = true; continue; }
@@ -117,7 +121,7 @@ function butterfly(r, o, things, tint, dt, speed) {
     x = b.ax + q[0]; y = b.ay + q[1]; z = sz + q[2]; if (hl > 0.05) { b.hx += (hx / hl - b.hx) * Math.min(1, dt * 9); b.hy += (hy / hl - b.hy) * Math.min(1, dt * 9); }
     const Y = unit([b.hx, b.hy, 0.12]), Z0 = unit([-0.25 * b.hx, 0.55, 0.8]), Z = unit(mix(Z0, 1, Y, -dot(Z0, Y))), F = fromAxes(cross(Y, Z), Y, Z), w = ease(0, 0.1, b.fly) * (1 - ease(0.88, 1, b.fly)); Q = between(o.Q, F, w); a = 0.62 + 0.72 * Math.sin(b.t * 46);
     if (b.fly >= 1) { b.fly = 0; b.next = 7 + Math.random() * 5; }
-  } else a = 0.42 + 0.3 * Math.sin(b.t * 1.3) + 0.55 * Math.max(0, Math.sin(b.t * 0.47 + 1) - 0.86) * 7 * (0.5 + 0.5 * Math.sin(b.t * 21));
+  } else a = 0.3 + 0.2 * Math.sin(b.t * 1.3) + 0.45 * Math.max(0, Math.sin(b.t * 0.47 + 1) - 0.86) * 7 * (0.5 + 0.5 * Math.sin(b.t * 21));
   b.open += (a - b.open) * Math.min(1, dt * 38); b.at = [x, y]; const c = { m: r.m, x, y, z, size, dye: r.dye, tint, casts: !b.fly };
   things.push({ ...c, part: "tan", Q }, { ...c, part: "pankhR", Q: after(Q, about(0, 1, 0, -b.open)) }, { ...c, part: "pankhL", Q: after(Q, about(0, 1, 0, b.open)) });
 }

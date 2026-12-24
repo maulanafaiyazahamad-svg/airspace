@@ -44,7 +44,7 @@ def finger(name,l=4,r=.985,n=40):
     part('f_'+name); ys=[-l,-2.3,-1.75,-1.35,-1.05]+[-.8+1.6*i/18 for i in range(19)]+[1.05,1.35,1.75,2.3,l]; bm=bmesh.new(); rows=[[bm.verts.new(on(360*i/n,y,r)) for i in range(n)] for y in ys]
     for a,b in zip(rows,rows[1:]):
         for i in range(n): bm.faces.new([a[i],a[(i+1)%n],b[(i+1)%n],b[i]])
-    finish(bm,'skin',0)[0]['keep']=1
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); finish(bm,'skin',0)[0]['keep']=1
 
 # ---------- cut stones: a list of planes (direction, distance), inside is where all of them say "below" ----------
 def plane(az,tilt,p): az=rad(az); t=rad(tilt); n=(math.sin(t)*math.cos(az),math.sin(t)*math.sin(az),math.cos(t)); return (*n,sum(a*b for a,b in zip(n,p)))
@@ -148,7 +148,7 @@ def flower():
     for y in (-1,1): tube([on(q,y*(.20+.14*(1-soft(0,150,abs((q+180)%360-180)))),1.075) for q in range(0,360,6)],.030,'gilt',6,closed=True)
     H=lambda r:1.46-.21*r*r; tilt=lambda r:math.atan(.42*r)
     turn([(1.10,H(1.10)-.10),(1.12,H(1.10)-.03),(1.02,H(1.02)-.01),(.7,H(.7)-.02),(.35,H(.35)-.02),(0,H(0)-.02)],'gilt',40); turn([(.62,1.02),(1.0,H(1.0)-.14),(1.10,H(1.10)-.10)],'gilt',32)
-    dome((0,0,H(0)-.01),.235,.13,'gem',9,m=3); [o.data.polygons.foreach_set('use_smooth',[False]*len(o.data.polygons)) for o in PARTS['phool'][-1:]]; ring3(ell(.255,.255,H(.25)+.035,24),.034)
+    turn([(1,0),(.93,.40),(.66,.78),(.30,.96),(0,1)],'gem',10,at=(0,0,H(0)-.01),scale=(.235,.235,.14),flat=True); ring3(ell(.255,.255,H(.25)+.035,24),.034)
     for i in range(16): a=2*pi*i/16; ball((.325*math.cos(a),.325*math.sin(a),H(.32)+.025),.030,n=7,m=4)
     for i in range(8):                                                     # petals: uncut stones
         a=45*i; c=.545; p=(c*math.cos(rad(a)),c*math.sin(rad(a)),H(c)); M=(Matrix.Rotation(rad(a),3,'Z') @ Matrix.Rotation(tilt(c),3,'Y')).to_euler(); o=turn([(1,0),(.90,.45),(.42,.72),(0,.74)],'gem',9,at=p,rot=M,scale=(.170,.140,.12),flat=True); X=Matrix(M.to_matrix()); ring3([tuple(V(p)+X @ V((.185*math.cos(t),.152*math.sin(t),.026))) for t in [2*pi*j/18 for j in range(18)]],.026)
@@ -213,24 +213,30 @@ def butterfly():
                 a=(a0+a1)/2; r=far(a)*.893; [ball((side*(b[0]+r*math.cos(a)),b[1]+r*math.sin(a),h+z),.026,'white',7,.6,m=4) for z in (.021,-.021)]
     wing(1); wing(-1)
 def snake():
-    finger('saanp'); part('saanp'); turns=2.35; pitch=.47; n=230; rb=.120; r0=1.0+rb*.86; top=rad(0); P=[]; Rr=[]
-    for i in range(n+1):
-        t=i/n; a=360*turns*(t-1)+20; y=pitch*turns*(t-.52); g=soft(.93,1,t); w=.10*math.sin(t*36)*0; P.append(V(on(a,y+w+.16*g*g,r0+.24*g*g))); Rr.append(rb*(.10+.90*soft(0,.34,t))*(1-.30*soft(.90,.97,t)))
+    """gold scales that lie over each other, stones along its back. One end of the body is the tail, the head is a part of its own"""
+    finger('saanp'); part('saanp'); turns=2.0; pitch=.62; rb=.170; step=.150; long=2*pi*turns*1.15; n=int(long/step); r0=1.0+rb*.84; P=[]; Rr=[]; up=[]
+    def at(t):
+        a=360*turns*(t-1)+20; y=pitch*turns*(t-.52); g=soft(.92,1,t); return V(on(a,y+.17*g*g,r0+.24*g*g)),rb*(.12+.88*soft(0,.36,t))*(1-.26*soft(.88,.97,t))
     m=14; bm=bmesh.new(); rows=[]
-    for i,p in enumerate(P):
-        d=(P[min(n,i+1)]-P[max(0,i-1)]).normalized(); out=V((p.x,0,p.z)).normalized(); out=(out-d*out.dot(d)).normalized(); s=d.cross(out); row=[]
-        for j in range(m): b=2*pi*j/m; k=Rr[i]*(1+.10*(1 if (i+j)%2 else -1)*(1 if math.cos(b)>-.35 else .2)*soft(.02,.12,i/n)); row.append(bm.verts.new(p+(out*math.cos(b)*.92+s*math.sin(b))*k))
-        rows.append(row)
     for i in range(n):
-        for j in range(m): f=bm.faces.new([rows[i][j],rows[i][(j+1)%m],rows[i+1][(j+1)%m],rows[i+1][j]]); b=math.cos(2*pi*(j+.5)/m); f.material_index=ID['paint' if b>.80 else 'gilt']
-    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); finish(bm,None,0,angle=60)
-    part('fan'); e=P[-1]; d=(P[-1]-P[-4]).normalized(); H_=[(0,.075,.070),(.07,.105,.080),(.16,.165,.098),(.26,.185,.098),(.36,.150,.080),(.45,.095,.056),(.50,.040,.030)]; bm=bmesh.new(); rows=[]
+        for u,k in ((0,.80),(.12,.98),(.62,1.0),(.98,.90)):
+            t=(i+u)/n; p,R_=at(t); q,_=at(min(1,t+.004)); o_,_=at(max(0,t-.004)); d=(q-o_).normalized(); out=V((p.x,0,p.z)).normalized(); out=(out-d*out.dot(d)).normalized(); s=d.cross(out); row=[]
+            for j in range(m): b=2*pi*j/m; v=.10*abs(math.sin(b)); w=k*(1-.10*math.cos(b)**8*(1 if u<.5 else 0)); row.append(bm.verts.new(p-d*(v*step*2.4)+(out*math.cos(b)*.94+s*math.sin(b))*R_*w))
+            rows.append(row)
+            if u==.62 and i%2 and i>n*.10: up.append((p+out*R_*.90,out,d,R_))
+    for i in range(len(rows)-1):
+        for j in range(m): bm.faces.new([rows[i][j],rows[i][(j+1)%m],rows[i+1][(j+1)%m],rows[i+1][j]])
+    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); finish(bm,'gilt',0,angle=34)
+    for p,o_,d,R_ in up: M=Matrix((d.cross(o_),d,o_)).transposed(); stone(p,R_*.46,'gem',M.to_euler(),n=8,h=.5)
+    part('fan'); e,_=at(1); d=(at(1)[0]-at(.985)[0]).normalized(); H_=[(-.03,.115,.105),(.07,.150,.118),(.18,.236,.140),(.31,.278,.146),(.45,.236,.124),(.57,.156,.088),(.65,.070,.046)]; bm=bmesh.new(); rows=[]
     for y,w,h in H_: rows.append([bm.verts.new((w*math.cos(2*pi*j/16),y,h*math.sin(2*pi*j/16)*(1 if math.sin(2*pi*j/16)>0 else .72))) for j in range(16)])
     for a,b in zip(rows,rows[1:]):
-        for j in range(16): f=bm.faces.new([a[j],a[(j+1)%16],b[(j+1)%16],b[j]]); f.material_index=ID['paint' if 2<=j<=5 else 'gilt']
-    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); finish(bm,None,0,sub=1,angle=60)
-    for s in (1,-1): dome((s*.128,.30,.052),.040,.034,'tail',10,rot=(0,s*.75,0),m=4); ring3([tuple(V((s*.128,.30,.052))+Euler((0,s*.75,0)).to_matrix() @ V((.044*math.cos(t),.044*math.sin(t),.002))) for t in [2*pi*i/10 for i in range(10)]],.011,n=5)
-    part('jeebh'); tube([(0,.46,-.01),(0,.62,-.012)],.013,'fire',5); [tube([(0,.62,-.012),(s*.035,.72,0)],.011,'fire',5) for s in (1,-1)]
+        for j in range(16): bm.faces.new([a[j],a[(j+1)%16],b[(j+1)%16],b[j]])
+    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); finish(bm,'gilt',0,sub=1,angle=60)
+    for s in (1,-1): dome((s*.186,.42,.074),.064,.056,'lamp',12,rot=(0,s*.80,0),m=5); ring3([tuple(V((s*.186,.42,.074))+Euler((0,s*.80,0)).to_matrix() @ V((.070*math.cos(t),.070*math.sin(t),.002))) for t in [2*pi*i/10 for i in range(10)]],.017,n=5)
+    for y,k in ((.10,.060),(.21,.078),(.33,.064)): stone((0,y,.112+.028*math.sin(pi*(y+.03)/.6)),k,'gem',(0,0,0),n=8,h=.5)
+    for s in (1,-1): stone((s*.105,.27,.118),.046,'gem',(0,s*.35,0),n=8,h=.5)
+    part('jeebh'); tube([(0,.60,-.01),(0,.82,-.012)],.018,'fire',5); [tube([(0,.82,-.012),(s*.055,.96,0)],.015,'fire',5) for s in (1,-1)]
     POINTS['sar']=[round(v,4) for v in e]; POINTS['rukh']=[round(v,4) for v in d]; POINTS['pitch']=[pitch,0,0]
 def silver(name,stone_,shape='oval',a=.62,b=.80,w=.52):
     """a heavy ring for men: worked silver with dark grounds"""
@@ -252,7 +258,7 @@ def silver(name,stone_,shape='oval',a=.62,b=.80,w=.52):
             for i in range(n): bm.faces.new([A[i],A[(i+1)%n],B[(i+1)%n],B[i]])
         bm.faces.new(r[-1]); finish(bm,stone_,0,angle=20)
         for k in (-1,0,1): box(k*.17,-k*.17,z+.152,.030,1.10-abs(k)*.42,.012,'silver',.004,rot=(0,0,-pi/4)) if 0 else None
-        tube([(-.34,.42,z+.150),(.34,-.42,z+.150)],.020,'silver',6); stone((0,0,z+.150),.105,'gem',n=8)
+        [ring3([(.40*math.cos(q+k*pi/2),.40*math.sin(q+k*pi/2),z+.150) for k in range(4)],.017,'silver',5) for q in (0,pi/4)]; ring3(ell(.185,.185,z+.150,20),.014,'silver',5); stone((0,0,z+.150),.120,'gem',n=8)
 def heavy(name='kada'):
     finger(name); part(name); band(.30,.13,'steel',CHANNEL,64)
     for i in range(18): a=20*i; tube([on(a-7,-.13,1.10),on(a-7,.13,1.10),on(a+4,.13,1.10),on(a+4,-.03,1.10),on(a-1.5,-.03,1.10)],.026,'silver',5)
@@ -287,7 +293,7 @@ SETS={
  'titli':lambda:(butterfly(),daisy(),vine(),tiny('boond',PINK)),
  'ratan':lambda:(emerald(),oval(),pear()),
  'saanp':lambda:(snake(),rope(),tiny('boond',GREEN)),
- 'mard':lambda:(silver('feroza','paint'),silver('sang','black','square',.60,.66,.50),silver('aqeeq','amber','oval',.46,.60,.40),heavy()),
+ 'mard':lambda:(silver('feroza','paint'),silver('sang','black','square',.60,.66,.50),silver('aqeeq','agate','oval',.46,.60,.40),heavy()),
  'rani':lambda:(crown(),heart(),eternity('ete',22,'gilt'),pearl()),
 }
 if __name__=='__main__':

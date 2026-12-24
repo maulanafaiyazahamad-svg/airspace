@@ -13,7 +13,7 @@ const VS = HEAD + `layout(location=0) in vec3 p; layout(location=1) in vec4 n; u
 void main(){ vec3 a=p*half_, q=Q*a*at.w, w=vec3(at.x+q.x,at.y-q.y,at.z+q.z), e=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); X=(a-c.xyz)/c.w*R; Y=(e*Q)*R; G=n.xyz*R; float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
 const FS = HEAD + `in vec3 X, Y; flat in vec3 G; uniform vec4 pl[${MOST}]; uniform int many, hops, looks; uniform mat3 M; uniform vec3 drink; uniform vec4 tint; uniform float ior, fire, al; uniform samplerCube lamps, sky; out vec4 o;
 vec3 look(vec3 d){ vec3 c=textureLod(lamps,M*d,0.).rgb; return c*c*24.; }
-vec3 follow(vec3 p, vec3 v){ vec3 n=normalize(G); float nv=abs(dot(n,v)), f0=(ior-1.)/(ior+1.), F=1.-nv; f0*=f0; F=f0+(1.-f0)*F*F*F*F*F; vec3 r=textureLod(sky,M*reflect(-v,n),.5).rgb, sum=(r*r*8.*.7+look(reflect(-v,n))*.5)*F, w=vec3(1.-F), d=refract(-v,n,1./ior);
+vec3 follow(vec3 p, vec3 v){ vec3 n=normalize(G); float nv=abs(dot(n,v)), f0=(ior-1.)/(ior+1.), F=1.-nv; f0*=f0; F=f0+(1.-f0)*F*F*F*F*F; vec3 r=textureLod(sky,M*reflect(-v,n),.5).rgb, sum=(r*r*8.*.38+look(reflect(-v,n))*.5)*F, w=vec3(1.-F), d=refract(-v,n,1./ior);
   for(int h=0;h<hops;h++){ float T=9.; vec3 m=n; for(int i=0;i<many;i++){ vec4 q=pl[i]; float a=dot(q.xyz,d); if(a>1e-4){ float t=(q.w-dot(q.xyz,p))/a; if(t<T){ T=t; m=q.xyz; } } }
     T=max(T,0.); p+=d*T; w*=exp(-drink*T); float a=dot(m,d), k=1.-ior*ior*(1.-a*a);
     if(k>0.){ float R=1.-sqrt(k); R=f0+(1.-f0)*R*R*R*R*R; vec3 s=w*(1.-R), g=refract(d,-m,ior); if(fire>0.) sum+=s*vec3(look(refract(d,-m,ior-fire)).r,look(g).g,look(refract(d,-m,ior+fire)).b); else sum+=s*look(g); w*=R; }

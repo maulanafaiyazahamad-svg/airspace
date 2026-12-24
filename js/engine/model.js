@@ -14,8 +14,8 @@ const MATS = {
   chrome: [[0.86, 0.87, 0.9], 1, 0.06, 0], steel: [[0.42, 0.43, 0.45], 1, 0.36, 0], glass: [[0.012, 0.018, 0.02], 0, 0.02, 1], lamp: [[0.75, 0.77, 0.8], 0.55, 0.12, 1],
   tail: [[0.5, 0.006, 0.008], 0.1, 0.25, 1], amber: [[0.85, 0.24, 0.01], 0.1, 0.25, 1], seat: [[0.24, 0.115, 0.05], 0, 0.6, 0], white: [[0.74, 0.74, 0.72], 0, 0.45, 1],
   black: [[0.008, 0.008, 0.01], 0, 0.3, 1], gold: [[0.95, 0.6, 0.2], 1, 0.2, 0], fire: [[1, 0.3, 0.03], 0, 0.5, 0], dark: [[0.035, 0.036, 0.04], 0.5, 0.45, 0],
-  // for rings: the finger under it (hides what is behind it and carries its shadow, is not seen itself), pearls, tiny cut stones, the metals of jewellery (brighter than chrome, whatever stands around it)
-  skin: [[0, 0, 0], -1, 0, 0], pearl: [[0.90, 0.83, 0.76], 0, 0.3, 3], gem: [[0.93, 0.95, 1], 1, 0.03, 2], silver: [[0.9, 0.9, 0.92], 1, 0.13, 4], gilt: [[1, 0.64, 0.21], 1, 0.15, 4],
+  // for rings: the finger under it (hides what is behind it and carries its shadow, is not seen itself), pearls, tiny cut stones, the metals of jewellery (brighter than chrome, whatever stands around it), a round stone that lets some light through
+  skin: [[0, 0, 0], -1, 0, 0], pearl: [[0.90, 0.83, 0.76], 0, 0.3, 3], gem: [[0.93, 0.95, 1], 1, 0.03, 2], silver: [[0.9, 0.9, 0.92], 1, 0.13, 4], gilt: [[1, 0.655, 0.155], 1, 0.15, 4], agate: [[0.42, 0.035, 0.008], 0, 0.1, 5],
 };
 const NAMES = Object.keys(MATS);
 
@@ -37,14 +37,15 @@ void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; floa
   if(ghost.a>0.){ float g=(.10+.90*pow(1.-nv,1.7))*ghost.a; o=vec4(ghost.rgb*g,g*.35); return; }
   vec3 r=reflect(-v,n), c=C.rgb; float metal=C.a, rough=K.x, coat=K.y, open=ao*ao, so=clamp(ao*1.7-.35+.25*nv,0.,1.), nl=dot(n,L), sun=1., thin=length(fwidth(n));
   if(dark>0. && nl>0.){ vec3 q=vec3(S.xy+n.xy*0.,S.z-.0035-.004*(1.-nl)); sun=texture(sh,q+vec3(px,px*.4,0.))+texture(sh,q+vec3(-px*.4,px,0.))+texture(sh,q+vec3(-px,-px*.4,0.))+texture(sh,q+vec3(px*.4,-px,0.)); sun=mix(1.,sun*.25,dark*smoothstep(.0,.22,nl)); }
-  if(metal<0.){ float s=clamp((1.-ao)*1.35,0.,.72); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.34))*al); return; }
+  if(metal<0.){ float s=clamp((1.-ao)*1.05,0.,.40); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.28))*smoothstep(.10,.60,nv)*al); return; }
   float key=max(nl,0.)*sun, fill=max(dot(n,vec3(.80,.18,.57)),0.), back=max(dot(n,vec3(.25,.45,-.86)),0.);
   vec3 lit=mix(vec3(.10,.088,.08),vec3(.30,.345,.42),n.y*.5+.5)*mix(.25,1.,ao)+vec3(2.25,2.12,1.92)*key*mix(open,1.,.4)+(vec3(.42,.47,.55)*fill+vec3(.5,.55,.62)*back)*open;
   float lod=coat>.5 ? .4 : rough*5.5; lod=max(lod,min(5.,thin*7.)); vec3 m=around(r,lod); if(room>0.){ vec2 u=r.xy*vec2(.38,-.38)+.5; vec3 h=textureLod(cam,u,1.5+rough*3.).rgb; h*=h; m=m*(1.-.35*room)+h*room*(.35+.4*max(-r.z,0.)); }
   so*=mix(.45,1.,max(sun,step(r.y,0.)));
   vec3 F0=mix(vec3(.04),c,metal), F=F0+(max(vec3(1.-rough),F0)-F0)*f, x;
-  if(coat>3.5) x=c*(m*so*.80+lit*mix(.30,.46,ao))+m*so*f*.4;
-  else if(coat>2.5){ vec3 t=mix(vec3(1.,.84,.88),vec3(.93,1.,.95),smoothstep(.25,.95,nv)); float w=smoothstep(.0,.9,nv); x=c*t*(lit*.66+.30*ao)*mix(.72,1.12,w)+around(r,3.2)*t*(.10+.30*f)*so+around(r,.8)*(.055+.40*f)*so; }
+  if(coat>4.5){ float through=pow(clamp(dot(n,vec3(.42,-.70,.58)),0.,1.),2.); x=c*(.16+.30*lit)*mix(.6,1.,ao)+c*sqrt(c)*1.5*through+m*(.10+.6*f)*so; }
+  else if(coat>3.5) x=c*(m*so*.80+lit*mix(.30,.50,ao))+m*so*f*.4;
+  else if(coat>2.5){ vec3 t=mix(vec3(1.,.84,.88),vec3(.93,1.,.95),smoothstep(.25,.95,nv)); float w=smoothstep(.0,.9,nv); x=c*t*(lit*.48+.26*ao)*mix(.66,1.08,w)+around(r,3.2)*t*(.11+.30*f)*so+around(r,.8)*(.075+.40*f)*so; }
   else if(coat>1.5){ vec3 a=textureLod(lamps,r,1.).rgb, b=textureLod(lamps,reflect(-v,normalize(n*.62+v*.38+.30*sin(n.zxy*23.))),1.).rgb; x=c*(a*a*24.*.42+b*b*24.*.55+m*.16+.05)*mix(.35,1.,ao); }
   else if(coat>.5){ float w=.06+.74*f, a=max(dot(r,L),0.); a*=a; a*=a; a*=a; x=c*lit*(1.-metal*.3)+c*metal*(a*3.4*sun+.4*key); x=x*(1.-w)+m*w*so; }
   else x=c*(1.-metal)*lit+m*F*so*mix(1.,.5,rough*(1.-metal));
