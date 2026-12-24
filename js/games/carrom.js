@@ -20,7 +20,7 @@ import { loadHand, POSES } from "./haath.js";
 import * as T from "./takhta.js";
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), over = (t) => { t = clamp(t, 0, 1) - 1; return 1 + 2.3 * t * t * t + 1.3 * t * t; }, any = (l) => l[(Math.random() * l.length) | 0], { seat, eye, below, LINE, HALF } = T;
-const HALFWAY = 17, REST = 58, FULL = 150, STEP = 1 / 600, KEY = "shahzad.carrom", SKIN = ["striker", "kaali", "safed", "rani"], MINE = 0xffc93c, YOURS = 0x6cc0ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff];
+const HALFWAY = 17, REST = 46, FULL = 150, STEP = 1 / 600, KEY = "shahzad.carrom", SKIN = ["striker", "kaali", "safed", "rani"], MINE = 0xffc93c, YOURS = 0x6cc0ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff];
 // how well the robot chooses, how exactly it shoots (radians). It pockets something in 30 to 70 of 100 shots, tried out in thousands of them
 const LEVELS = [[0, 0.12], [0, 0.085], [0.1, 0.062], [0.25, 0.044], [0.4, 0.032], [0.6, 0.022], [1, 0.015]];
 const PAINTS = [[0xe5262c, 0x24272e], [0xffbd12, 0x17181c], [0xf1f4f8, 0x1664ff], [0x16a656, 0xf4ead2], [0x17191f, 0xe0aa35], [0xff6a13, 0xf4f6fa], [0x2b63f0, 0xffd21c], [0x7b2fd6, 0xc8f03c]];
@@ -48,12 +48,15 @@ function next(who, same = false) {
 /** Pinching near the line takes the striker. Beside the line it slides, further down it is pulled back and aims. */
 function takes(p, dt) {
   const base = foot(); grabbed = p.grab ? grabbed + dt : 0;
-  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, raw: PI / 2, ang: PI / 2, pow: 0, log: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
+  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, y: p.down ? clamp(p.gy, base - 40 * U, base + 150 * U * n) : base, x: null, raw: PI / 2, ang: PI / 2, pow: 0, log: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
   hold.t += dt; if (!p.on) { hold.lost += dt; if (hold.lost > 0.7) hold = null; return; } hold.lost = 0; if (!p.grab) return lets(p);
-  const rest = REST * U * hold.n, full = Math.min(FULL * U * hold.n, HH - base - rest - 50 * U), dy = p.gy - base, want = clamp(below(p.gx, base)[0], -T.SIDE, T.SIDE);
-  if (hold.place) { s.x += (want - s.x) * Math.min(1, dt * 15); if (dy > rest && (Math.abs(want - s.x) < 1.2 || hold.t > 0.45)) { hold.place = false; s.x = T.spot(L, s.x, -LINE); hold.fresh = true; } } else if (dy < rest * 0.55) { hold.place = true; hold.pow = 0; }
+  const rest = REST * U * hold.n, off = Math.max(0, hold.y - base), full = Math.min(FULL * U * hold.n, HH - base - off - rest - 50 * U), dy = p.gy - hold.y, want = clamp(below(p.gx, base)[0], -T.SIDE, T.SIDE);
+  if (hold.place) {                                                                  // it slides with the hand. Where the hand began to go down, there it stays: a pull to the side would drag it along
+    if (Math.abs(p.vx) > 1.6 * Math.abs(p.vy) || dy < 0) hold.y += (clamp(p.gy, base - 40 * U, base + 150 * U * hold.n) - hold.y) * Math.min(1, dt * 7); if (dy < rest * 0.22 || hold.x === null) hold.x = want;
+    s.x += (want - s.x) * Math.min(1, dt * 15 * (1 - ease((dy / rest - 0.2) / 0.6))); if (dy > rest) { hold.place = false; hold.x = T.spot(L, hold.x, -LINE); hold.fresh = true; }
+  } else { s.x += (hold.x - s.x) * Math.min(1, dt * 20); if (dy < rest * 0.45) { hold.place = true; hold.pow = 0; } }
   if (!hold.place) {
-    const q = below(p.gx, p.gy), at = eye(s.x, s.y), d = Math.hypot(p.gx - at[0], p.gy - at[1]), v = Math.hypot(p.vx, p.vy) / (U * hold.n), k = 1 - Math.exp(-dt * clamp(3.5 + v / 13, 3.5, 40)), a = clamp(Math.atan2(s.y - q[1], s.x - q[0]), 0.24, PI - 0.24), pow = clamp((d - rest) / full, 0, 1);
+    const q = below(p.gx, p.gy), at = eye(s.x, s.y), d = Math.hypot(p.gx - at[0], p.gy - at[1]), v = Math.hypot(p.vx, p.vy) / (U * hold.n), k = 1 - Math.exp(-dt * clamp(3.5 + v / 13, 3.5, 40)), a = clamp(Math.atan2(s.y - q[1], s.x - q[0]), 0.24, PI - 0.24), pow = clamp((d - off - rest) / full, 0, 1);
     if (hold.fresh) { hold.raw = a; hold.fresh = false; } hold.raw += (a - hold.raw) * k; hold.pow += (pow - hold.pow) * Math.min(1, dt * 14); hold.ang = T.magnet(L, s.x, s.y, hold.raw);
     const n = Math.floor(hold.pow * 9); if (n > hold.tick) { sfx.soft(); buzz(4); } hold.tick = n;
   }
@@ -105,8 +108,9 @@ function robots(dt) {
 /** The robot's hand: beside the board it drums its fingers, in its turn the tip of its first finger is right behind the striker. */
 function reaches(dt) {
   if (!H) return; if (arm.gone) { H.move(dt); return; } const act = phase === "robot" || (phase === "roll" && turn === 1 && !duo && t < 0.28), show = !duo && !(phase === "set" && t < 0.5);
-  if (act && s) { if (!plan || plan.step < 2) H.wants(READY, 420); const a = plan ? plan.a : -PI / 2, k = plan ? (plan.step ? 1 : 0) : 0, q = phase === "robot" ? [s.x, s.y] : [plan.x, LINE], [x, y] = eye(q[0], q[1], 0.8); arm.tx = x; arm.ty = y; arm.to = (a + PI / 2) * k * 0.95; }
+  if (act && s) { if (!plan || plan.step < 2) H.wants(READY, 420); const a = plan ? plan.a : -PI / 2, k = plan ? (plan.step ? 1 : 0) : 0, q = phase === "robot" ? [s.x, s.y] : [plan ? plan.x : 0, LINE], [x, y] = eye(q[0], q[1], 0.8); arm.tx = x; arm.ty = y; arm.to = (a + PI / 2) * k * 0.95; }
   else if (phase !== "end") { const p = POSES.relax.map((f) => f.slice()), on = (time % 3.4) < 1.5 ? 1 : 0.1; for (let f = 0; f < 4; f++) { const h = Math.max(0, Math.sin(time * 11 - f * 0.95)); p[f][0] += 18 * h * on - 6; p[f][1] -= 9 * h * on; } H.wants(p, 420); const [x, y] = eye(13, HALF - 1, 2.4); arm.tx = x; arm.ty = y + (show ? 0 : -300 * U) + Math.sin(time * 1.2) * 2 * U; arm.to = 0.1; }
+  else if (duo) arm.ty = -300 * U; else { const [x, y] = eye(-17, 0, 2); arm.tx = x + 24 * U * Math.max(0, Math.sin((t - 0.7) * 7)) * (t > 0.7 && t < 2.5 ? 1 : 0); arm.ty = y + 26 * U; arm.to = -PI / 2; if (t > 4) arm.tx = W * 1.9; }
   const g = Math.min(1, dt * (act ? 11 : 6)); arm.x += (arm.tx - arm.x) * g; arm.y += (arm.ty - arm.y) * g; arm.lean += ((arm.to || 0) - arm.lean) * Math.min(1, dt * 9);
   Object.assign(H.at, { x: 0, y: 0, z: 0, yaw: 0.1, tip: 0.5, lean: arm.lean, bend: 0.12, side: 0, roll: 0 }); H.move(dt);
   const f = H.spot[5], l = H.m.long, d = rotate(H.spot[3].Q, [0.02, 0, (l[0] + l[1] + l[2] * 0.75) * f.s]); H.at.x = arm.x - f.x - d[0]; H.at.y = arm.y - f.y + d[1]; H.move(0);                     // where the tip would be if the finger were straight
@@ -120,9 +124,10 @@ function players(dt) {
 }
 /** The hand that shows how: it takes the striker, slides it, pulls it back and lets go. */
 function shows(dt) {
-  const help = !pilot && phase === "mine" && !hold && idle > (shots ? 9 : 5), on = (pilot && phase === "mine") || help; fake.a += ((on ? 1 : 0) - fake.a) * Math.min(1, dt * 6); if (!on) { if (!pilot) fake.t = 0; if (phase === "roll") { fake.gy += 40 * U * dt; } fake.grab = false; return; }
+  const help = !pilot && phase === "mine" && !hold && idle > (shots ? 9 : 5), on = (pilot && phase === "mine") || help; fake.a += ((on ? 1 : 0) - fake.a) * Math.min(1, dt * 6); if (!on) { fake.pull = null; if (!pilot) fake.t = 0; if (phase === "roll") { fake.gy += 40 * U * dt; } fake.grab = false; return; }
   fake.t += dt; const q = help ? fake.t % 3.4 : fake.t, to = pilot ? [7, -9, 0][left % 3] : 6, x0 = help ? s.x : 0, a = eye(x0, -LINE), b = eye(help ? s.x : to, -LINE), e = ease((q - 0.75) / 0.5), d = ease((q - 1.35) / 0.8), px = fake.gx, py = fake.gy, side = pilot ? [-20, 26, 4][left % 3] : 10, come = 1 - ease(q / 0.55);
   fake.gx = mix(a[0], b[0], e) + side * U * d + come * 70 * U; fake.gy = a[1] + 6 * U + (REST + (pilot ? 128 : 105)) * U * d + come * 110 * U; fake.vx = (fake.gx - px) / Math.max(dt, 0.001); fake.vy = (fake.gy - py) / Math.max(dt, 0.001); const g = fake.grab; fake.grab = q > 0.62 && q < 2.65; fake.down = fake.grab && !g; if (help && q > 2.9) fake.a *= 0.86;
+  if (help && fake.grab) { const [x, y] = below(fake.gx, fake.gy); fake.pull = { lost: 0, place: d <= 0, pow: 0.7 * d, ang: Math.atan2(s.y - y, s.x - x) }; } else fake.pull = null;
 }
 
 /* ---------- one frame ---------- */
@@ -160,7 +165,7 @@ function handTop() { let y = HH; for (const i of [4, 8, 12, 16, 20]) y = Math.mi
 const behind = () => { if (pic) draw(pic, stage.W / 2, stage.H / 2, stage.W, stage.H); };
 function picture(now, dt) {
   const w = seat.w, h = w * seat.tall, cx = W / 2, bottom = seat.y + h; shade(cx, seat.y + h * 0.54, w * 0.64, h * 0.68, 0.55); draw(P, cx, seat.y + h / 2, w, h);
-  const act = hold && !hold.place && hold.pow > 0.02, far = phase === "robot" && plan?.step >= 1; if (act) guide(hold.ang, 0xffffff, clamp(hold.pow * 6, 0, 1)); if (far) guide(plan.a, 0xffffff, 0.55 * ease(plan.t / 0.2));
+  const act = hold && !hold.place && hold.pow > 0.02, far = phase === "robot" && plan?.step >= 1; if (act) guide(hold.ang, 0xffffff, clamp(hold.pow * 6, 0, 1)); if (far) guide(plan.a, 0xffffff, 0.55 * ease(plan.t / 0.2)); if (!hold && fake.pull?.pow > 0.02 && s && phase === "mine") guide(fake.pull.ang, 0xffffff, 0.8 * fake.a * clamp(fake.pull.pow * 6, 0, 1));
   // the striker's trace, then all shadows, then all pieces from far to near
   for (let i = 2; i < trail.length; i += 2) { const p = eye(trail[i - 2], trail[i - 1], 0.3), q = eye(trail[i], trail[i + 1], 0.3), k = i / trail.length; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5 * U) cord(p[0], p[1], q[0], q[1], 13 * U * k, 0.3 * k * k, 0xffffff); }
   const set = phase === "set", all = []; L.forEach((b, i) => { if (!b.on) return; if (set) { const e = (t - 0.12 - i * 0.032) / 0.3; if (e <= 0) return; const z = (1 - Math.min(1, e)) ** 2 * 26; all.push([b.k, b.x, b.y, z, Math.min(1, e * 2.5)]); } else all.push([b.k, b.x, b.y, 0, 1]); });
@@ -172,17 +177,17 @@ function picture(now, dt) {
   for (const c of trays[0]) if (c.t >= 0) { shadow(c.k, c.x, c.y, c.z, c.t < 0.5 ? 0 : 2.15, 0.8); } for (const c of trays[0]) if (c.t >= 0) disc(c.k, c.x, c.y, c.z);
   if (H && !(duo && arm.y < -100 * U)) { const p = H.point(3, [0, 0, 0.3]); if (!arm.gone && p[1] > -40 * U) shade(p[0] + 16 * U, p[1] + 34 * U, 74 * U, 62 * U, 0.34); if (!H.apart || H.flying) models(H.list([]), now); }
   drawParts(); if (lag.on && !pilot && handTop() < bottom + 24 * U) cutOut(silhouette()); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
-  if (hold && s) band(pilot ? fake : lag); counts(bottom); if (fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); end();
+  if (hold && s) band(pilot ? fake : lag); else if (fake.pull && s && phase === "mine") band(fake, fake.pull, 0.8 * fake.a); counts(bottom); if (fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); end();
 }
 /** The rubber between the fingers and the striker: the further, the hotter. */
-function band(p) {
-  if (hold.lost > 0.2) return; const [x, y, q] = eye(s.x, s.y, 0.5), k = hold.place ? 0 : hold.pow, rgb = k < 0.5 ? blend(0xffffff, 0xffd21c, k * 2) : blend(0xffd21c, 0xff3b1c, k * 2 - 1), dx = p.gx - x, dy = p.gy - y, d = Math.hypot(dx, dy) || 1, r = T.STRIKER * q, nx = (-dy / d) * r * 0.92, ny = (dx / d) * r * 0.8;
-  const thin = 1 - 0.3 * k; for (const e of [1, -1]) { cord(x + nx * e, y + ny * e, p.gx, p.gy, 5 * U * thin, 0.4, 0x100800); cord(x + nx * e, y + ny * e, p.gx, p.gy, 3.3 * U * thin, 1, blend(rgb, 0, 0.22)); cord(x + nx * e - 0.5 * U, y + ny * e, p.gx - 0.5 * U, p.gy, 1.3 * U * thin, 0.9, blend(rgb, 0xffffff, 0.45)); } glow(p.gx, p.gy, (14 + 16 * k) * U, rgb, 0.7); glow(x, y, r * (1.5 + k), rgb, 0.35 * k);
+function band(p, h = hold, a = 1) {
+  if (h.lost > 0.2) return; const [x, y, q] = eye(s.x, s.y, 0.5), k = h.place ? 0 : h.pow, rgb = k < 0.5 ? blend(0xffffff, 0xffd21c, k * 2) : blend(0xffd21c, 0xff3b1c, k * 2 - 1), dx = p.gx - x, dy = p.gy - y, d = Math.hypot(dx, dy) || 1, r = T.STRIKER * q, nx = (-dy / d) * r * 0.92, ny = (dx / d) * r * 0.8;
+  const thin = 1 - 0.3 * k; for (const e of [1, -1]) { cord(x + nx * e, y + ny * e, p.gx, p.gy, 5 * U * thin, 0.4 * a, 0x100800); cord(x + nx * e, y + ny * e, p.gx, p.gy, 3.3 * U * thin, a, blend(rgb, 0, 0.22)); cord(x + nx * e - 0.5 * U, y + ny * e, p.gx - 0.5 * U, p.gy, 1.3 * U * thin, 0.9 * a, blend(rgb, 0xffffff, 0.45)); } glow(p.gx, p.gy, (14 + 16 * k) * U, rgb, 0.7 * a); glow(x, y, r * (1.5 + k), rgb, 0.35 * k * a);
 }
 const blend = (a, b, t) => { let o = 0; for (const h of [16, 8, 0]) o |= Math.round(mix((a >> h) & 255, (b >> h) & 255, clamp(t, 0, 1))) << h; return o; };
 /** The points: the player's below the board, the other one's above it. The one whose turn it is stands out. */
 function counts(bottom) {
-  if (pilot || phase === "end") return; const big = (p) => (turn === p && phase !== "set" ? 1 : 0.8) * (1 + (turn === p ? 0.45 * knock * knock : 0)), y0 = bottom + 38 * U, y1 = seat.y - 24 * U; if (points[0] || shots) number(points[0], 46 * U, y0, 60 * U * big(0), turn === 0 ? 1 : 0.75, 0, MINE); if (points[1] || shots) number(points[1], W - 46 * U, y1, 60 * U * big(1), turn === 1 ? 1 : 0.75, 0, YOURS);
+  if (pilot || result) return; const big = (p) => (turn === p && phase !== "set" ? 1 : 0.8) * (1 + (turn === p ? 0.45 * knock * knock : 0)), y0 = bottom + 38 * U, y1 = seat.y - 24 * U; if (points[0] || shots) number(points[0], 46 * U, y0, 60 * U * big(0), turn === 0 ? 1 : 0.75, 0, MINE); if (points[1] || shots) number(points[1], W - 46 * U, y1, 60 * U * big(1), turn === 1 ? 1 : 0.75, 0, YOURS);
 }
 function prize() { const r = result, e = over(t / 0.45), a = clamp((4.5 - t) / 0.35, 0, 1), h = Math.min(HH * 0.27, W * 0.6) * e, w = (h * r.r.w) / r.r.h, y = HH * 0.42; glow(W / 2, y, h * 0.95, r.w ? 0x4aa8ff : 0xffb52e, 0.4 * a); crownAt(W / 2, y - h * 0.56, h * 0.52, 0, a); draw(r.r, W / 2, y, w, h, 0, a); }
 

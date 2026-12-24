@@ -97,7 +97,7 @@ if what=='board':
     o=HALF+FR; c.lens=36*.985/(2*view(o,-o+3,2)[0]); f=c.lens/36*W; top=view(0,o,1.6)[1]*f; low=view(0,-o,-3)[1]*f; c.shift_y=((top+low)/2)/W; sc.render.resolution_y=H=int(top-low)+14; print('CAM',json.dumps(dict(w=W,h=H,f=round(f/W,5),cy=round((H/2+(top+low)/2)/W,5),elev=60,dist=DIST)))
     sc.render.filepath=os.path.join(HERE,'out/board.png'); bpy.ops.render.render(write_still=True)
 
-def pieces():
+def kinds():
     import numpy as np
     def wood(tint,rough):
         def b(n,l,p):
@@ -114,8 +114,21 @@ def pieces():
     a=bpy.data.images.new('st',N,N); q=np.ones((N,N,4),np.float32); q[...,:3]=np.where(im<=.04045,im/12.92,((im+.055)/1.055)**2.4) if False else im; a.pixels.foreach_set(q[::-1].ravel()); a.update()
     def print_(n,l,p):
         c=n.new('ShaderNodeTexCoord'); mp=n.new('ShaderNodeMapping'); mp.inputs['Location'].default_value=(.5,.5,0); mp.inputs['Scale'].default_value=(2,2,2); l.new(c.outputs['Object'],mp.inputs['Vector']); t=n.new('ShaderNodeTexImage'); t.image=a; l.new(mp.outputs['Vector'],t.inputs['Vector']); l.new(t.outputs['Color'],p.inputs['Base Color']); p.inputs['Roughness'].default_value=.25; p.inputs['Coat Weight'].default_value=1; p.inputs['Coat Roughness'].default_value=.04
-    kinds=dict(safed=(coin,mat('w',wood((1.25,1.12,.88,1),.4))),kaali=(coin,mat('k',wood((.040,.030,.028,1),.32))),rani=(coin,mat('q',wood((.78,.022,.030,1),.30))),striker=(big,mat('s',print_)))
+    return dict(safed=(coin,mat('w',wood((1.25,1.12,.88,1),.4))),kaali=(coin,mat('k',wood((.040,.030,.028,1),.32))),rani=(coin,mat('q',wood((.78,.022,.030,1),.30))),striker=(big,mat('s',print_)))
+def pieces():
     stage(); c=look(.54,W,W,(0,0,.045))
-    for name,(prof,m) in kinds.items():
+    for name,(prof,m) in kinds().items():
         o=lathe(prof,160,m,name); sharp(o,50); sc.render.filepath=os.path.join(HERE,'out/'+name+'.png'); bpy.ops.render.render(write_still=True); bpy.data.objects.remove(o)
 if what=='pieces': pieces()
+if what=='tile':                                                               # for the home screen: a corner of the board, the queen at the edge of the pocket
+    board(); stage(); K=kinds(); H=round(W*295/560); sc.render.resolution_x=W; sc.render.resolution_y=H
+    made={k:lathe(p,160,m,k) for k,(p,m) in K.items()}; [sharp(o,50) for o in made.values()]
+    for i,(k,x,y) in enumerate([('rani',29.3,-29.9),('striker',19.6,-20.4),('kaali',9.5,-27.5),('safed',26.5,-11.),('kaali',22.5,-4.),('safed',1.5,-21.),('kaali',-2.,-9.),('safed',6.5,-7.5),('kaali',12.5,4.5),('safed',-8.,2.5),('kaali',-15.,-15.),('safed',17.,14.),('kaali',-3.,14.),('safed',-20.,-4.),('safed',-26.,-22.),('kaali',27.,20.)]):
+        o=made[k].copy(); sc.collection.objects.link(o); o.location=(x*cm,y*cm,0); o.rotation_euler=(0,0,i*1.7)
+    for o in made.values(): o.location=(0,0,-50)
+    c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); sc.collection.objects.link(o); sc.camera=o; at=Vector((18.2,-19.2,0))*cm; o.location=Vector((63,-64,43))*cm; o.rotation_euler=(at-o.location).to_track_quat('-Z','Y').to_euler(); c.lens=39; c.clip_end=100
+    c.dof.use_dof=True; c.dof.focus_distance=(Vector((25,-26,0))*cm-o.location).length; c.dof.aperture_fstop=float(os.environ.get('STOP','.35')); sc.view_settings.exposure=.22
+    sc.world.node_tree.nodes['Background'].inputs[1].default_value=.10                          # an evening lamp over the board
+    for l in [q for q in bpy.data.objects if q.type=='LIGHT']: l.data.energy*=.16
+    light('AREA',(-1.5,3.2,8.5),(1.5,1.5),560,(1,.80,.54),(1.2,-1.4,0))
+    sc.render.filepath=os.path.join(HERE,'out/tile.png'); bpy.ops.render.render(write_still=True)

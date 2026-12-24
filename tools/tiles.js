@@ -53,6 +53,7 @@ const SCENES = {
     K.model("gaadi", 200, 166, 74, 3.72, 0.2, [0, 0, 0.92], { paint: 0xd01818, paint2: 0x17181b }, [["base"], ["body"], ["front"], ["roof", null, [0, -0.06, 0.42]], w(1), w(2), w(3), ["wheel", [0.8, 1.18, 0.47, 0], [0, 0, 0], { ghost: [0.55, 0.9, 1, 1.5] }]], { lamp: 0.7 });
     K.model("gaadi", 410, 176, 88, 3.72, 0.2, [0.8, 1.18, 0.47], { paint: 0xd01818 }, [w(0)]); K.take(424, 192, 146); for (const [x, y] of [[292, 66], [88, 62], [246, 44]]) K.spark(x, y, 0xffe0a0, 0.34); }],
   nail: [WIDE, "#c2185b", "#2a0418", (K) => { K.glow(300, 90, 330, 0xffc4dc, 0.6); K.nails(318, 284, 760, 0.36, [8, 3, 4, 5, 0]); }],
+  carrom: [WIDE, "#7a4a22", "#140803", (K) => { K.photo("art/carrom/tile", 280, 147.5, 560); }],
   dulhan: [WIDE, "#b3123a", "#22020c", (K) => { K.glow(330, 110, 330, 0xffc890, 0.6); K.worn(300, 156, 590, 1.12, { henna: "m_b2", set: 0, nails: [0, 0, 0, 0, 0], rings: [[1, 0, 0], [1, 1, 1], [1, 2, 2], [1, 3, 3], [1, 4, 4]] }); }],
   anguthi: [WIDE, "#1d3fa8", "#050a24", (K) => { K.glow(330, 110, 330, 0xa8c8ff, 0.6); K.worn(206, 134, 860, 1.36, { nails: [1, 1, 1, 1, 1], rings: [[3, 0, 0], [3, 1, 1], [0, 2, 2], [2, 1, 3]] }); }],
   robot: [SMALL, "#12607a", "#02080d", (K) => { K.glow(136, 120, 130, 0x21d4ff, 0.55); K.thing("robot", 136, 142, 262, false); for (let i = 0; i < 26; i++) K.spark(136 + Math.cos(i * 2.4) * (70 + i * 3), 130 + Math.sin(i * 2.4) * (60 + i * 3), i % 2 ? 0x9fe8ff : 0xffd58a, 0.16 + (i % 4) * 0.05); }],
@@ -78,6 +79,8 @@ const SCENES = {
         // a ball in 3D, turned by r around the three axes ; string = the thread of a balloon
         ball(n, x, y, size, r = [0, 0, 0], dye = 0xffffff, string = false) { wait.push(pitch ||= import("/js/games/balls.js").then(async (m) => { pitch = { ...(await m.loadBalls(() => true)), F: m.BALLS, s: await import("/js/engine/solid.js") }; })); todo.push(["ball", n, x, y, size, r, dye, string]); },
         ring(x, y, r) { todo.push(["ring", x, y, r]); },
+        // a rendered picture from this folder, its middle at x,y
+        photo(n, x, y, w) { wait.push(pics[n] ||= as.picture(`../tools/${n}.webp`).then((q) => (pics[n] = q))); todo.push(["photo", n, x, y, w]); },
         // a hand with henna, the wrist at x,y, z px per unit of the template, turned by r ; set = bangles on it
         arm(side, x, y, z, r, set = -1) { wait.push(pics["arm" + side] ||= as.picture(`../tools/mehndi/tile_${side}.webp`).then((q) => (pics["arm" + side] = q))); if (set >= 0) wait.push(Promise.all([import("/js/games/chudi.js"), import("/js/engine/outline.js"), import("/js/games/mehndi.js")]).then(async ([c, o, m]) => { const net = await m.loadNet(); o.openOutline(net); pics.wrist = { c, o, net }; })); todo.push(["arm", side, x, y, z, r, set]); },
         // a hand from the back with another look on every finger (first finger ... little finger, thumb): the middle knuckle at x,y, how big, turned by r
@@ -119,6 +122,7 @@ const SCENES = {
         if (k === "ball") { const [n, x, y, size, r, dye, string] = a, { s, F, things, set } = pitch, R = s.turned(); s.spin(R, r[0], 0, 0, 1); s.spin(R, 0, r[1], 0, 1); s.spin(R, 0, 0, r[2], 1); g.shade(x + 5, y + size * 0.34, size * 1.2, size * 1.15, 0.34);
           if (string) { let px = x - R[6] * 1.34 * size, py = y + R[7] * 1.34 * size; for (let i = 1; i <= 24; i++) { const t = i / 24, nx = x - R[6] * 1.34 * size + Math.sin(t * 5.2) * 9 * t, ny = y + R[7] * 1.34 * size + t * 92; g.line(px, py, nx, ny, 2, 0.9, 0xf4efe4); px = nx; py = ny; } }
           s.solids(set); s.solid(things[n], 0, x, y, size, R, F[n].gloss, 1, null, dye, F[n].lamp); s.solidsEnd(); }
+        if (k === "photo") { const [n, x, y, w] = a; g.draw(pics[n], x, y, w); }
         if (k === "arm") { const [side, x, y, z, r, set] = a, q = pics["arm" + side], c = Math.cos(r), s = Math.sin(r), at = (X, Y) => [x + ((X - 490) * c - (Y - 650) * s) * z, y + ((X - 490) * s + (Y - 650) * c) * z], put = () => g.draw(q, ...at(500, 750), 1000 * z, 1500 * z, r);
           if (set < 0) put(); else { const { c: B, o, net } = pics.wrist, f = o.fit, P = net.p.map(([X, Y]) => at(X, Y)), W = net.p.map(() => [0, 0, 0]); W[9] = [0, -0.09, -0.035]; f.k = z; f.m = 1; f.tone = [0.66, 0.48, 0.38]; Object.assign(f.arm, { x, y: 0, dx: 0, dy: 1, wide: 1 }); B.wear(set); const hand = { pts: P, world: W, a: 1 }; for (let i = 0; i < 300; i++) B.slide(hand, 1 / 60); Object.assign(f.arm, { x, y, dx: -s, dy: c }); B.bangleBack(hand); put(); B.bangleFront(); } }
         if (k === "nails") { const [x, y, z, r] = a, { q, h, n, o, looks } = pics.nails, c = Math.cos(r), s = Math.sin(r), m = h.p[9], at = (X, Y) => [x + ((X - m[0]) * c - (Y - m[1]) * s) * z, y + ((X - m[0]) * s + (Y - m[1]) * c) * z]; g.shade(...at(0.52, 0.42), z * 0.3, z * 0.42, 0.4); g.draw(q, ...at(0.5, 0.5), z, z, r, 1, 0xffe6da);
