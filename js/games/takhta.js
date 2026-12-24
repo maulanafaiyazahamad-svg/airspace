@@ -66,6 +66,13 @@ export function magnet(L, x, y, a, wide = 0.06) {
   let best = null, bd = wide; for (const c of L) { if (!c.on || !c.k) continue; const t = Math.atan2(c.y - y, c.x - x); if (Math.abs(t - a) > wide + 4.4 / hyp(c.x - x, c.y - y)) continue; for (let i = 0; i < 4; i++) { const w = way(L, x, y, c, i); if (w && Math.abs(w.a - a) < bd) { bd = Math.abs(w.a - a); best = w; } } }
   if (!best) return a; const f = (1 - (bd / wide) ** 2) ** 1.5; return a + (best.a - a) * f;
 }
+/** Where on the line the hand began to pull back; before that it slid along or rested. way = [second, place on the line, x and y on the screen], ..., the newest last; down = how fast "back" is at least, u = a pixel. Null while it doesn't pull. */
+export function began(way, down, u = 1) {
+  const n = way.length - 1, off = (i, s) => { let j = i; if (s < 0) while (j > 0 && way[i][0] - way[j][0] < -s) j--; else while (j < n && way[j][0] - way[i][0] < s) j++; return j; }; let i = n;
+  for (; i > 0; i--) { const a = way[off(i, -0.05)], b = way[i], h = b[0] - a[0] || 1, vy = (b[3] - a[3]) / h; if (vy < down || Math.abs(b[2] - a[2]) / h > 1.6 * vy) break; } if (i === n) return null;
+  // that is a moment too late if the hand slid until then. The corner in its way is what lies farthest beside the straight line from shortly before to shortly after
+  const p = off(i, -0.09), q = off(i, 0.09), a = way[p], dx = way[q][2] - a[2], dy = way[q][3] - a[3], l = hyp(dx, dy) || 1; let far = 3 * u; for (let k = p; k < q; k++) { const d = Math.abs((way[k][2] - a[2]) * dy - (way[k][3] - a[3]) * dx) / l; if (d > far) { far = d; i = k; } } return way[i][1];
+}
 /** The nearest place on the line y where the striker doesn't lie on another piece. */
 export function spot(L, x, y) { const ok = (q) => Math.abs(q) <= SIDE && !L.some((b) => b.on && b.k && hyp(b.x - q, b.y - y) < b.r + STRIKER + 0.05); x = clamp(x, -SIDE, SIDE); for (let d = 0; d < 2 * SIDE; d += 0.3) { if (ok(x + d)) return x + d; if (ok(x - d)) return x - d; } return x; }
 /** A free place near the middle, for a piece that has to come back. */

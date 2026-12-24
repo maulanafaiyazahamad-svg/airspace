@@ -34,16 +34,18 @@ function sighting(type) {
 export function openMirror() { closeMirror(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; }
 export function closeMirror() { eachFrame.delete(take); off?.(); off = null; lateCamera(null); const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
 
+const heavy = new Float64Array(16);                        // how much every sighting counts
 /** Where every point of the hand was at time t: a straight line laid through the sightings around it, over a longer time while a point rests, so that it doesn't tremble. */
 function estimate(t) {
   const n = sights.length, last = sights[n - 1]; let near = 0; for (let k = 1; k < n; k++) if (Math.abs(sights[k].t - t) < Math.abs(sights[near].t - t)) near = k;
   if (Math.abs(sights[near].t - t) > Math.max(170, every * 1700)) return null;
   t = Math.min(t, last.t + 90); const a = sights[Math.max(0, near - 1)], b = sights[Math.min(n - 1, near + 1)], gap = Math.max(20, b.t - a.t) / 1000, S = sights[near].p, size = Math.hypot(S[9][0] - S[0][0], S[9][1] - S[0][1]) || 1;
   const whole = Math.hypot(b.p[0][0] + b.p[9][0] - a.p[0][0] - a.p[9][0], b.p[0][1] + b.p[9][1] - a.p[0][1] - a.p[9][1]) / 2 / gap / size;
-  for (let i = 0; i < N; i++) {
+  let laid = -1; for (let i = 0; i < N; i++) {
     const v = Math.max(whole, Math.hypot(b.p[i][0] - a.p[i][0], b.p[i][1] - a.p[i][1]) / gap / size), k = Math.max(0, Math.min(1, (v - 0.15) / 0.9)), f = k * k * (3 - 2 * k), sigma = 130 + (18 + every * 330 - 130) * f;
     let s0 = 0, s1 = 0, s2 = 0, x0 = 0, x1 = 0, y0 = 0, y1 = 0;
-    for (const q of sights) { const d = q.t - t, w = Math.exp(-0.5 * (d / sigma) ** 2); if (w < 1e-4) continue; s0 += w; s1 += w * d; s2 += w * d * d; x0 += w * q.p[i][0]; x1 += w * d * q.p[i][0]; y0 += w * q.p[i][1]; y1 += w * d * q.p[i][1]; }
+    if (sigma !== laid) { laid = sigma; for (let j = 0; j < n; j++) heavy[j] = Math.exp(-0.5 * ((sights[j].t - t) / sigma) ** 2); }        // a hand that rests or flies has the same for all of its points
+    for (let j = 0; j < n; j++) { const w = heavy[j]; if (w < 1e-4) continue; const q = sights[j], d = q.t - t; s0 += w; s1 += w * d; s2 += w * d * d; x0 += w * q.p[i][0]; x1 += w * d * q.p[i][0]; y0 += w * q.p[i][1]; y1 += w * d * q.p[i][1]; }
     const e = worn.pts[i]; if (s0 < 1e-4) { e[0] = S[i][0]; e[1] = S[i][1]; continue; }
     const r = s2 + s0 * sigma * sigma * (0.02 + 0.9 * (1 - f)), D = s0 * r - s1 * s1; e[0] = (r * x0 - s1 * x1) / D; e[1] = (r * y0 - s1 * y1) / D;
   }

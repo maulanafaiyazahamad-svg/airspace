@@ -48,12 +48,13 @@ function next(who, same = false) {
 /** Pinching near the line takes the striker. Beside the line it slides, further down it is pulled back and aims. */
 function takes(p, dt) {
   const base = foot(); grabbed = p.grab ? grabbed + dt : 0;
-  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, y: p.down ? clamp(p.gy, base - 40 * U, base + 150 * U * n) : base, x: null, raw: PI / 2, ang: PI / 2, pow: 0, log: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
+  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, y: p.down ? clamp(p.gy, base - 40 * U, base + 150 * U * n) : base, x: null, raw: PI / 2, ang: PI / 2, pow: 0, log: [], way: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
   hold.t += dt; if (!p.on) { hold.lost += dt; if (hold.lost > 0.7) hold = null; return; } hold.lost = 0; if (!p.grab) return lets(p);
   const rest = REST * U * hold.n, off = Math.max(0, hold.y - base), full = Math.min(FULL * U * hold.n, HH - base - off - rest - 50 * U), dy = p.gy - hold.y, want = clamp(below(p.gx, base)[0], -T.SIDE, T.SIDE);
+  const way = hold.way, at = p === lag ? worn.at / 1000 : time; if (!way.length || at > way[way.length - 1][0]) { way.push([at, want, p.gx, p.gy]); if (way.length > 60) way.shift(); }          // only new pictures of the camera: in a dim room one stays for several frames, and the hand would seem to rest in it
   if (hold.place) {                                                                  // it slides with the hand. Where the hand began to go down, there it stays: a pull to the side would drag it along
-    if (Math.abs(p.vx) > 1.6 * Math.abs(p.vy) || dy < 0) hold.y += (clamp(p.gy, base - 40 * U, base + 150 * U * hold.n) - hold.y) * Math.min(1, dt * 7); if (dy < rest * 0.22 || hold.x === null) hold.x = want;
-    s.x += (want - s.x) * Math.min(1, dt * 15 * (1 - ease((dy / rest - 0.2) / 0.6))); if (dy > rest) { hold.place = false; hold.x = T.spot(L, hold.x, -LINE); hold.fresh = true; }
+    if (Math.abs(p.vx) > 1.6 * Math.abs(p.vy) || dy < 0) hold.y += (clamp(p.gy, base - 40 * U, base + 150 * U * hold.n) - hold.y) * Math.min(1, dt * 7); const from = T.began(way, 30 * U, U); if (from !== null) hold.x = from; else if (dy < rest * 0.22 || hold.x === null) hold.x = want;
+    s.x += ((from ?? want) - s.x) * Math.min(1, dt * 15 * (from === null ? 1 - ease((dy / rest - 0.2) / 0.6) : 1)); if (dy > rest) { hold.place = false; hold.x = T.spot(L, hold.x, -LINE); hold.fresh = true; }
   } else { s.x += (hold.x - s.x) * Math.min(1, dt * 20); if (dy < rest * 0.45) { hold.place = true; hold.pow = 0; } }
   if (!hold.place) {
     const q = below(p.gx, p.gy), at = eye(s.x, s.y), d = Math.hypot(p.gx - at[0], p.gy - at[1]), v = Math.hypot(p.vx, p.vy) / (U * hold.n), k = 1 - Math.exp(-dt * clamp(3.5 + v / 13, 3.5, 40)), a = clamp(Math.atan2(s.y - q[1], s.x - q[0]), 0.24, PI - 0.24), pow = clamp((d - off - rest) / full, 0, 1);
@@ -99,7 +100,7 @@ function finish() {
 /* ---------- the robot's turn ---------- */
 const bell = () => { let q = 0; for (let i = 0; i < 6; i++) q += Math.random(); return (q - 3) * 1.41; };
 function robots(dt) {
-  const [skill, err] = LEVELS[level]; if (!plan) { brain ||= T.thinks(L, LINE, skill); for (let i = 0; i < 2 && !plan; i++) { const r = brain.next(); if (r.done) { plan = r.value || { x: 0, a: -PI / 2, v: 300 }; plan.step = 0; plan.t = 0; plan.from = s.x; const lead = points[1] - points[0]; plan.aim = plan.a + bell() * err * (1 + 0.5 * streak) * (lead > 4 ? 1.4 : lead < -6 ? 0.7 : 1); } } return; }
+  const [skill, err] = LEVELS[level]; if (!plan) { brain ||= T.thinks(L, LINE, skill); const r = brain.next(); if (r.done) { plan = r.value || { x: 0, a: -PI / 2, v: 300 }; plan.step = 0; plan.t = 0; plan.from = s.x; const lead = points[1] - points[0]; plan.aim = plan.a + bell() * err * (1 + 0.5 * streak) * (lead > 4 ? 1.4 : lead < -6 ? 0.7 : 1); } return; }         // one idea in every picture: two of them took a slow phone as long as the whole rest
   plan.t += dt; const p = plan;
   if (p.step === 0) { if (t < 0.75) { p.t = 0; return; } const long = 0.25 + Math.abs(p.x - p.from) / 60; s.x = mix(p.from, p.x, ease(p.t / long)); if (p.t > long) { p.step = 1; p.t = 0; sfx.servo(0.35, 1.3, 0.12); } }
   else if (p.step === 1) { if (p.t > 0.62) { p.step = 2; p.t = 0; H?.wants(GONE, 5200); sfx.servo(0.5, 1.7, 0.05); } }
@@ -202,4 +203,4 @@ export async function open() {
 export function close() { alive = false; pic = null; closeMirror(); closeOutline(); hush(); H?.drop(); closeModels(); drop(P); drop(G?.all); drop(result?.r); P = G = H = result = null; box = null; closeScore(); dropDemo(); clearParts(); }
 export const debug = () => ({ ready: !!(P && G && H), phase, turn, duo, pilot, t: +t.toFixed(2), points: [...points], left: lot(), trays: trays.map((q) => q.length), s: s && { x: +s.x.toFixed(2), y: +s.y.toFixed(2), at: eye(s.x, s.y).map((v) => Math.round(v)) }, last, hold: hold && { place: hold.place, raw: +((hold.raw * 180) / PI).toFixed(1), pow: +hold.pow.toFixed(2), ang: +hold.ang.toFixed(3) }, level, wins, shots, help: +fake.a.toFixed(2), base: Math.round(foot()), late: late() });
 /** For the tests: lay the pieces as wanted, shoot, and look at everything. */
-export const test = { get L() { return L; }, set(list) { L = list.map((q) => T.piece(...q)); }, shoot: (a, v) => shoot(a, v), next, deal, points: (a, b) => { points = [a, b]; }, against, T, plan: () => plan, still(f) { alive = !f; }, H: () => H };
+export const test = { get L() { return L; }, set(list) { L = list.map((q) => T.piece(...q)); }, shoot: (a, v) => shoot(a, v), next, deal, points: (a, b) => { points = [a, b]; }, against, T, plan: () => plan, hold: () => hold, still(f) { alive = !f; }, H: () => H };

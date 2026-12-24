@@ -483,7 +483,7 @@ const carrom = (app, js, ms = 14000) => app.until(`(() => { const d = window.sha
 /** takes the striker, slides it to x (cm from the middle), pulls it back so that it aims at the angle a (degrees, 90 is straight ahead) and lets go */
 const flick = async (app, x, a, far = 34, shot) => {
   await carrom(app, "d.phase === 'mine' && !d.pilot && d.t > 0.5"); const at = (await game(app)).s.at, on = (X, Y) => thrown(app, `return t.T.eye(${X}, ${Y})`), r = (a * Math.PI) / 180;
-  await app.show("open", at[0] + 6, at[1] + 60); await app.wait(150); await app.show("pinch", at[0], at[1] + 4); await carrom(app, "d.hold"); const b = await on(x, -25.2); await app.glide(b[0], b[1] + 6, 260); await app.until((q) => Math.abs(window.shahzad.game.debug().s.x - q) < 1, x, "the striker does not slide");
+  await app.show("open", at[0] + 6, at[1] + 60); await app.wait(150); await app.show("pinch", at[0], at[1] + 4); await carrom(app, "d.hold"); const b = await on(x, -25.2); await app.glide(b[0], b[1] + 6, 260); await app.until((q) => Math.abs(window.shahzad.game.debug().s.x - q) < 1, x, "the striker does not slide"); await app.wait(250);          // nobody turns a corner at full speed within a tenth of a second
   const c = await on(x - Math.cos(r) * far, -25.2 - Math.sin(r) * far); await app.glide(c[0], c[1], 420); await app.wait(650); if (shot) await app.shot(shot); const d = await game(app); await app.show("open", c[0], c[1]); await app.until((n) => window.shahzad.game.debug().shots > n, d.shots, "it does not shoot"); return d;
 };
 test("carrom: without a hand a drawn one plays, nothing counts, and a real hand gets a fresh board", "carrom", async (app) => {

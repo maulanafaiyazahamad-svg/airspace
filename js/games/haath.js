@@ -19,6 +19,7 @@ export const POSES = {
 };
 const PARTS = ["arm", "shellR", "shellL", "palm", "back", "f1", "f2", "f3", "f1", "f2", "f3", "f1", "f2", "f3", "f1", "f2", "f3", "thumb", "f2", "f3"];
 export const N = PARTS.length;
+const ROW = [0, 4, ...PARTS.keys()].filter((v, i, a) => a.indexOf(v) === i);          // the two parts with lamps first, then their colours are sent to the chip only once
 
 /** One hand. at = { x, y, z, size, yaw, tip, lean, bend, side, roll }: place of the wrist on the screen, how the arm is turned, how the wrist is bent. */
 export async function loadHand() {
@@ -42,7 +43,7 @@ export async function loadHand() {
     /** Only these parts come off, and they don't come back. */
     shed(from, v, ...names) { H.burst(from, v, 0, names); }, whole() { loose.fill(null); gone.clear(); place(); }, get flying() { let n = 0; for (const q of loose) if (q) n++; return n; },
     list(out, extra = {}) {
-      for (let i = 0; i < N; i++) { const p = PARTS[i], q = loose[i]; if (gone.has(i) && !q) continue; let s = spot[i], x = s.x, y = s.y, z = s.z, Q = s.Q; if (q) { const c = rotate(q.Q, m.parts[p].mid), k = s.s; Q = q.Q; x = q.x - c[0] * k; y = q.y + c[1] * k; z = q.z - c[2] * k; } out.push({ m, part: p, x, y, z, size: s.s, Q, dye: H.dye, glow: i === 0 || i === 4 ? H.glow : null, ...extra }); }
+      for (const i of ROW) { const p = PARTS[i], q = loose[i]; if (gone.has(i) && !q) continue; let s = spot[i], x = s.x, y = s.y, z = s.z, Q = s.Q; if (q) { const c = rotate(q.Q, m.parts[p].mid), k = s.s; Q = q.Q; x = q.x - c[0] * k; y = q.y + c[1] * k; z = q.z - c[2] * k; } out.push({ m, part: p, x, y, z, size: s.s, Q, dye: H.dye, glow: i === 0 || i === 4 ? H.glow : null, ...extra }); }
       return out;
     },
     /** A place on a part, like a fingertip: [x, y, z] in pixels. */

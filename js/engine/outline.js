@@ -58,14 +58,20 @@ function collect() {
 /* ---------- looking for the edge ---------- */
 const F = new Float32Array(N * 3), S = new Float32Array((N + 1) * 3), ok = new Uint8Array(N), inL = new Float32Array(N + 1), inR = new Float32Array(N + 1), G = 3, skin = [0, 0, 0], got = { l: 0, r: 0, a: 0, b: 0 };
 const LOG = Float32Array.from({ length: 1025 }, (_, i) => Math.log(i / 1024 + 0.06) * 0.55), feel = (r, g, b, o, i) => { const sum = 4.4 / (r + g + b + 0.06); o[i] = (r - g) * 0.707 * sum; o[i + 1] = b * 1.225 * sum; o[i + 2] = LOG[((0.3 * r + 0.6 * g + 0.1 * b) * 1024) | 0]; };            // light counts less than colour. The two numbers for the colour together weigh red, green and blue alike: a yellow wall and fair skin differ most in blue, a curtain and skin in green
+const PER = Float64Array.from({ length: 766 }, (_, s) => 4.4 / (s / 255 + 0.06) / 255);             // the same division for every sum of three bytes: load() needs it for ten thousands of points a second
 const sat = (s) => (s < 0.05 ? 0 : s > 0.3 ? 1 : (s - 0.05) * 4);
 /** Reads a row and says for every place how much it looks like the left (inL) or the right (inR) edge of something with the colour of skin. */
 function load(row, L = inL, Rr = inR, at = 0) {
-  for (let i = 0; i < N; i++) { const o = (row * N + i) * 4; feel(bytes[o] / 255, bytes[o + 1] / 255, bytes[o + 2] / 255, F, i * 3); ok[i] = bytes[o + 3] > 128 ? 1 : 0; for (let c = 0; c < 3; c++) S[(i + 1) * 3 + c] = S[i * 3 + c] + F[i * 3 + c]; }
+  const known = !!fit.tone, k0 = skin[0], k1 = skin[1], k2 = skin[2];
+  for (let i = 0, o = row * N * 4, f = 0; i < N; i++, o += 4, f += 3) {
+    const r = bytes[o], g = bytes[o + 1], b = bytes[o + 2], p = PER[r + g + b], x = (r - g) * 0.707 * p, y = b * 1.225 * p, z = LOG[((0.3 * r + 0.6 * g + 0.1 * b) * 4.015686) | 0];
+    F[f] = x; F[f + 1] = y; F[f + 2] = z; ok[i] = bytes[o + 3] > 128 ? 1 : 0; S[f + 3] = S[f] + x; S[f + 4] = S[f + 1] + y; S[f + 5] = S[f + 2] + z;
+  }
   for (let e = 0; e <= N; e++) {
-    L[at + e] = Rr[at + e] = 0; if (e < G || e > N - G || !ok[e - G] || !ok[e + G - 1]) continue; let s = 0, dl = 0, dr = 0;
-    for (let c = 0; c < 3; c++) { const l = (S[e * 3 + c] - S[(e - G) * 3 + c]) / G, r = (S[(e + G) * 3 + c] - S[e * 3 + c]) / G; s += (l - r) ** 2; dl += (l - skin[c]) ** 2; dr += (r - skin[c]) ** 2; }
-    s = Math.sqrt(s); L[at + e] = s * (fit.tone && dl < dr ? 0.3 : 1); Rr[at + e] = s * (fit.tone && dr < dl ? 0.3 : 1);
+    if (e < G || e > N - G || !ok[e - G] || !ok[e + G - 1]) { L[at + e] = Rr[at + e] = 0; continue; } const m = e * 3, a = m - G * 3, b = m + G * 3;
+    const l0 = (S[m] - S[a]) / G, l1 = (S[m + 1] - S[a + 1]) / G, l2 = (S[m + 2] - S[a + 2]) / G, r0 = (S[b] - S[m]) / G, r1 = (S[b + 1] - S[m + 1]) / G, r2 = (S[b + 2] - S[m + 2]) / G, x = l0 - r0, y = l1 - r1, z = l2 - r2, s = Math.sqrt(x * x + y * y + z * z); let l = s, r = s;
+    if (known) { const dl = (l0 - k0) * (l0 - k0) + (l1 - k1) * (l1 - k1) + (l2 - k2) * (l2 - k2), dr = (r0 - k0) * (r0 - k0) + (r1 - k1) * (r1 - k1) + (r2 - k2) * (r2 - k2); if (dl < dr) l = s * 0.3; else if (dr < dl) r = s * 0.3; }
+    L[at + e] = l; Rr[at + e] = r;
   }
 }
 const finer = (q, e) => { const a = q[e - 1] || 0, b = q[e], c = q[e + 1] || 0, d = a - 2 * b + c; return d < 0 ? e + Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / d)) : e; };
