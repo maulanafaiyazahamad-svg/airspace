@@ -513,6 +513,38 @@ test("carrom: two people play in turns from the same side", "carrom", async (app
   await carrom(app, "d.ready", 20000); const at = await spots(app); await app.show("point", ...at[1]); await carrom(app, "d.duo"); await app.show("open", 206, 700); await carrom(app, "!d.pilot && d.phase === 'mine' && d.turn === 0"); await thrown(app, "t.set([[1, 0, 10], [2, 7, 14], [3, -9, 12]])"); await flick(app, 0, 90, 26); await app.wait(300); await app.shot("first"); await carrom(app, "d.turn === 1 && d.phase === 'mine'"); const d = await game(app); check(d.s.y < 0, "the second one sits elsewhere: " + JSON.stringify(d.s));
   await thrown(app, "t.next(1); t.points(3, 15); t.set([[2, 24, 28], [1, 0, 0]])"); await app.wait(500); await app.shot("second"); await thrown(app, "t.shoot(1.1938, 190)"); await carrom(app, "d.phase === 'end' && d.points[1] === 17"); await app.wait(700); await app.shot("second-wins"); check((await game(app)).wins === 0, "that counts as a win over the robot");
 });
+const jodi = (app, js, ms = 16000) => app.until(`(() => { const d = window.shahzad.game.debug(); return ${js}; })()`, null, "never so: " + js, ms), cards = (app) => thrown(app, "return t.cards()");
+/** the finger comes from below, rests on a card and turns it over */
+const turns = async (app, id, shot) => {
+  const c = (await cards(app)).find((q) => q.id === id), n = (await game(app)).open.length; await app.show("point", c.x + 40, 800); await app.glide(c.x + 6, c.y + 10, 380); if (shot) { await app.until((id) => window.shahzad.game.test.cards().find((q) => q.id === id)?.p > 0.45, id, "the card does not feel the finger"); await app.shot(shot); }
+  await app.until(([id, n]) => { const d = window.shahzad.game.debug(); return d.open.includes(id) || d.points[0] + d.points[1] > n; }, [id, 99], `the card ${id} does not turn over`); return n;
+};
+const begin = async (app) => { await jodi(app, "d.ready", 20000); await app.show("open", 206, 1100); await jodi(app, "!d.pilot && d.phase === 'mine'"); };
+test("jodi: without a hand a drawn one plays, nothing counts, and a real hand gets fresh cards", "jodi", async (app) => {
+  await jodi(app, "d.ready", 20000); await jodi(app, "d.phase === 'deal' && d.t > 1.1"); await app.shot("dealt"); await jodi(app, "d.pilot && d.open.length === 1"); await app.wait(400); await app.shot("shown"); await jodi(app, "d.points[0] === 1", 30000); let d = await game(app); check(d.pilot && !d.tries, "the show counts: " + JSON.stringify(d));
+  await app.show("open", 206, 1100); await jodi(app, "!d.pilot && d.phase === 'deal'"); await jodi(app, "d.phase === 'mine'"); d = await game(app); check(d.left === 6 && !d.points[0] && !d.tries && d.turn === 0, "no fresh cards: " + JSON.stringify(d));
+});
+test("jodi: a finger that rests on a card turns it, a pair counts and the same one goes on", "jodi", async (app) => {
+  await begin(app); await app.show(null); await app.wait(2600); const was = (await cards(app)).map((c) => c.pair).join(); check(!(await game(app)).pilot, "whoever thinks for a moment gets shown how"); const all = await cards(app), a = all[1], b = all.find((c) => c.pair === a.pair && c.id !== a.id), low = [...all].sort((p, q) => q.y - p.y)[0];
+  await app.show("point", 60, 640); await app.glide(360, 240, 420); await app.glide(380, 700, 300); check(!(await game(app)).open.length, "a finger that only passes by turns a card"); check((await cards(app)).map((c) => c.pair).join() === was, "the cards were dealt anew while somebody was thinking");
+  await turns(app, a.id, "rests"); await app.wait(500); await app.shot("open"); await turns(app, b.id); await jodi(app, "d.points[0] === 1"); await app.wait(420); await app.shot("pair"); await jodi(app, "d.phase === 'mine' && d.turn === 0 && d.left === 4"); await app.wait(1300); await app.shot("pile");
+  const rest = await cards(app), c = rest[0], y = c.y; await app.show("hover", c.x, y); await app.wait(120); await app.show("pinch", c.x, y); await jodi(app, "d.open.length === 1", 1500); check((await game(app)).tries === 1, "the pair counts twice: " + JSON.stringify(low));
+});
+test("jodi: two that differ turn back, then the robot's finger plays, remembers and goes on after a pair", "jodi", async (app) => {
+  await begin(app); const all = await cards(app), a = all[0], b = all.find((c) => c.pair !== a.pair); await turns(app, a.id); await turns(app, b.id); await jodi(app, "d.phase === 'look'"); await app.wait(700); await app.shot("differ"); await jodi(app, "d.phase === 'robot' && d.turn === 1 && !d.open.length"); check((await cards(app)).every((c) => c.shut || c.id === a.id || c.id === b.id), "they stay open");
+  await thrown(app, "const m = t.mind(); for (const c of t.cards()) m.known.set(c.id, c.pair); m.sleep = () => {}"); await app.until(() => window.shahzad.game.test.plan()?.step === 1, null, "the robot does not touch a card"); await app.shot("robot-touches"); await jodi(app, "d.points[1] === 1"); await app.wait(350); await app.shot("robot-pair"); await jodi(app, "d.points[1] === 2 && d.turn === 1", 20000);
+  await jodi(app, "d.phase === 'end' && d.level === 0 && !d.wins", 20000); await app.wait(1500); await app.shot("lost"); await jodi(app, "d.phase === 'mine' && d.left === 6");
+});
+test("jodi: more pairs win, the robot's hand falls to pieces, then come more cards and a better robot", "jodi", async (app) => {
+  await begin(app); await thrown(app, "t.leave(1, 2, 0)"); await app.wait(600); const l = await cards(app); await turns(app, l[0].id); await thrown(app, `t.flip(${l[1].id})`); await jodi(app, "d.phase === 'end' && d.wins === 1 && d.level === 1 && d.points[0] === 3"); await app.wait(600); await app.shot("won");
+  check(JSON.parse(await app.page.evaluate(() => localStorage.getItem("shahzad.jodi"))).level === 1, "it is not kept"); await jodi(app, "d.phase === 'mine' && d.left === 10 && !d.points[0]"); await app.shot("next"); await thrown(app, "return t.level(7)"); await jodi(app, "d.phase === 'mine' && d.left === 30"); await app.shot("thirty");
+  const low = Math.max(...(await cards(app)).map((c) => c.y)); check(low < 600, "the lowest cards hang where no hand can reach them: " + low);
+});
+test("jodi: letters, Hindi letters and numbers, and two people in turns", "jodi", async (app) => {
+  await jodi(app, "d.ready", 20000); const at = await spots(app); for (const [i, set] of [[1, "abc"], [2, "hindi"], [3, "ginti"]]) { await app.show("point", ...at[i]); await jodi(app, `d.set === '${set}'`); await app.show("open", 206, 1100); await jodi(app, "d.phase === 'deal' && d.t > 1.6"); await app.shot(set); }
+  await app.show("point", ...at[5]); await jodi(app, "d.duo"); await app.show("open", 206, 1100); await jodi(app, "d.phase === 'mine' && d.turn === 0"); const all = await cards(app), a = all[0], b = all.find((c) => c.pair !== a.pair); await turns(app, a.id); await turns(app, b.id); await jodi(app, "d.phase === 'mine' && d.turn === 1"); const c = (await cards(app))[3]; await turns(app, c.id, "second");
+  await thrown(app, "t.shut(); t.next(1); t.leave(1, 1, 3)"); await app.wait(500); const l = await cards(app); await thrown(app, `t.flip(${l[0].id})`); await app.wait(100); await thrown(app, `t.flip(${l[1].id})`); await jodi(app, "d.phase === 'end' && d.points[1] === 4"); await app.wait(700); await app.shot("second-wins"); check((await game(app)).wins === 0, "that counts as a win over the robot");
+});
 /** takes the piece of this kind with a pinch and carries it to its place */
 const carry = async (app, kind, shot) => {
   await app.show(null); await app.until((k) => window.shahzad.game.test.pieces.some((p) => p.mode === "float" && p.age > 1 && (!k || p.kind === k)), kind, "no such piece comes: " + kind, 9000); await app.wait(400);

@@ -259,7 +259,7 @@ export function fingers(bones, clip = null, soft = 5) {
 }
 /** Takes the hand out of everything drawn so far, so that the camera's picture shows there: the hand is in front of it. What still belongs behind goes under(). Unlike fingers() it needs no light
  *  of the room worked out, and phones that are too weak to look at the colours take the bones alone: for them bones = whole(true).
- *  Best of all are the measured ones, silhouette() in outline.js, for games that show the camera a moment late. */
+ *  Best of all is cutHand() in edge.js, for games that show the camera a moment late. */
 export function cutOut(bones, soft = 5) {
   if (!bones.length || bones.a === 0) return; flush(); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
   if (quality.fingers && !bones.plain) fingers(bones, null, soft); else {

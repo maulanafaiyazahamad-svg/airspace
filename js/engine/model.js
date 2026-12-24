@@ -158,7 +158,7 @@ function dyed(dye, glow, clear) {
  *              (or real corners in space, like patte.js). The surroundings are texture 0, the room 1, the lamp's view 2; lamp = { sun, around, px, dark, room } says how to use them
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
 export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null, among = null } = {}) {
-  if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H; warmUp(); mirrorRoom(now); flush();
+  if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H; flush(); warmUp(); mirrorRoom(now);          // what is waiting goes first: building the programs would make it forget its picture
   const b = canvasFor(canvas.width, canvas.height), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
   // only the part of the picture where something is
   let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const t of things) { const p = t.m.parts[t.part], c = rotate(t.Q, p.mid), q = seen(t.x + c[0] * t.size, t.y - c[1] * t.size, t.z + c[2] * t.size), r = p.r * t.size * most3(t.Q) * q[2] * 1.12 + 3; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
