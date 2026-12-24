@@ -381,6 +381,34 @@ test("patang: evening and night come with the points", "patang", async (app) => 
   for (const [n, name] of [[11, "shaam"], [24, "raat"]]) { await thrown(app, `t.score(${n}); t.alone(); t.other({ home: [0.066, 0.843], x: 300, y: 320 }); t.cut()`); await app.until((q) => window.shahzad.game.debug().time === q, name, "it stays day: " + name, 9000); await thrown(app, "t.done(); t.wait(0)"); await app.wait(1800); await app.shot(name); }
   const d = await game(app); check(d.score >= 25 && d.lives === 3, "the points are wrong: " + JSON.stringify(d));
 });
+/** One round against the robot's sign c: the hand swings along as a fist and shows its sign after the third beat. */
+async function round(app, c, sign) {
+  await app.until(() => ["idle", "count"].includes(window.shahzad.game.debug().phase), null, "the robot does not play", 9000); await thrown(app, `t.start(); t.choose(${c})`); await app.show("fist", 206, 700); await thrown(app, "t.start()"); const before = (await game(app)).robot.choice;
+  await app.until(() => { const d = window.shahzad.game.debug(); return d.phase === "count" ? d.beat >= 2 : d.phase === "read"; }, null, "it does not count", 6000); await app.show("fist", 206, 640); await app.until(() => window.shahzad.game.debug().phase === "read", null, "nobody shows a sign", 6000); await app.show(sign, 206, 690);
+  await app.until(() => window.shahzad.game.debug().phase === "fight", null, "the sign is not read: " + sign, 4000); const d = await game(app); check(d.robot.choice === before, "the robot changed its mind"); return d;
+}
+test("patthar: without a hand it shows how to play, nothing counts, and it waits for a hand", "patthar", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the robot did not load"); await app.until(() => { const d = window.shahzad.game.debug(); return d.pilot && d.phase === "fight"; }, null, "nobody shows how it is played", 12000); await app.wait(500); await app.shot("shown"); await app.until(() => window.shahzad.game.debug().apart, null, "the robot does not lose", 6000); await app.shot("apart");
+  await app.until(() => !window.shahzad.game.debug().apart, null, "its hand does not come together again", 6000); const d = await game(app); check(d.robot.lives === 3 && d.lives === 3 && d.beaten === 0, "the show counts: " + JSON.stringify(d));
+});
+test("patthar: every sign is read, and stone, paper and scissors beat each other the right way", "patthar", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the robot did not load"); await app.show("fist", 206, 700); const N = ["patthar", "kaagaz", "kainchi"], S = ["fist", "open", "v"];
+  for (const [me, robot, win] of [[0, 2, 1], [1, 0, 1], [2, 1, 1], [0, 1, -1], [1, 1, 0]]) {
+    const d = await round(app, robot, S[me]); check(d.mine === N[me] && d.win === win, `${N[me]} against ${N[robot]} went wrong: ` + JSON.stringify(d)); await app.wait(750); await app.shot(N[me] + "-" + N[robot]);
+    await app.until((w) => { const e = window.shahzad.game.debug(); return e.phase !== "fight" && (w > 0 ? e.robot.lives === 2 && e.lives === 3 : w < 0 ? e.lives === 2 && e.robot.lives === 3 : e.lives === 3 && e.robot.lives === 3); }, win, "the lamps are wrong", 6000);
+  }
+});
+test("patthar: a fist that the camera loses counts as a stone, and one that left does not", "patthar", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the robot did not load"); await app.show("fist", 206, 700); await app.wait(700); await thrown(app, "t.start(); t.choose(1); t.start()"); await app.until(() => window.shahzad.game.debug().phase === "read", null, "nobody shows a sign", 6000); await app.show(null);
+  await app.until(() => window.shahzad.game.debug().phase === "fight", null, "the lost fist is forgotten", 3000); let d = await game(app); check(d.mine === "patthar", "the lost fist is no stone: " + JSON.stringify(d));
+  await app.show("fist", 206, 700); await app.until(() => ["idle", "count"].includes(window.shahzad.game.debug().phase), null, "it does not go on", 9000); await thrown(app, "t.start(); t.choose(1); t.start()"); await app.glide(4, 700, 500); await app.show(null); await app.until(() => ["again", "fight"].includes(window.shahzad.game.debug().phase), null, "nothing happens without a hand", 9000); await app.wait(500); await app.shot("again"); d = await game(app); check(d.phase === "again" && d.lives === 3, "a hand that left counts: " + JSON.stringify(d));
+});
+test("patthar: three hits break a robot and the next one comes, three lost rounds end the game, the record stays", "patthar", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready, null, "the robot did not load"); await app.show("fist", 206, 700); await app.wait(900); await thrown(app, "t.start(); t.robot(1); t.beaten(1); t.lives(2, 1); t.play(1, 0)"); await app.until(() => window.shahzad.game.debug().beaten === 2, null, "the robot does not break", 6000); await app.wait(260); await app.shot("broken");
+  await app.until(() => { const e = window.shahzad.game.debug(); return e.robot.n === 2 && e.phase !== "dead"; }, null, "no next robot", 7000); await app.wait(900); await app.shot("next"); let d = await game(app); check(d.robot.lives === 3 && d.lives === 3, "the next robot is broken, or the lamp did not come back: " + JSON.stringify(d));
+  await thrown(app, "t.lives(1); t.play(0, 1)"); await app.until(() => window.shahzad.game.debug().lives === 0, null, "the last lamp stays on", 6000); await app.show(null); await app.until(() => window.shahzad.game.debug().phase === "over", null, "the game does not end", 6000); await app.wait(700); await app.shot("over"); d = await game(app); check(d.best === 2, "the record is lost: " + JSON.stringify(d));
+  check(await app.page.evaluate(() => localStorage.getItem("shahzad.best.patthar")) === "2", "the record is not kept"); await app.until(() => { const e = window.shahzad.game.debug(); return e.lives === 3 && e.robot.n === 0 && e.beaten === 0; }, null, "no new game", 9000);
+});
 /** takes the piece of this kind with a pinch and carries it to its place */
 const carry = async (app, kind, shot) => {
   await app.show(null); await app.until((k) => window.shahzad.game.test.pieces.some((p) => p.mode === "float" && p.age > 1 && (!k || p.kind === k)), kind, "no such piece comes: " + kind, 9000); await app.wait(400);

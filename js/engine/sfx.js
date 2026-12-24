@@ -125,7 +125,7 @@ export function clank(v = 1) { const t = T(); if (t < 0 || t - clankT < 0.035) r
 /** scissors close */
 export function snip(v = 1) { const t = T(); if (t < 0) return; const f = noise(t, 0.075, "highpass", 3600, 0, 0.32 * v, 0.02); f?.frequency?.exponentialRampToValueAtTime(7600, t + 0.07); noise(t + 0.07, 0.014, "bandpass", 5200, 3, 0.8 * v, 0.0006); ping(t + 0.07, 3350, 0.07, 0.05 * v); ping(t + 0.07, 5230, 0.05, 0.035 * v); }
 /** steel breaks: one hard hit, then silence */
-export function smash(v = 1) { const t = T(); if (t < 0) return; boom(0.6 * v, 0.55); noise(t, 0.012, "highpass", 2500, 0, v, 0.0005); noise(t + 0.004, 0.16, "bandpass", 1300, 1.2, 0.8 * v, 0.001); thump(t, 330, 60, 0.16, 0.9 * v); for (const [f, l, a] of [[1730, 0.34, 0.06], [2630, 0.25, 0.05], [3910, 0.17, 0.035]]) ping(t + 0.004, f * rnd(0.97, 1.03), l, a * v); }
+export function smash(v = 1) { const t = T(); if (t < 0) return; boom(0.42 * v, 0.5); noise(t, 0.012, "highpass", 2500, 0, v, 0.0005); noise(t + 0.004, 0.16, "bandpass", 1300, 1.2, 0.7 * v, 0.001); thump(t, 330, 60, 0.16, 0.5 * v); for (const [f, l, a] of [[1730, 0.34, 0.06], [2630, 0.25, 0.05], [3910, 0.17, 0.035]]) ping(t + 0.004, f * rnd(0.97, 1.03), l, a * v); }
 /** a sheet of paper crumpled into a ball */
 export function scrunch(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 16; i++) noise(t + rnd(0, 0.3), rnd(0.008, 0.035), "bandpass", rnd(1400, 6500), 1.1, 0.55 * v * rnd(0.3, 1), 0.001); thump(t + 0.05, 240, 120, 0.09, 0.3 * v); }
 /** a lamp breaks: thin glass and a short crackle */

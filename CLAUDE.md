@@ -17,6 +17,7 @@ file.
     node tools/look.js out.png drawing "await wait(500)"     one picture of a game after running a line of code in it
     node tools/film.js out.png phal "<scene>" "<hand at t>" 0 700 100     a row of pictures of something that moves
     node tools/still.js film.mjpeg out.png mehndi "<code>"   one picture with the real tracker on a film of a hand
+    node tools/signs.js film.mjpeg true.json     are stone, paper and scissors read right by the real tracker? (films from tools/art/mkpkk.py)
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
     tools/release.sh --check      is the live site the same as this copy?
@@ -85,7 +86,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | any touch on a falling kite | catches it, one more point. A gold one counts three for the cut and five for the catch |
 | | (black kites with eyes, from 5 points on) | come and cut the player's string if it rests. The lost kite can be caught too, then nothing is lost. Three lost kites end the round, the next one starts by itself |
 | | (12 and 25 points) | evening and night with lanterns and rockets, then day again |
-| Gubbare | a moving finger or hand on a balloon | the right letter bursts, flies into the sign and lights one of five lamps. A wrong one loses its air and whizzes off, that is all. Five right ones bring the thing (or as many balloons as the number says) and the next letter |
+| Patthar Kaagaz | a fist that swings along three times, then a fist, an open hand or a V when the voice says "kainchi" | stone, paper, scissors against a robot's hand. The three things fly out of the hands and fight. A lost round costs the robot a lamp and its hand bursts, three make it fall to pieces, and the next one is faster and has other colours. The player has three lamps too, every second robot gives one back |
+| | (the robot's fingers twitch between the second and the third beat) | whoever watches closely knows what comes. From the fourth robot on it sometimes pretends. It chooses before the count and never looks at the player's hand |
+| | a fist that the camera loses / no clear sign | counts as a stone / the robot shakes its finger, and once more |
+| Gubbare | a moving or hand on a balloon | the right letter bursts, flies into the sign and lights one of five lamps. A wrong one loses its air and whizzes off, that is all. Five right ones bring the thing (or as many balloons as the number says) and the next letter |
 | | an open hand that rests | bursts nothing, balloons go around it. A finger held on a balloon bursts it |
 | | the buttons A, अ, 1 | change what is asked. The place in each row is kept |
 | Air Keyboard | pinch over a key | types it. The key hovered longest in the last 160 ms counts. On ⌫ a held pinch repeats |
@@ -115,7 +119,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
   - `model.js`: things made of many parts (`assets/jodo/*.bin`, made in `tools/jodo/`, a light version `_s.bin` for weak phones). `loadModel`, then `models(list)` draws all parts
-    in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
+    in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. `bend` curls a flat part like paper. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
     turnings are quaternions (`about`, `after`, `facing`). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
@@ -123,8 +127,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     tracker's points lie 3 to 9 px beside the fingers. `fit` has the corrected points, widths, which side of every bone is seen, the arm, the
     colour of the skin and the light of the room. Not for games that need quick answers.
   - `own.js`: the player's own hand in front of a **painted world**. It keeps the picture the tracker looked at (`sentFrame` in `core.js`), cuts the hand out of exactly
-    that one and moves it to where the hand is now. Wrong sightings are skipped, a dim room is made brighter, `drawOwn(tint)` puts it into the light of the world, and a phone that is too
-    weak gets `own.off` (then draw `demoHand`). Better than `fingers(whole())`, which Cricket still uses.
+    that one and moves it to where the hand is now. Wrong sightings are skipped, a dim room is made brighter, it remembers the wall behind the hand (so skin before a skin-coloured wall is still cut out right), `held` says which fingers go around a thing in the hand, `drawOwn(tint)` puts it into the light of the world, and a phone that is too
+    weak gets `own.off` (then draw `demoHand`). Patang and Cricket use it.
+  - `signs.js`: which fingers are stretched out (`straight`), for signs and for counting. The tracker's points in space are wrong about fingers it can't see, those in the picture about
+    hands that lean over, so both have to agree. Try changes on `tools/fingers.js` and `tools/signs.js`.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
   - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
@@ -136,7 +142,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   as rings in space, the sets, how they slide) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`),
   `js/games/patang.js` (`STAGES`: how hard it is from how many points) with `kites.js` (twelve paper kites painted as dye masks, all drawn in one go, their light at each time of day, the strings and where
-  two of them cross), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
+  two of them cross), `js/games/patthar.js` (the round as phases: count, read, fight, hurt; `LEVELS` how fast, `FIGHTS` what the things do as a function of time) with `haath.js` (**the robot's hand for every game against the robot**: `POSES`
+  in degrees, springs in the fingers, `burst` and coming together again), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -203,4 +210,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A thread thinner than a pixel falls into dots on weak phones. `dor()` keeps it one pixel wide and makes it paler.
 - The hand was cut out of the newest camera picture, but the bones come from an older one: a fast hand brought pieces of the curtain along (`own.js` came from that).
 - The player's own cut kite fell straight into the hand that had held it, so nobody ever lost one. It sails to the side now.
+- A see-through ground let the real hand shine through as a ghost behind the one that was cut out and moved. A painted world has to be opaque where the hand is.
+- Stone, paper, scissors was read from the tracker's points in space: from the back of the hand every V was "paper" (6 of 16 rounds right). Now 16 of 16 from both sides, see `signs.js`.
+- A test hand must stand where its string really crosses the other one. A test that waits for something that can't happen fails now and then and looks like bad luck.
 - Skin was told from the wall by red and green alone. Fair skin before a yellow wall differs in blue. Try light, dark and dim (`outline.js`).
