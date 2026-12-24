@@ -2,12 +2,13 @@
 // slingshot and let go, or really flicked: a finger that springs off the thumb lets go too. A thin line shows where the shot goes.
 // Everybody may pocket everything: black counts 1, white 2, the queen 5, and who has more than half of all points wins.
 // Against the robot's hand, which gets better with every board it loses, or two people in turns.
-import { stage, begin, end, room, draw, drop, glow, shade, cutOut, under, cord, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, shade, under, cord, part as cut } from "../engine/gl.js";
 import { models, closeModels, rotate } from "../engine/model.js";
 import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { ptr } from "../engine/pointer.js";
 import { openMirror, closeMirror, mirror, worn, lag, late } from "../engine/mirror.js";
-import { openOutline, closeOutline, outline, silhouette } from "../engine/outline.js";
+import { openOutline, closeOutline, outline } from "../engine/outline.js";
+import { openEdge, cutHand } from "../engine/edge.js";
 import { burst, moveParts, drawParts, clearParts, SHRED, DUST } from "../engine/parts.js";
 import { picture as load, sheet, json } from "../engine/assets.js";
 import { demoHand, loadDemo, dropDemo } from "../engine/demo.js";
@@ -177,7 +178,7 @@ function picture(now, dt) {
   for (const [k, x, y, z, a] of all) disc(k, x, y, z, a); draw(edge, cx, seat.y + (h * (739 + 39)) / 817, w, (h * 78) / 817);                        // the near side of the frame hides what lies behind it
   for (const c of trays[0]) if (c.t >= 0) { shadow(c.k, c.x, c.y, c.z, c.t < 0.5 ? 0 : 2.15, 0.8); } for (const c of trays[0]) if (c.t >= 0) disc(c.k, c.x, c.y, c.z);
   if (H && !(duo && arm.y < -100 * U)) { const p = H.point(3, [0, 0, 0.3]); if (!arm.gone && p[1] > -40 * U) shade(p[0] + 16 * U, p[1] + 34 * U, 74 * U, 62 * U, 0.34); if (!H.apart || H.flying) models(H.list([]), now); }
-  drawParts(); if (lag.on && !pilot && handTop() < bottom + 24 * U) cutOut(silhouette()); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
+  drawParts(); if (lag.on && !pilot && handTop() < bottom + 24 * U) cutHand(); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
   if (hold && s) band(pilot ? fake : lag); else if (fake.pull && s && phase === "mine") band(fake, fake.pull, 0.8 * fake.a); counts(bottom); if (fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); end();
 }
 /** The rubber between the fingers and the striker: the further, the hotter. */
@@ -198,7 +199,7 @@ function against(two) { if (duo === two) return; duo = two; [...box.children].fo
 export async function open() {
   alive = true; time = 0; duo = false; later = []; pilot = false; here = 0; away = 9; idle = 0; hold = null; s = null; Object.assign(arm, { x: stage.W * 0.6, y: -300, lean: 0, gone: 0 }); try { const k = JSON.parse(localStorage.getItem(KEY) || "{}"); level = clamp(k.level | 0, 0, LEVELS.length - 1); wins = k.wins | 0; } catch { level = wins = 0; }
   box = el("div.sets"); box.style.flexDirection = "row"; el("button.round.on", { label: "Robot ke saath", html: ROBOT, point: true, air: () => against(false) }, box); el("button.round", { label: "Do log", html: TWO, point: true, air: () => against(true) }, box);
-  openMirror(); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json")]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); layout(); deal();
+  openMirror(); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json")]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n); openEdge(); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); layout(); deal();
 }
 export function close() { alive = false; pic = null; closeMirror(); closeOutline(); hush(); H?.drop(); closeModels(); drop(P); drop(G?.all); drop(result?.r); P = G = H = result = null; box = null; closeScore(); dropDemo(); clearParts(); }
 export const debug = () => ({ ready: !!(P && G && H), phase, turn, duo, pilot, t: +t.toFixed(2), points: [...points], left: lot(), trays: trays.map((q) => q.length), s: s && { x: +s.x.toFixed(2), y: +s.y.toFixed(2), at: eye(s.x, s.y).map((v) => Math.round(v)) }, last, hold: hold && { place: hold.place, raw: +((hold.raw * 180) / PI).toFixed(1), pow: +hold.pow.toFixed(2), ang: +hold.ang.toFixed(3) }, level, wins, shots, help: +fake.a.toFixed(2), base: Math.round(foot()), late: late() });

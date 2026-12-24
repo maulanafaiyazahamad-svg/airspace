@@ -21,6 +21,7 @@ file.
     node tools/counts.js film.mjpeg true.json    are the raised fingers counted right by the real tracker? (films from tools/art/mkginti.py)
     node tools/crush.js film.mjpeg 40 [front]    how often does a real tracked fist take and crush what floats to it? (Robo Haath)
     node tools/aim.js film.mjpeg 26 [front] [pictures]    how well does the real tracker play carrom? Every take, shot and direction (films from tools/art/mkcarrom.py)
+    node tools/rim.js film.mjpeg 18 [pictures]    how cleanly is the hand cut out in front of a board? Room left around it and hand eaten away, in px (the film brings the truth: tools/art/mkcarrom.py)
     node tools/carrom/pull.mjs    does the striker stay where the pull began? Hands of many kinds, worked out in two seconds. Run it after every change in `takes()` or `began()`
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
@@ -150,8 +151,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
     tracker's points lie 3 to 9 px beside the fingers. `fit` has the corrected points, widths, which side of every bone is seen, the arm, the
     colour of the skin and the light of the room. Not for games that need quick answers.
-  - `mirror(now, dt, true)` doesn't draw the late picture but returns it, for games with a board or a table **in front of the room**: draw the things, then `cutOut(silhouette())` (`outline.js`: the measured hand as thick lines, needs
-    `openOutline(await json("hand/naap.json"))` and `outline(worn, now, dt)`), then the picture inside `under()`. `lag` in `mirror.js` is `ptr` for the hand in the late picture: take that one for touching things, so that the finger is where one sees it. Carrom does all of it.
+  - `mirror(now, dt, true)` doesn't draw the late picture but returns it, for games with a board or a table **in front of the room**: draw the things, then `cutHand()` (`edge.js`, needs
+    `openOutline(await json("hand/naap.json"))`, `openEdge()` and `outline(worn, now, dt)`), then the picture inside `under()`. `lag` in `mirror.js` is `ptr` for the hand in the late picture: take that one for touching things, so that the finger is where one sees it. Carrom does all of it.
+  - `edge.js`: the hand **in front of a board, cut out exactly**. `silhouette()` in `outline.js` gives the measured hand as thick lines, from a picture that is a little older. `edge.js` looks once more in the very picture that is shown, all on the
+    chip: at six places along both sides of every bone, where does it stop looking like skin? All fingers together say how far the whole hand has moved, which counts for the palm. `kind` of a line: 1 look at its edges, 2 a bone before it, 4 one after it, 8 not a finger, 16 the thumb.
   - `cord()` in `gl.js`: a line with smooth edges on every phone. `line()` has hard ones.
   - `own.js`: the player's own hand in front of a **painted world**. It keeps the picture the tracker looked at (`sentFrame` in `core.js`), cuts the hand out of exactly
     that one and moves it to where the hand is now. Wrong sightings are skipped, a dim room is made brighter, it remembers the wall behind the hand (so skin before a skin-coloured wall is still cut out right), `held` says which fingers go around a thing in the hand, `drawOwn(tint)` puts it into the light of the world, and a phone that is too
@@ -263,4 +266,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - In a dim room, and in the tests, one picture of the late camera stays for several frames. `lag` stands still for that time, and it looked as if the hand rested in the middle of its pull. Count only new pictures (`worn.at` in `mirror.js`), never frames.
 - The robot worked out two shots in every picture. One takes up to 1.2 ms here and six times as long on a weak phone, so it thinks one shot per picture now. Whatever thinks for long is cut into pieces that fit into one picture.
 - `outline.js`, `model.js` and `mirror.js` worked out the same roots, powers and weights thousands of times per picture. They come from tables now, with the same results. Before calling a phone too slow, look with `TREE=30` for what is worked out again and again.
+- A rim of room showed around the hand in front of the board while it moved. It looked like a wrong time, but with the exact times of the pictures it was just as far off: the tracker itself is 3 px wrong, another way in every picture. So the edges are looked for in the shown picture (`edge.js`), which halved the rim.
+- Three ways to do that were worse: the colour deciding for every pixel (ragged edges), every point of the outline looking alone (dents wherever the wall has a pattern), and the colours along a side averaged before comparing (a white and a brown piece of wall together look like skin). Compare first, then average.
+- What is hand and what is wall in a test film was first worked out from the difference to the empty room. Skin and wall have the same colour in places, so it was wrong. The one who makes the film writes the truth down (`carrom_*_mask.json`).
+- Tests that swing or throw only once failed on a busy machine, because a picture that takes 300 ms swallows the swing. They try up to four times now, like a person.
 - A striker that hits a piece straight into a pocket falls in after it. A test needs a shot from the side.
