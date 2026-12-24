@@ -152,14 +152,14 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   const plane = (p, f, x) => { gl.useProgram(p.p); gl.bindVertexArray(none); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform4f(p.u.at, f.x, f.y, f.z, 0); gl.uniform3f(p.u.U_, f.u[0], -f.u[1], f.u[2]); gl.uniform3f(p.u.V_, f.v[0], -f.v[1], f.v[2]); gl.uniform1f(p.u.a, f.a); x(p.u); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); };
   if (floor && dark) { gl.disable(gl.DEPTH_TEST); plane(floorP, floor, (u) => { gl.uniform1i(u.sh, 2); gl.uniform1f(u.px, 9 / 1024); gl.uniformMatrix3fv(u.sun, false, SUN); gl.uniform4fv(u.around_, all); }); gl.enable(gl.DEPTH_TEST); gl.useProgram(P.p); }
   if (sweep) gl.uniform3fv(P.u.sweep, sweep); else gl.uniform3f(P.u.sweep, 0, 1, 0);
-  let vao = null, look = null, flip = false; const set = (t) => {
+  let vao = null, look = null, lit = null, flip = false; const set = (t) => {
     if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
-    if (t.glow || look !== (t.dye || 0)) { look = t.glow ? null : t.dye || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
+    if (look !== (t.dye || 0) || lit !== (t.glow || 0)) { look = t.dye || 0; lit = t.glow || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
     gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniformMatrix3fv(P.u.R, false, t.Q.length === 9 ? upright(mat, nor) : mat); if (flipped(t.Q) !== flip) { flip = !flip; gl.frontFace(flip ? gl.CCW : gl.CW); } gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
   for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
   let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
-  if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); gl.useProgram(P.p); vao = look = null; }
+  if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); gl.useProgram(P.p); vao = look = lit = null; }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show

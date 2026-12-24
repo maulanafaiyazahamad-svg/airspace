@@ -35,6 +35,8 @@ def ribs(a,b,r,k,deep=.085):
     for i in range(k): y=a+(b-a)*i/k; h=(b-a)/k; o+=[(r-deep,y),(r,y+h*.28),(r,y+h*.62),(r-deep,y+h*.90)]
     return o+[(r-deep,b)]
 def lug(x,y,L,r,t,mat='steel',bevel=.03,n=9): plate([(y,-r*.8)]+[(L+r*math.cos(rad(a)),r*math.sin(rad(a))) for a in [-90+180*i/n for i in range(n+1)]]+[(y,r*.8)],x-t/2,x+t/2,mat,bevel,axis='x')
+def slot(x,y,z,w,h,d,mat,a=0,bevel=.012):
+    c,q=math.cos(a),math.sin(a); plate([(x+u*w/2*c-v*h/2*q,y+u*w/2*q+v*h/2*c) for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))],z,z+d,mat,bevel,axis='z')
 def pad(y0,y1,w,z,t,mat='rubber',bevel=.09,taper=1.): plate([(-w/2,y0),(w/2,y0),(w/2*taper,y1),(-w/2*taper,y1)],-z,-z-t,mat,bevel,axis='z',seg=3)
 
 SEC=lambda w,top,side,low,c=.46:[(w,low),(w,side),(w-c,top),(-w+c,top),(-w,side),(-w,low)]          # from the side of the thumb over the back to the other side
@@ -65,7 +67,7 @@ def f3():
     part('f3'); L=L3
     drum(1.04,.92,'dark'); turn([(0,.1),(.90,.1),(.98,.5),(1.02,1.2),(1.00,1.9),(.90,2.42),(.70,2.80),(.42,3.02),(0,3.10)],'rubber',22,axis='y')
     armour(SEC(1.19,1.17,.48,-.36),lambda u:.66+.26*(2*abs(u-.5))**2,lambda u:2.12-.34*(2*abs(u-.5))**2,'paint',rows=4,cols=2,warp=lambda x,y,z:(x*(1-.05*max(0,y-1)),y,z))
-    plate([(-.62,1.86),(.62,1.86),(.60,2.58),(.40,3.06),(.18,3.26),(-.18,3.26),(-.40,3.06),(-.60,2.58)],.80,1.10,'chrome',.06,axis='z',seg=3,warp=lambda x,y,z:(x,y,z-.30*x*x-.26*max(0,y-1.9)**2))      # the nail of steel
+    armour([(.66*math.sin(rad(a)),.66*math.cos(rad(a))+.50) for a in (74,50,25,0,-25,-50,-74)],1.84,lambda u:3.30-.62*(2*abs(u-.5))**2.4,'chrome',t=.16,rows=6,bevel=.05,warp=lambda x,y,z:(x*(1-.10*max(0,y-1.9)**2),y,z-.20*max(0,y-1.9)**2))      # the nail of steel
     armour([(z,y) for z,y in ((.72,1.18),(.0,1.28),(-.72,1.18))],-.48,.52,'paint2',t=.17,rows=5,bevel=.05,warp=lambda x,y,z:(x,y,math.sqrt(max(.05,z*z-y*y*.9))))
     for i in range(5): w=.80-.10*max(0,i-2); box(0,.92+.36*i,-.98+.05*max(0,i-2)**1.6,w*2*.86,.20,.20,'black',.06)
 # ---------- the thumb: its first bone lies in the ball of the hand and is thick
@@ -78,17 +80,21 @@ def t1():
     tube([(0,-.3,-1.42),(0,3.2,-1.12)],.14,'chrome',8); pad(-.55,.62,2.30,1.28,.34,bevel=.12); pad(.76,1.86,2.10,1.22,.34,bevel=.12,taper=.9)
 
 # ---------- the palm
+FEET=((.66,1.30),(.10,1.56),(-.44,1.52),(-1.00,1.22))
 def body():
     part('palm')
     OUT=[(-.78,.10),(.78,.10),(.98,.62),(1.02,1.40),(1.14,2.10),(1.18,2.72),(1.02,3.02),(.10,3.12),(-.62,2.92),(-1.30,2.62),(-1.42,2.30),(-1.44,1.80),(-1.34,1.20),(-1.10,.55)]
     plate(OUT,-.40,.40,'dark',.10,axis='z',seg=3)
     # inside: a press of steel in the middle, grips around it, sinews from the wrist to every finger
     for x0,x1,y1 in ((.26,.80,2.95),(.08,.10,3.06),(-.10,-.52,2.84),(-.28,-1.10,2.48)): tube(bend([(x0,.12,-.43),(x0*.9+x1*.1,.70,-.46),(x1,y1,-.44)],.3),.045,'chrome',8)
-    plate([(-1.40,2.22),(-1.28,1.18),(-1.02,.62),(-.58,.52),(-.50,.95),(-.66,1.55),(-.80,2.20),(-1.10,2.36)],-.36,-.62,'rubber',.09,axis='z',seg=3); [box(-.98+.06*i,.98+.36*i,-.63,.44,.05,.04,'black',.012,rot=(0,0,-.18)) for i in range(4)]
-    c=(.04,1.70); turn([(.0,.0),(.17,.0),(.19,.03),(.26,.03),(.28,.0),(.36,.0),(.38,.03),(.44,.03),(.46,.0),(.52,-.01),(.56,-.05),(.62,-.05),(.66,-.10),(.66,-.22)],None,36,at=(c[0],c[1],-.60),rot=(pi,0,0),mats=['steel','steel','chrome','steel','steel','steel','chrome','steel','steel','dark','paint','paint','paint'])
-    [bolt((c[0]+.59*math.cos(a),c[1]+.59*math.sin(a),-.55),.045,.035,(0,0,-1)) for a in [i*pi/3+.3 for i in range(6)]]
+    plate([(-1.40,2.22),(-1.28,1.18),(-1.02,.62),(-.58,.52),(-.50,.95),(-.66,1.55),(-.80,2.20),(-1.10,2.36)],-.36,-.62,'rubber',.09,axis='z',seg=3); [slot(-1.02-.03*i+(.05 if i==3 else 0),.92+.34*i,-.66,.50-.05*(i==3),.07,.05,'steel',-.16) for i in range(4)]
+    # the press: a frame, a plate of steel with treads that point to the fingers
+    H=lambda k,dx=0,dy=0:[(.06+dx+x*k,1.72+dy+y*k) for x,y in ((-.44,-.70),(.44,-.70),(.70,-.40),(.70,.44),(.40,.74),(-.40,.74),(-.62,.44),(-.62,-.40))]
+    plate(H(1.),-.38,-.60,'paint',.05,axis='z',seg=3); plate(H(.84),-.52,-.645,'steel',.03,axis='z')
+    for i in range(4):
+        y=1.30+.265*i; w=.44-.05*(i==3)-.04*(i==0); plate([(.07-w,y-.17),(.07,y+.05),(.07+w,y-.17),(.07+w,y-.055),(.07,y+.165),(.07-w,y-.055)],-.62,-.72,'dark',.025,axis='z')
+    [bolt((.06+x*.93,1.72+y*.93,-.59),.05,.04,(0,0,-1)) for x,y in ((-.42,-.68),(.42,-.68),(.67,0),(-.59,0),(.38,.72),(-.38,.72))]
     plate([(-.42,.22),(.52,.22),(.66,.74),(.40,.94),(-.24,.94),(-.46,.74)],-.38,-.56,'paint',.05,axis='z'); [box(.08,.40+.13*i,-.565,.62-.05*i,.05,.03,'black',.012) for i in range(3)]
-    [box(s,1.35,0,.05,1.1,.30,'steel',.02) for s in (-1.42,)]
 def back():
     part('back')
     dome=lambda x,y,z:(x,y,z+.16*(1-(x/1.5)**2)*(1-((y-1.4)/2.2)**2))
@@ -97,8 +103,9 @@ def back():
     plate([(-.50,.30),(.50,.30),(.60,.70),(.60,1.10),(.36,1.42),(-.40,1.42),(-.62,1.10),(-.62,.70)],.50,.74,'paint2',.05,axis='z',warp=dome)
     box(0,.92,.86,.92,.22,.10,'dark',.03); [turn([(0,.062),(.045,.055),(.062,.03),(.062,0)],'dark',14,at=(-.32+.16*i,.92,.90)) for i in range(5)]       # five lamps go in here
     [bolt((x,y,.60+.12),.062,.05) for x,y in ((.80,.80),(-.96,.84),(.80,1.26),(-1.02,1.22))]; [box(s*.42,.42,.84,.20,.035,.03,'black',.01) for s in (1,-1)]
+    for x,y in FEET: plate([(x-.10,y-.16),(x+.10,y-.16),(x+.10,y+.04),(x+.06,y+.10),(x-.06,y+.10),(x-.10,y+.04)],.56,.80,'steel',.025,axis='z')        # where the pistons are held
     # rails between the pistons and a bar over the knuckles
-    for (x0,y0),(x1,y1) in (((.42,1.62),(.52,2.76)),((-.22,1.62),(-.20,2.76)),((-.72,1.52),(-.86,2.46)),((.92,1.32),(1.10,2.52)),((-1.24,1.32),(-1.36,2.16))): d=V((x1-x0,y1-y0,0)); n=V((-d.y,d.x,0)).normalized()*.055; plate([(x0+n.x,y0+n.y),(x0-n.x,y0-n.y),(x1-n.x,y1-n.y),(x1+n.x,y1+n.y)],.36,.56,'steel',.02,axis='z')
+    for (x0,y0),(x1,y1) in (((.92,1.32),(1.10,2.52)),((-1.24,1.32),(-1.36,2.16))): d=V((x1-x0,y1-y0,0)); n=V((-d.y,d.x,0)).normalized()*.055; plate([(x0+n.x,y0+n.y),(x0-n.x,y0-n.y),(x1-n.x,y1-n.y),(x1+n.x,y1+n.y)],.36,.56,'steel',.02,axis='z')
     tube(bend([(1.12,2.56,.44),(.55,2.80,.52),(-.18,2.80,.54),(-.86,2.50,.50),(-1.36,2.18,.42)],.3,5),.075,'paint2',10)
 # a lamp of the row, a piston in two halves (its foot at 0, 1 long)
 def small():
@@ -124,4 +131,4 @@ def arm():
         [bolt((1.22*math.cos(rad(a)),-.68,side*(.86)*math.sin(rad(a))),.06,.05,(math.cos(rad(a)),0,side*math.sin(rad(a)))) for a in (28,152)]
     shell('cuffA',1); shell('cuffB',-1)
 f1(); f2(); f3(); t1(); body(); back(); small(); arm()
-if __name__=='__main__': save('dastana',{'long':[L1,L2,L3,3.4]},around={'back':['palm'],'palm':['back']},low=.34)
+if __name__=='__main__': save('dastana',{'long':[L1,L2,L3,3.4],'feet':[list(f) for f in FEET]},around={'back':['palm'],'palm':['back']},low=.34)

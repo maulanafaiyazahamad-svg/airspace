@@ -1,8 +1,8 @@
 // The robot's hand that the player wears. Every bone of the real hand gets a part of its own (tools/jodo/dastana.py), stretched to the length and the
 // width of that bone. Where the bones lie on the screen is measured (engine/outline.js), how far they lean towards the viewer comes from the length they
 // are seen with and from the tracker. So the parts follow the real fingers, also into a fist.
-import { stage } from "../engine/gl.js";
-import { loadModel, dropModel, closeModels, lens, rotate, about } from "../engine/model.js";
+import { stage, program, HEAD, viewUniform, forget, flush, glow } from "../engine/gl.js";
+import { loadModel, dropModel, closeModels, lens, rotate, about, seen } from "../engine/model.js";
 import { fit, armWide } from "../engine/outline.js";
 import { view } from "../core.js";
 import { FING, nailOf, sub, cross, dot, unit, mix, clamp, ease } from "./nakhun.js";
@@ -49,16 +49,79 @@ export function follow(hand, dt) {
   // the arm
   const r = pose.arm, g = fit.arm, tilt = clamp(pa.B[2] / (Math.hypot(...pa.B) || 1), -0.8, 0.8) * 0.6, co = Math.sqrt(1 - tilt * tilt); r.Y = [-g.dx * co, g.dy * co, tilt]; r.o = back(g.x, g.y, pa.o[2] + pa.B[2] * 0.1); r.N = unit(mix(N, 1, r.Y, -dot(N, r.Y))); r.X = cross(r.Y, r.N); r.k = K * clamp(armWide(110), 0.8, 1.25); r.K = K; pose.on = true;
 }
+
+/* ---------- colours: the two paints, the lamps, how strong they shine, the pistons ---------- */
+const colour = (paint, paint2, lamp, shine, gold = 0xb9bec6) => ({ dye: { paint, paint2, lamp, gold }, off: { paint, paint2, lamp: 0x141416, gold }, lamp, shine });
+export const COLOURS = [colour(0xf0a500, 0x1d1e21, 0xff2606, 2.6), colour(0x1b1d21, 0x2c2f35, 0xff1408, 4, 0xc9482c), colour(0xe6eaf0, 0x272b33, 0x1a8cff, 3.2), colour(0xc10f1f, 0x1b1c20, 0xffe2b8, 1.6), colour(0xf08cb4, 0xf4eef0, 0xff3f9a, 2.6, 0xf0a98c), colour(0x3a1f8f, 0x15151c, 0x18f0d0, 2.2, 0x35c9c0)];
+/** look: which colours. lamps: how many of the five on the back are lit. power: how bright all of them are. t: seconds since the parts began to come. */
+export const wear = { look: 0, lamps: 0, power: 0, t: 0, old: 0, turn: 9, grown: 1 };
+
+/* ---------- how the parts come: each at its time, from outside the picture, as if pulled by a magnet ---------- */
+const WAY = 0.44, PLAN = Array.from({ length: 33 }, () => ({ at: 0, from: [0, 0, 0], turn: [0, 1, 0, 0], u: 1 }));
+export const DRESSED = 2;
+{ const set = (i, at, from, turn, part) => Object.assign(PLAN[i], { at, from, turn, part });
+  set(2, 0.46, [0, -0.9, 0], [0, 1, 0, 3], "wrist"); set(0, 0.6, [0, -0.2, 0.9], [1, 0, 0, -1.6], "cuff"); set(1, 0.6, [0, -0.2, -0.9], [1, 0, 0, 1.6], ""); set(3, 0.8, [-0.5, -0.1, -0.7], [0, 1, 0, 3], "palm"); set(4, 0.92, [0.4, 0.2, 0.8], [0, 1, 0, -3], "back");
+  for (let f = 0; f < 5; f++) { const j = f === 4 ? 4 : 3 - f, side = f === 4 ? 0.5 : (1.5 - f) * 0.3; for (let i = 0; i < 3; i++) set(5 + f * 3 + i, 1.04 + 0.055 * j + 0.15 * i, [side, 0.6 + 0.12 * i, (i + f) % 2 ? 0.5 : -0.5], [0, 1, 0, (i + f) % 2 ? 6.3 : -6.3], "bone" + i); }
+  for (let f = 0; f < 4; f++) { set(20 + f, 1.62 + 0.03 * f, [0, 0, 0.5], [1, 0, 0, 2], f ? "" : "piston"); set(24 + f, 1.62 + 0.03 * f, [0, 0, 0.5], [1, 0, 0, 2], ""); } for (let i = 0; i < 5; i++) set(28 + i, 1.72 + 0.045 * i, [0, 0, 0.2], [0, 0, 1, 0], ""); }
+/** Goes on with the dressing. onLock(name, x, y) for everything that has just clicked into its place. */
+export function dress(dt, onLock) {
+  const a = wear.t; wear.t += dt; wear.turn += dt; wear.grown = ease(0, 0.62, wear.t); if (a < DRESSED + 0.2) for (const q of PLAN) if (a < q.at && wear.t >= q.at && q.part && onLock) onLock(q.part, q.x ?? stage.W / 2, q.y ?? stage.H / 2);
+  const w = wear.turn; if (w < 1.2) for (const q of PLAN) { const v = q.at * 0.42 + 0.3; if (w - dt < v && w >= v && q.part && onLock) onLock("turn", q.x, q.y); }
+}
+/** Other colours: every plate lifts, turns over and clicks back in, a wave from the arm to the fingertips. */
+export function recolour(n) { wear.old = wear.turn > 0.3 ? wear.look : wear.old; wear.look = (n + COLOURS.length) % COLOURS.length; wear.turn = 0; }
+
+/* ---------- the black glove under the metal ---------- */
+// The whole hand as lines with round ends that melt into each other. So the edge is smooth, webs grow between the fingers by themselves, and no skin is seen, however the hand turns.
+const LINES = 25, RVS = HEAD + `uniform vec4 view, box; out vec2 q; void main(){ q=mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_VertexID>>1)); gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`,
+  RFS = HEAD + `in vec2 q; uniform vec4 L[${LINES}]; uniform vec2 R[${LINES}]; uniform float al, px, lamp, thick; uniform vec2 melt; uniform vec4 grown; out vec4 o;
+void main(){ float d=1e5; vec2 g=vec2(0.); for(int i=0;i<${LINES};i++){ float soft=i>21 ? melt.y : melt.x; vec2 a=q-L[i].xy, b=L[i].zw-L[i].xy; float u=clamp(dot(a,b)/dot(b,b),0.,1.); vec2 e=a-b*u; float l=length(e), c=l-mix(R[i].x,R[i].y,u), h=clamp(.5+.5*(d-c)/soft,0.,1.); g=mix(g,e/max(l,.001),h); d=mix(d,c,h)-soft*h*(1.-h); }
+  float a=clamp(.5-d/px,0.,1.), w=grown.z-dot(q,grown.xy)+sin(dot(q,vec2(-grown.y,grown.x))*.09)*grown.w; a*=smoothstep(-1.,1.,w); if(a<=0.) discard; w=1.-smoothstep(0.,grown.w*4.,w); float t=clamp(-d/thick,0.,1.), z=sqrt(t*(2.-t)); vec3 n=normalize(vec3(g*(1.-t),z+.02)); float l=max(dot(n,vec3(-.449,-.719,.53)),0.), r=pow(max(dot(n,normalize(vec3(-.35,-.62,.9))),0.),14.);
+  vec3 c=vec3(.052,.054,.060)+vec3(.115,.118,.128)*l*l+vec3(.075,.08,.09)*r*(1.-t*.7); c+=vec3(.16,.17,.19)*w; o=vec4(c*lamp*a*al,a*al); }`;
+let rubberP = null, none = null; const lines = new Float32Array(LINES * 4), wides = new Float32Array(LINES * 2);
+// [from, to, how wide there] on the template: the palm with its two balls, and the way to every finger
+const PALM = [[494, 640, 560, 392, 92, 41], [480, 610, 500, 344, 92, 37], [462, 590, 436, 368, 88, 34], [440, 560, 379, 408, 77, 31], [446, 520, 390, 440, 87, 48], [612, 470, 585, 372, 38, 32]], WIDE = [[32, 29.5, 27.5, 25], [32, 29.5, 27.5, 25.5], [31, 27.5, 25.5, 23.5], [28.5, 25, 23, 21]];
+/** Paints the glove over the player's hand. */
+export function rubber(alpha = 1) {
+  if (!pose.on || alpha < 0.01) return; const P = fit.pts, k = fit.k, pa = pose.palm, g = fit.arm; let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const line = (a, b, r, s) => { lines[n * 4] = a[0]; lines[n * 4 + 1] = a[1]; lines[n * 4 + 2] = b[0] + (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 0.1 ? 0.1 : 0); lines[n * 4 + 3] = b[1]; wides[n * 2] = r; wides[n * 2 + 1] = s; n++; const m = Math.max(r, s) + 4; x0 = Math.min(x0, a[0] - m, b[0] - m); x1 = Math.max(x1, a[0] + m, b[0] + m); y0 = Math.min(y0, a[1] - m, b[1] - m); y1 = Math.max(y1, a[1] + m, b[1] + m); };
+  const at = (x, y) => { const X = (x - X0) / UNIT, Y = (Y0 - y) / UNIT; return [pa.o[0] + pa.A[0] * X + pa.B[0] * Y, pa.o[1] - pa.A[1] * X - pa.B[1] * Y]; }, flat = k * (0.66 + 0.34 * Math.min(1, Math.hypot(pa.A[0], pa.A[1]) / pa.K)), way = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const end = (a, b, e) => { const l = far(a, b) || 1; return [b[0] + ((b[0] - a[0]) / l) * e, b[1] + ((b[1] - a[1]) / l) * e]; };
+  for (let f = 0; f < 4; f++) { const [a, b, c, d] = FING[f], w = k * fit.wide[f], r = WIDE[f], u = pose.fingers[f].bent; line(P[a], P[b], r[0] * w * (1 + 0.35 * u), r[1] * w * (1 + 0.12 * u)); line(P[b], P[c], r[1] * w, r[2] * w); line(P[c], end(P[c], P[d], T.tips[f] * w - r[3] * w + 2 * k), r[2] * w, r[3] * w); }
+  const w = k * fit.wide[4]; line(P[1], P[2], 58 * flat, 42 * w); line(P[2], P[3], 42 * w, 32 * w); line(P[3], end(P[3], P[4], (T.tips[4] - 24) * w), 32 * w, 28 * w);
+  for (const [a, b, c, d, r, s] of PALM) line(at(a, b), at(c, d), r * flat, s * flat);
+  line([g.x, g.y], [g.x + g.dx * 150 * k, g.y + g.dy * 150 * k], 95 * k * armWide(0), 104 * k * armWide(120));
+  for (let f = 0; f < 3; f++) { const [a, b] = FING[f], [c, d] = FING[f + 1], p = way(P[a], P[b], 0.27), q = way(P[c], P[d], 0.32); line(way(P[a], P[c], 0.5), way(p, q, 0.5), 26 * flat, Math.max(3 * k, Math.min(far(p, q) * 0.5 - 19 * k, 20 * k))); }       // the skin between two fingers
+  flush(); const gl = stage.gl; rubberP ||= program(RVS, RFS); none ||= gl.createVertexArray(); const u = rubberP.u; gl.useProgram(rubberP.p); gl.bindVertexArray(none); viewUniform(u.view); gl.uniform4f(u.box, Math.max(0, x0), Math.max(0, y0), Math.min(stage.W, x1), Math.min(stage.H, y1)); gl.uniform4fv(u.L, lines); gl.uniform2fv(u.R, wides); gl.uniform1f(u.al, alpha); const b = unit([pa.B[0], -pa.B[1], 0]); gl.uniform4f(u.grown, b[0], b[1], wear.grown > 0.999 ? 1e6 : b[0] * pa.o[0] + b[1] * pa.o[1] + k * (-260 + 960 * wear.grown), 4 * k); gl.uniform2f(u.melt, 9 * k, 30 * k); gl.uniform1f(u.px, 1 / stage.S); gl.uniform1f(u.thick, 24 * k); gl.uniform1f(u.lamp, Math.min(1, 0.1 + 0.9 * fit.lamp)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null); forget();
+}
 const times = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
-/** Lays all parts on the hand. each(name, part number) may change one before it is drawn. */
+/** Lays all parts on the hand. more: what they all get, e.g. a tint. */
 export function parts(list, more = {}) {
-  if (!m || !pose.on) return list; const J = pose.J, pa = pose.palm, put = (part, o, X, Y, Z, id, extra) => list.push({ m, part, x: o[0], y: o[1], z: o[2], size: 1, Q: [...X, ...Y, ...Z], id, ...more, ...extra }), N = times(pa.N, pa.K), a = pose.arm;
+  if (!m || !pose.on) return list; const C = COLOURS[wear.look], O = COLOURS[wear.old], shines = { lamp: C.shine * wear.power }, shone = { lamp: O.shine * wear.power }, dark = { lamp: 0 }, J = pose.J, pa = pose.palm, H = stage.H, h = unit(pa.A), al = unit(pa.B), N = times(pa.N, pa.K), a = pose.arm;
+  const put = (part, o, X, Y, Z, id, unlit) => {
+    const q = PLAN[id]; q.x = o[0]; q.y = o[1]; const u = clamp((wear.t - q.at) / WAY + 1, 0, 1); if (u <= 0) return; let x = o[0], y = o[1], z = o[2], c = C, l = shines;
+    if (u < 1) { const w = 1 - u ** 2.3, v = [0, 1, 2].map((i) => (h[i] * q.from[0] + al[i] * q.from[1] + pa.N[i] * q.from[2]) * H * w); x += v[0]; y -= v[1]; z += v[2]; if (q.turn[3]) { const e = [0, 1, 2].map((i) => h[i] * q.turn[0] + al[i] * q.turn[1] + pa.N[i] * q.turn[2]), R = about(e[0], e[1], e[2], q.turn[3] * w); X = rotate(R, X); Y = rotate(R, Y); Z = rotate(R, Z); } }
+    const v = (wear.turn - q.at * 0.42) / 0.3; if (v < 1) { if (v < 0.5) { c = O; l = shone; } if (v > 0) { const up = Math.sin(v * Math.PI) * pa.K * 0.34, e = unit(Z), t = ease(0, 1, v) * 6.283, co = Math.cos(t), si = Math.sin(t), lx = Math.hypot(...X), lz = Math.hypot(...Z), ux = times(X, 1 / lx), X1 = X, Z1 = Z; x += e[0] * up; y -= e[1] * up; z += e[2] * up; X = [0, 1, 2].map((i) => (ux[i] * co - e[i] * si) * lx); Z = [0, 1, 2].map((i) => (e[i] * co + ux[i] * si) * lz); if (id > 27) { X = X1; Z = Z1; } } }
+    list.push({ m, part, x, y, z, size: 1, Q: [...X, ...Y, ...Z], dye: unlit ? c.off : c.dye, glow: unlit ? dark : l, ...more });
+  };
   put("cuffA", a.o, times(a.X, a.k), times(a.Y, a.K), times(a.N, a.k), 0); put("cuffB", a.o, times(a.X, a.k), times(a.Y, a.K), times(a.N, a.k), 1); put("wrist", a.o, times(a.X, a.k), times(a.Y, a.K), times(a.N, a.k), 2);
   put("palm", pa.o, pa.A, pa.B, N, 3); put("back", pa.o, pa.A, pa.B, N, 4);
   for (let f = 0; f < 5; f++) {
     const F = pose.fingers[f], g = FING[f], names = f < 4 ? ["f1", "f2", "f3"] : ["t1", "f2", "f3"];
     for (let i = 0; i < 3; i++) { const Y = F.Y[i], Z = F.Z[i], X = cross(Y, Z), L = m.long[f === 4 && i === 0 ? 3 : i], r = F.r * (f === 4 && i ? 1.04 : 1) * (i === 2 ? 0.97 : 1), len = F.len[i] + (i === 2 ? T.tips[f] * fit.wide[f] * fit.k : 0); put(names[i], J[g[i]], times(X, r), times(Y, len / L), times(Z, r), 5 + f * 3 + i); }
   }
+  // pistons from the back of the hand to every finger: the rod comes out when the finger bends
+  for (let f = 0; f < 4; f++) {
+    const F = pose.fingers[f], [x, y] = m.feet[f], a = [0, 1, 2].map((i) => pa.o[i] + (pa.A[i] * x + pa.B[i] * y + N[i] * 0.8) * (i === 1 ? -1 : 1)), g = J[FING[f][0]], L = (F.len[0] / m.long[0]) * 1.8, b = [0, 1, 2].map((i) => g[i] + (F.Y[0][i] * L + F.Z[0][i] * F.r * 1.62) * (i === 1 ? -1 : 1)), v = [b[0] - a[0], a[1] - b[1], b[2] - a[2]], l = Math.hypot(...v) || 1, Y = v.map((c) => c / l), X = unit(cross(Y, pa.N)), Z = cross(X, Y), w = pa.K * 0.92, H = Math.min(l * 0.86, pa.K * (1.5 - y * 0.12));
+    put("nali", a, times(X, w), times(Y, H), times(Z, w), 20 + f); put("dandi", b, times(X, w), times(Y, H), times(Z, w), 24 + f);
+  }
+  for (let i = 0; i < 5; i++) { const x = -0.32 + 0.16 * i, y = 0.92, z = 0.935; put("led", [0, 1, 2].map((c) => pa.o[c] + (pa.A[c] * x + pa.B[c] * y + N[c] * z) * (c === 1 ? -1 : 1)), pa.A, pa.B, N, 28 + i, i >= wear.lamps); }
   return list;
 }
-export const gloveDebug = () => ({ on: pose.on, closed: +pose.closed.toFixed(2), front: +pose.front.toFixed(2), lean: pose.fingers.map((f) => f.lean.map((v) => +v.toFixed(2))), bent: pose.fingers.map((f) => +f.bent.toFixed(2)) });
+/** The light around the lamps that look at the viewer. Call it after models(). */
+export function gleam(alpha = 1) {
+  if (!m || !pose.on || wear.t < DRESSED - 0.3) return; const C = COLOURS[wear.look], a = alpha * Math.min(1, wear.power) * 0.5, K = pose.palm.K, pa = pose.palm, on = (p, r, f, s = 1) => { if (f < 0.15) return; const q = seen(...p); glow(q[0], q[1], r * q[2], C.lamp, a * f * s); };
+  if (a < 0.02) return; for (let f = 0; f < 5; f++) { const F = pose.fingers[f], g = FING[f]; for (let i = f === 4 ? 1 : 0; i < 2; i++) { const j = pose.J[g[i]], u = i ? 0.53 : 0.55, up = F.r * 1.45, Y = F.Y[i], Z = F.Z[i], L = F.len[i] * u; on([j[0] + Y[0] * L + Z[0] * up, j[1] - Y[1] * L - Z[1] * up, j[2] + Y[2] * L + Z[2] * up], F.r * (i ? 1.5 : 2.3), Z[2] * Math.min(1, F.len[i] / (long(g[i], g[i + 1]) * fit.k))); } }
+  for (let i = 0; i < wear.lamps; i++) { const x = -0.32 + 0.16 * i; on([0, 1, 2].map((c) => pa.o[c] + (pa.A[c] * x + pa.B[c] * 0.92 + pa.N[c] * K * 0.96) * (c === 1 ? -1 : 1)), K * 0.24, pa.N[2], 1.5); }
+}
+export const gloveDebug = () => ({ look: wear.look, lamps: wear.lamps, t: +wear.t.toFixed(2), on: pose.on, closed: +pose.closed.toFixed(2), front: +pose.front.toFixed(2), lean: pose.fingers.map((f) => f.lean.map((v) => +v.toFixed(2))), bent: pose.fingers.map((f) => +f.bent.toFixed(2)) });

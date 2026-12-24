@@ -36,13 +36,8 @@ float left=1.; if(state.z>0.){ float piece=smoothstep(.16,.84,cloud(uv*vec2(96.,
 // the camera's own picture inside the outline of the hand and arm: puts the arm in front of the far side of a bangle
 const SKIN = HEAD + `in vec2 uv, q; in float v, inside, rim; uniform sampler2D s; uniform vec4 cam; uniform float al; out vec4 o; void main(){ float f=max(.6,fwidth(rim)), a=smoothstep(-.6*f,.9*f,rim-.4)*al; o=vec4(texture(s,q*cam.xy+cam.zw).rgb*a,a); }`;
 
-// a black glove: a little wider than the hand, with the light and the folds of the real hand in it
-const GLOVE = HEAD + `in vec2 uv, q; in float v, inside, rim; uniform sampler2D s; uniform vec4 cam, tone; uniform float al, wide, lamp; out vec4 o;
-void main(){ float f=max(.8,fwidth(rim)), a=smoothstep(-f,f,rim+wide)*al; vec3 c=texture(s,q*cam.xy+cam.zw).rgb; float l=clamp(dot(c,vec3(.3,.6,.1))/max(.05,dot(tone.rgb,vec3(.3,.6,.1))),.3,1.6), in_=smoothstep(-2.,9.,rim); l=mix(.8,l,in_);
-  float round_=smoothstep(-wide,17.,rim), weave=.5+.5*sin(uv.x*900.)*sin(uv.y*1590.); vec3 g=vec3(.105,.107,.115)*(.42+.62*l*l)*(.45+.55*round_)+vec3(.05,.055,.06)*pow(max(0.,l-.75),1.5)*round_+.012*weave; o=vec4(g*lamp*a,a); }`;
-
 const CTRL = [0, 1, 2, 5, 9, 13, 17], ARM = 14, PALM = 14, FINGERS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
-let net = null, prog = null, skinP = null, gloveP = null, M = new Float32Array(15 * 6), extra = [[0, 0], [0, 0]], see = [new Float32Array(16), new Float32Array(16)];
+let net = null, prog = null, skinP = null, M = new Float32Array(15 * 6), extra = [[0, 0], [0, 0]], see = [new Float32Array(16), new Float32Array(16)];
 /** The net, once for all designs. */
 export async function loadNet() {
   if (net) return net;
@@ -113,10 +108,6 @@ const upload = () => { gpu(); const gl = stage.gl; if (!net.fresh) return; gl.bi
 /** Draws the hand and arm over what is behind them. */
 export function paintSkin(alpha = 1) {
   const c = cameraPicture(); if (!c) return; upload(); const gl = stage.gl; skinP ||= program(VS, SKIN); const u = skinP.u; gl.useProgram(skinP.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform1f(u.al, alpha); gl.drawElements(gl.TRIANGLES, net.tri.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); forget();
-}
-/** Paints a black glove over the hand, down to the wrist. wide = how far it reaches beyond the skin, in units of the template. */
-export function paintGlove(alpha = 1, wide = 6) {
-  const c = cameraPicture(); if (!c) return; upload(); const gl = stage.gl, t = fit.tone || skinTone() || [0.6, 0.45, 0.36]; gloveP ||= program(VS, GLOVE); const u = gloveP.u; gl.useProgram(gloveP.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform4f(u.tone, t[0], t[1], t[2], 1); gl.uniform1f(u.wide, wide); gl.uniform1f(u.lamp, Math.min(1, fit.lamp)); gl.uniform1f(u.al, alpha); gl.drawElements(gl.TRIANGLES, net.tri.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); forget();
 }
 let tilt = [0, 0];
 /** Paints the two designs (inside and back of the hand) on the skin. state = {drawn, dry, gone, deep}, each 0 to 1; paint = [r, g, b, kind] or null for real henna. */
