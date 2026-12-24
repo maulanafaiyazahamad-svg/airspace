@@ -1,0 +1,21 @@
+// Are the player's fingers counted right? Plays a film of tools/art/mkginti.py with the real tracker and compares js/engine/count.js with what is really shown.
+// node tools/counts.js film.mjpeg true.json [seconds]     FRONT=1 uses the front camera, POINTS=file.json saves what the tracker saw
+const { serve, launch } = require("./lib.js"), fs = require("fs"), [,, film, truth, secs = "26"] = process.argv, BASE = 90;
+(async () => {
+  const s = await serve(), b = await launch(film), p = await (await b.newContext({ viewport: { width: 412, height: 915 }, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e.stack || e).slice(0, 400))); p.on("console", (m) => m.type() === "error" && console.log("CONSOLE", m.text().slice(0, 300)));
+  await p.addInitScript(() => { const m = navigator.mediaDevices, ask = m.getUserMedia.bind(m); m.getUserMedia = (c) => { if (c.video?.width) c.video = { ...c.video, width: c.video.height, height: c.video.width }; return ask(c); }; localStorage.setItem("shahzad.cpu", "1"); localStorage.setItem("shahzad.quality", "0"); });
+  await p.goto(s.url + "?u=1"); await p.waitForSelector("[data-go=ball]"); if (process.env.FRONT) await p.click("[data-cam=user]"); await p.evaluate(() => document.querySelector("[data-go=ball]").click());
+  await p.waitForFunction(() => window.shahzad.tracker.ready, null, { timeout: 60000 });
+  await p.evaluate(async () => {
+    const m = await import("./js/engine/count.js"), v = document.getElementById("cam"), k = document.createElement("canvas"), x = k.getContext("2d", { willReadFrequently: true }); k.width = 120; k.height = 4; window.__out = []; m.openCount(); let was = performance.now(); const { ptr } = window.shahzad, { hand } = await import("./js/core.js"); window.__pts = [];
+    const number = () => { const f = v.videoWidth / 480; x.drawImage(v, 180 * f, 7 * f, 120 * f, 3 * f, 0, 0, 120, 4); const d = x.getImageData(0, 0, 120, 4).data; let r = 0; for (let b = 0; b < 12; b++) if (d[(120 + b * 10 + 5) * 4] > 128) r |= 1 << b; return r; };
+    const f = (now) => { m.counting((now - was) / 1000); was = now; const c = m.count; if (ptr.fresh && ptr.on) window.__pts.push([number(), hand.raw.map((q) => q.map((v) => +v.toFixed(1))), hand.world?.map((q) => [...q].map((v) => +v.toFixed(4))) || null]); window.__out.push([number(), c.on ? c.n : -1, 0, 0, 0, ptr.fresh ? 1 : 0, c.up.map((v) => +v.toFixed(1)), [1, 2, 3, 4, 5].map((n) => m.shows(n))]); requestAnimationFrame(f); }; requestAnimationFrame(f);
+  });
+  await p.waitForTimeout(+secs * 1000); if (process.env.POINTS) fs.writeFileSync(process.env.POINTS, JSON.stringify(await p.evaluate(() => window.__pts))); const out = await p.evaluate(() => window.__out), T = JSON.parse(fs.readFileSync(truth)), NAME = ["fist", "1", "2", "3", "4", "5"];
+  let good = 0, all = 0; for (let i = 0; i < T.length; i++) {
+    const q = out.filter((o) => Math.floor(o[0] / BASE) === i && o[0] % BASE > 24 && o[0] % BASE < 80); if (!q.length) { console.log(`part ${i}: not seen`); continue; } const n = q.length, w = T[i], share = (f) => `${Math.round((100 * q.filter(f).length) / n)}%`.padStart(4), first = out.find((o) => Math.floor(o[0] / BASE) === i && o[0] % BASE >= 6 && o[7][w - 1] === 2);
+    const wrong = [1, 2, 3, 4, 5].filter((k) => k !== w).map((k) => [k, share((o) => o[7][k - 1] === 2), share((o) => o[7][k - 1] === 1)]).filter((k) => k[1].trim() !== "0%" || k[2].trim() !== "0%"); all += n; good += q.filter((o) => o[7][w - 1]).length;
+    console.log(`part ${i}  shown ${NAME[w]}  tracker right ${share((o) => o[1] === w)}  taken at once ${share((o) => o[7][w - 1] === 2)}  after a moment ${share((o) => o[7][w - 1] === 1)}  no hand ${share((o) => o[1] < 0)}  first after ${first ? ((first[0] % BASE - 6) / 30).toFixed(2) + " s" : "never"}  wrong numbers taken: ${wrong.map((k) => `${k[0]} (${k[1].trim()} at once, ${k[2].trim()} after a moment)`).join(", ") || "none"}`);
+  }
+  console.log(`the right number is seen in ${Math.round((100 * good) / all)}% of all pictures, ${Math.round(out.filter((o) => o[5]).length / +secs)} sightings a second`); await b.close(); s.close();
+})().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

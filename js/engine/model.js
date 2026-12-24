@@ -19,11 +19,11 @@ const NAMES = Object.keys(MATS);
 
 /* ---------- shaders ---------- */
 // Flat sheets of metal are never quite flat: "belly" bends the directions a little, so that the light runs over a door.
-const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; uniform float half_; uniform mat3 sun; uniform vec4 around_; uniform vec3 bend;
-vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; return a; }
+const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; uniform float half_; uniform mat3 sun; uniform vec4 around_; uniform vec4 bend;
+vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; if(bend.w!=0.){ float t=a.x*bend.w, r=1./bend.w-a.y; a.xy=vec2(r*sin(t),1./bend.w-r*cos(t)); } return a; }
 vec3 place(){ vec3 q=Q*bent()*at.w; return vec3(at.x+q.x,at.y-q.y,at.z+q.z); } vec3 shadowAt(vec3 w){ return sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w; }`;
 const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform vec4 A[16], B[16]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
-void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_, e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); N=Q*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
+void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_, e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=Q*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
   E=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;
 const NONE = HEAD + `void main(){}`;
@@ -112,13 +112,13 @@ export const lens = { fixed: 0, get far() { return this.fixed || stage.H * 1.5; 
 export function seen(x, y, z) { const D = lens.far, k = D / Math.max(D * 0.06, D - z), cx = stage.W / 2, cy = stage.H / 2; return [cx + (x - cx) * k, cy + (y - cy) * k, k]; }
 // the lamp's own axes: right, up, and away from it (columns of a matrix that turns the room into its view)
 const SUN = (() => { const L = [-0.449, 0.719, 0.53], n = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = n(L), r = n(x([0, 1, 0], l)), u = x(l, r); return new Float32Array([r[0], u[0], -l[0], r[1], u[1], -l[1], r[2], u[2], -l[2]]); })();
-const FLAT = [0, 0, 0], mat = new Float32Array(9), A = new Float32Array(64), B = new Float32Array(64), linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+const FLAT = [0, 0, 0, 0], mat = new Float32Array(9), A = new Float32Array(64), B = new Float32Array(64), linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 function dyed(dye, glow, clear) {
   NAMES.forEach((k, i) => { const [c, metal, rough, coat] = MATS[k], d = dye?.[k], q = d === undefined ? c : [linear((d >> 16) & 255), linear((d >> 8) & 255), linear(d & 255)]; A.set([q[0], q[1], q[2], metal], i * 4); B.set([rough, coat, glow?.[k] || 0, k === "glass" ? clear : 0], i * 4); });
 }
 /** Draws all of them into one picture and lays it over the screen.
- *  things = [{ m: model, part, x, y, z, size, Q, dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows,
- *              bend: [a, b, c] = a flat thing like paper is curved: y grows by a·x² + b·z² + c·x·z }, …]
+ *  things = [{ m: model, part, x, y, z, size, Q, dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows, casts: false = gets shadows but throws none (long things like rails, they would make the shadows of the others coarse),
+ *              bend: [a, b, c, k] = a flat thing like paper is curved: y grows by a·x² + b·z² + c·x·z; k: a long thing like a rail follows a circle of radius 1/k, its middle at y = 1/k }, …]
  *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
  *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
@@ -130,13 +130,13 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   const flat = (f) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const q = seen(f.x + f.u[0] * i + f.v[0] * j, f.y - f.u[1] * i - f.v[1] * j, f.z + f.u[2] * i + f.v[2] * j); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } }; if (floor) flat(floor); discs?.forEach(flat);
   const s = b.w / W, X0 = Math.max(0, Math.floor(x0 * s)), Y0 = Math.max(0, Math.floor(y0 * s)), X1 = Math.min(b.w, Math.ceil(x1 * s)), Y1 = Math.min(b.h, Math.ceil(y1 * s)); if (X1 <= X0 || Y1 <= Y0) return;
   // first from the lamp, only the depth
-  const solid = things.filter((t) => !t.ghost && !t.far), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
+  const solid = things.filter((t) => !t.ghost && !t.far && t.casts !== false), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
   if (dark) {
     const L = lampView(); let c = [0, 0, 0], n = 0, r = 1; const at = solid.map((t) => { const p = t.m.parts[t.part], q = rotate(t.Q, p.mid); return [t.x + q[0] * t.size, -(t.y - q[1] * t.size), t.z + q[2] * t.size, p.r * t.size]; });
     for (const q of at) { const w = q[3]; c[0] += q[0] * w; c[1] += q[1] * w; c[2] += q[2] * w; n += w; } c = c.map((v) => v / n); for (const q of at) r = Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) + q[3]); all = [...c, r * 1.02];
     gl.bindFramebuffer(gl.FRAMEBUFFER, L.f); gl.viewport(0, 0, L.n, L.n); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.useProgram(D_.p); gl.uniformMatrix3fv(D_.u.sun, false, SUN); gl.uniform4fv(D_.u.around_, all); let vao = null;
-    for (const t of solid) { if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(D_.u.half_, t.m.half); } gl.uniformMatrix3fv(D_.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(D_.u.at, t.x, t.y, t.z, t.size); gl.uniform3fv(D_.u.bend, t.bend || FLAT); const p = t.m.parts[t.part]; gl.drawElements(gl.TRIANGLES, p.solid[1], gl.UNSIGNED_SHORT, p.solid[0] * 2); }
+    for (const t of solid) { if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(D_.u.half_, t.m.half); } gl.uniformMatrix3fv(D_.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(D_.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(D_.u.bend, t.bend || FLAT); const p = t.m.parts[t.part]; gl.drawElements(gl.TRIANGLES, p.solid[1], gl.UNSIGNED_SHORT, p.solid[0] * 2); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.BLEND);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -147,7 +147,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   let vao = null, look = null; const set = (t) => {
     if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
     if (t.glow || look !== (t.dye || 0)) { look = t.glow ? null : t.dye || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
-    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform3fv(P.u.bend, t.bend || FLAT); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
+    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, t.bend || FLAT); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
   for (const t of things) if (!t.ghost) { set(t); run(t.m.parts[t.part].solid); }
   // glass lies over the rest and hides nothing behind it
