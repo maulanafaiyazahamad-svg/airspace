@@ -5,8 +5,9 @@ import { program, HEAD, FULL, stage, paint, flush, forget } from "../engine/gl.j
 import { models, lens, seen } from "../engine/model.js";
 import { bitmap } from "../engine/assets.js";
 import { quality } from "../engine/quality.js";
+import { TALL } from "./yaad.js";
 
-export const TALL = 1.25, THICK = 0.085; const R = 0.115, BEVEL = 0.032, MOST = 40, WORDS = 20, LINES = 13;
+export const THICK = 0.085; const R = 0.115, BEVEL = 0.032, MOST = 40, WORDS = 20, LINES = 13;
 
 /* ---------- the shape: one card for all of them, its front looks towards us ---------- */
 function shape() {
@@ -41,7 +42,7 @@ void main(){ vec3 v=normalize(E), n=normalize(N); bool pic=n.z>0.; float up=abs(
   else {                                                                              // light runs along the engraved rays under the enamel
     vec2 g=normalize(P.xy*vec2(1.,.94)+1e-4); float s=length(P.xy), wave=.38*sin(s*21.-1.2); g=mat2(cos(wave),sin(wave),-sin(wave),cos(wave))*g; vec3 e=turned(vec3(g,0.)); float h1=dot(e,normalize(L+v)), h2=dot(e,normalize(L2+v)); float a1=pow(max(0.,1.-h1*h1),34.), a2=pow(max(0.,1.-h2*h2),26.), cut=.55+.9*b.a;
     x=c*(lit*.34+(a1*1.7*sun+a2*.75)*cut*(.55+.45*smoothstep(.02,.16,s)))+c*c*.10; x=x*(1.-.05-.6*f)+m0*(.042+.62*f)*so; }
-  vec3 y=GOLD*(m1*.78+lit*.34)*so+m1*f*.35; x=mix(x,y,clamp(gold,0.,1.)); float edge=smoothstep(-.075,-.0,d); x+=G.rgb*G.a*(edge*edge*1.5+.10);
+  vec3 y=GOLD*(m1*.78+lit*.34)*so+m1*f*.35; x=mix(x,y,clamp(gold,0.,1.)); float edge=smoothstep(-.075,-.0,d); x=mix(x,G.rgb*(1.2+.7*m1.g),clamp(edge*edge*G.a*.95,0.,1.))+G.rgb*G.a*.10;
   x*=K.w; x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); o=vec4(x*D.a,D.a); }`;
 // one time: the drawing of the back becomes a relief. r = gold, g and b = how its surface leans, a = the engraved rays
 const RELIEF = HEAD + `in vec2 uv; uniform sampler2D s; uniform vec2 px; out vec4 o; float g(vec2 d){ return texture(s,vec2(uv.x,uv.y)+d*px).r; }

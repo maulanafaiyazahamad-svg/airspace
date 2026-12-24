@@ -5,16 +5,20 @@
 // The number of pairs is always odd, so that nobody ends with as many as the other one.
 export const LEVELS = [[3, 0.3, 0.6, 0], [5, 0.35, 0.7, 0], [7, 0.45, 0.76, 1], [7, 0.55, 0.82, 2], [9, 0.62, 0.86, 2], [11, 0.7, 0.88, 3], [13, 0.78, 0.9, 4], [15, 0.86, 0.92, 5]];
 
-/** The best way to hang n cards into a space: rows that are the same from above and from below, in which the cards are as large as possible. Returns { size, at: [[x, y], …] } */
-export function hang(n, x0, y0, x1, y1, gap, tall, most) {
-  const w = x1 - x0, h = y1 - y0; let best = null;
+/** How tall a card is, its width being 1. */
+export const TALL = 1.25;
+/** Where n cards hang on a screen of W x H: rows that are the same from above and from below, the cards as large as possible, never tiny, and not far down:
+ *  whoever points down there has the hand below the edge of the camera's picture, and then nobody sees it. Returns { size, at: [[x, y], …] } */
+export function wall(n, W, H) {
+  const U = Math.min(W / 412, H / 760), gap = 9 * U, x0 = 12, y0 = 138, w = W - 24, h = H - 150 * U - y0, most = 128 * Math.max(1, U), reach = 0.62 * H; let best = null;
   for (let r = 1; r <= n; r++) {
     const least = Math.floor(n / r), more = n - least * r, rows = new Array(r).fill(least), mid = (r - 1) / 2; if (more % 2 && !(r % 2)) continue;
     let left = more; if (left % 2) { rows[mid]++; left--; } for (let d = r % 2 ? 1 : 0.5; left > 0; d++) { rows[mid - d]++; rows[mid + d]++; left -= 2; }
-    const c = Math.max(...rows), size = Math.min(most, (w - gap * (c - 1)) / c, (h - gap * (r - 1)) / r / tall); if (!best || size > best.size + 0.5) best = { size, rows };
+    const c = Math.max(...rows), size = Math.min(most, (w - gap * (c - 1)) / c, (h - gap * (r - 1)) / r / TALL), high = size * TALL, dx = c > 1 ? Math.min(size + gap * 1.7, (w - size) / (c - 1)) : 0;
+    let dy = 0, top = 0, low = 0; for (let air = 1; air >= 0; air -= 0.2) { dy = r > 1 ? Math.min(high + gap * (0.9 + 0.8 * air), (h - high) / (r - 1)) : 0; top = y0 + 0.3 * air * (h - dy * (r - 1) - high) + high / 2; low = top + dy * (r - 1); if (low < reach) break; }       // closer together before they hang too low
+    const good = size * Math.min(1, (size / 66 / U) ** 2) * (1 - (6 * Math.max(0, low - reach)) / H); if (!best || good > best.good) best = { good, size, rows, dx, dy, top };
   }
-  const { size, rows } = best, r = rows.length, dy = Math.min(size * tall + gap * 1.8, r > 1 ? (h - size * tall) / (r - 1) : 0), dx = (c) => Math.min(size + gap * 1.8, c > 1 ? (w - size) / (c - 1) : 0), all = Math.max(...rows), at = [];
-  rows.forEach((c, j) => { for (let i = 0; i < c; i++) at.push([(x0 + x1) / 2 + (i - (c - 1) / 2) * dx(all), (y0 + y1) / 2 + (j - (r - 1) / 2) * dy]); }); return { size, at };
+  const at = []; best.rows.forEach((c, j) => { for (let i = 0; i < c; i++) at.push([x0 + w / 2 + (i - (c - 1) / 2) * best.dx, best.top + j * best.dy]); }); return { size: best.size, at };
 }
 
 /** What somebody remembers: see(id, pair) for every card that is shown, sleep() after every turn. */
