@@ -1,0 +1,10 @@
+import * as T from "../../js/games/takhta.js";
+const PI=Math.PI, run=(L,h=1/600,max=9)=>{ let t=0,hits=0,pot=[],foul=false,walls=0; const ear=(w,v,b)=>{ if(w==="tak")hits++; else if(w==="wall")walls++; else if(b.k)pot.push(b.k); else foul=true; }; while(!T.still(L)&&t<max){ T.step(L,h,ear); t+=h;} return {t:+t.toFixed(2),hits,walls,pot,foul}; };
+// the break
+for (const v of [150,300,460,520]) { const L=T.rack(), s=T.piece(0,(Math.random()-.5)*4,-T.LINE); L.push(s); const a=PI/2; s.vx=Math.cos(a)*v; s.vy=Math.sin(a)*v; const r=run(L); const d=L.filter(b=>b.on&&b.k).map(b=>Math.hypot(b.x,b.y)); console.log("break",v,JSON.stringify(r),"mean distance",(d.reduce((p,q)=>p+q,0)/d.length).toFixed(1)); }
+{ const L=[T.piece(0,0,-T.LINE)]; L[0].vy=460; console.log("alone, full speed",JSON.stringify(run(L))); }
+// the view there and back
+for (const [x,y] of [[0,0],[-30,33],[22,-25],[10,-60]]) { const p=T.eye(x,y), b=T.below(p[0],p[1]); console.log("view",p.map(v=>v.toFixed(1)).join(" "),"back",b.map(v=>v.toFixed(3)).join(" ")); }
+// whole games robot against robot: how many turns, how often does it pocket something, time to think
+const norm=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return (u-3)*1.414;};
+for (const [skill,err] of [[0,.035],[.25,.024],[.5,.015],[.75,.009],[1,.004]]) { let turns=0,pots=0,games=0,points=0,fouls=0,most=0,think=0,n=0; const t0=performance.now(); while(games<6){ const L=T.rack(); let k=0; while(L.some(b=>b.on&&b.k)&&k<160){ const g=T.thinks(L,T.LINE,skill); let r; do{ const q=performance.now(); r=g.next(); const d=performance.now()-q; most=Math.max(most,d); think+=d; n++; }while(!r.done); const w=r.value; if(!w)break; const s=T.piece(0,w.x,T.LINE); const a=w.a+norm()*err; s.vx=Math.cos(a)*w.v; s.vy=Math.sin(a)*w.v; L.push(s); const o=run(L,1/600); L.splice(L.indexOf(s),1); k++; turns++; if(o.pot.length)pots++; if(o.foul)fouls++; } games++; } console.log("skill",skill,"err",err,"shots per board",(turns/games).toFixed(1),"pocketed something",(pots/turns).toFixed(2),"fouls",(fouls/turns).toFixed(2),"longest thought",most.toFixed(1),"ms mean",(think/n).toFixed(2)); }

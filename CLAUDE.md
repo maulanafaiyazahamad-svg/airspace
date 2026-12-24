@@ -20,6 +20,7 @@ file.
     node tools/signs.js film.mjpeg true.json     are stone, paper and scissors read right by the real tracker? (films from tools/art/mkpkk.py)
     node tools/counts.js film.mjpeg true.json    are the raised fingers counted right by the real tracker? (films from tools/art/mkginti.py)
     node tools/crush.js film.mjpeg 40 [front]    how often does a real tracked fist take and crush what floats to it? (Robo Haath)
+    node tools/aim.js film.mjpeg 26 [front] [pictures]    how well does the real tracker play carrom? Every take, shot and direction (films from tools/art/mkcarrom.py)
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
@@ -97,6 +98,11 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Ginti Rail | as many fingers held up as the number on the wagon says, either side of the hand | a fruit comes out of every finger. Held for half a second, they drop into the wagon and are counted aloud. Too few hang and wait, too many shake their head. The train moves on to the next wagon |
 | | the button + | sums: the robot's hand brings the first part, the player adds the rest (up to 10). The button 1 goes back to counting |
 | | (all wagons full) | the train runs around the player's own hand. The number of fingers is its speed, a fist stops it with a whistle. Then the next train comes |
+| Carrom (v40, on `wip`) | pinch on the striker, slide sideways | takes it and slides it along the line |
+| | pull back, any direction, let go | a rubber band and a line show where it goes and how hard, the line helps a little. It stays where the pull began. A golden line means that the piece goes into the pocket. Letting go without a pull does nothing |
+| | (a piece in the pocket) | black 1, white 2, red queen 5 for whoever has the turn, and they go on. The striker in a pocket gives one piece back. 17 points win |
+| | (the robot's turn) | its finger flicks the striker. A lost board breaks its hand, the next one is better and has another colour. When it wins it shows its thumb and the next one is easier |
+| | the buttons robot, two people | against the robot / in turns from the same side |
 | Robo Haath | a hand held up | puts on a robot's glove: the parts fly in and lock on. It follows every finger, from both sides |
 | | a fist around the thing that floats there | holds and presses it: cracks, then it bursts. Opening the hand lets go, the cracks stay. An open hand that waits gets the thing by itself. A fist that the camera loses finishes what it holds |
 | | a fast swing, fist or open | breaks soft things at once, hard ones after two or three blows. Coal can only be pressed |
@@ -143,6 +149,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
     tracker's points lie 3 to 9 px beside the fingers. `fit` has the corrected points, widths, which side of every bone is seen, the arm, the
     colour of the skin and the light of the room. Not for games that need quick answers.
+  - `mirror(now, dt, true)` doesn't draw the late picture but returns it, for games with a board or a table **in front of the room**: draw the things, then `cutOut(silhouette())` (`outline.js`: the measured hand as thick lines, needs
+    `openOutline(await json("hand/naap.json"))` and `outline(worn, now, dt)`), then the picture inside `under()`. `lag` in `mirror.js` is `ptr` for the hand in the late picture: take that one for touching things, so that the finger is where one sees it. Carrom does all of it.
+  - `cord()` in `gl.js`: a line with smooth edges on every phone. `line()` has hard ones.
   - `own.js`: the player's own hand in front of a **painted world**. It keeps the picture the tracker looked at (`sentFrame` in `core.js`), cuts the hand out of exactly
     that one and moves it to where the hand is now. Wrong sightings are skipped, a dim room is made brighter, it remembers the wall behind the hand (so skin before a skin-coloured wall is still cut out right), `held` says which fingers go around a thing in the hand, `drawOwn(tint)` puts it into the light of the world, and a phone that is too
     weak gets `own.off` (then draw `demoHand`). Patang and Cricket use it.
@@ -162,7 +171,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`); `WHOLE` in `sajao.js` are the whole looks of Dulhan,
   `js/games/patang.js` (`STAGES`: how hard it is from how many points) with `kites.js` (twelve paper kites painted as dye masks, all drawn in one go, their light at each time of day, the strings and where
   two of them cross), `js/games/patthar.js` (the round as phases: count, read, fight, hurt; `LEVELS` how fast, `FIGHTS` what the things do as a function of time) with `haath.js` (**the robot's hand for every game against the robot**: `POSES`
-  in degrees, springs in the fingers, `burst` and coming together again), `js/games/rail.js` (the train as phases: come, ask, drop, go, curl, party, uncurl; `at(n)` where every wheel and wagon is, straight or in the ring; the model comes from `tools/jodo/rail.py`), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
+  in degrees, springs in the fingers, `burst` and coming together again), `js/games/rail.js` (the train as phases: come, ask, drop, go, curl, party, uncurl; `at(n)` where every wheel and wagon is, straight or in the ring; the model comes from `tools/jodo/rail.py`), `js/games/carrom.js` (the turns as phases: set, mine, roll, after, robot, end; `LEVELS` how well the robot plays) with `takhta.js` (the board without any picture: how pieces slide and knock, the line that shows the way, the little help while aiming, how the robot thinks; change it with `tools/carrom/tune.mjs`), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
   A game's pictures sit in one sheet `assets/khel/<game>.webp` (`sheet()` in `assets.js`, made by `tools/art/khel.sh`), so
   that everything is drawn in one go. Sizes are for a phone 412 px wide, times `U`.
 - `js/keyboard.js`, `js/robot.js`, `js/glass.js` (the breaking screen): the older modes, with `enter()`, `exit()`, `frame()`.
@@ -247,3 +256,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A fast fist jumped right over the melon between two pictures and hit nothing. What is hit by a hand is measured along its whole way since the last picture, and so is its speed (`things()` in `robo.js`).
 - How long a lost fist is waited for was worked out again on every picture, from what was left to do, so the end came nearer and nearer and the fist let go just before. Such a time is fixed once, when it begins.
 - Painted bands on a model vanished or got ragged edges in its light version, because the corners between two colours were taken away. Give such parts a higher number in `lows`. A thin sticker needs `o['sticker']=True`, or it gets a dark rim.
+- The hand in front of the carrom board was cut out of the live camera picture, and a fast hand dragged pieces of the curtain along. The camera is shown a moment late there and the hand is cut along its measured edges.
+- Pulling the striker back to one side dragged it along the line, because sliding and pulling were told apart only by how far down the hand was. Now it goes back to where the hand began to go down (`takes()` in `carrom.js`).
+- A striker that hits a piece straight into a pocket falls in after it. A test needs a shot from the side.

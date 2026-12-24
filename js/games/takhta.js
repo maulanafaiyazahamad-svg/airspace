@@ -87,7 +87,7 @@ export function play(L, x, y, a, v, h = 1 / 420) { const M = copy(L).filter((b) 
 
 /* ---------- from the player's seat ---------- */
 const F = 2.46744, CY = 0.37191, D = 230, S = Math.sin(PI / 3), C = 0.5;
-/** Where the picture of the board lies on the screen: left, top, width. The numbers above belong to that picture (tools/art/carrom.py prints them). */
+/** Where the picture of the board lies on the screen: left, top, width. The numbers above belong to that picture (tools/art/carrom/ prints them). */
 export const seat = { x: 0, y: 0, w: 412, tall: 0.817 };
 /** A place on the board (z cm above it) on the screen: [x, y, pixels per cm]. */
 export function eye(x, y, z = 0) { const k = (seat.w * F) / (D + y * C - z * S); return [seat.x + seat.w / 2 + x * k, seat.y + seat.w * CY - (y * S + z * C) * k, k]; }

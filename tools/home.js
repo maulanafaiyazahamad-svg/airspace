@@ -1,0 +1,3 @@
+const { serve, launch, room } = require("./lib.js");
+(async () => { const s = await serve(), b = await launch(room()), p = await (await b.newContext({ viewport: { width: 412, height: 1500 }, permissions: ["camera"] })).newPage(); p.on("pageerror", (e) => console.log("ERR", String(e).slice(0, 300))); await p.goto(s.url + "?u=1"); await p.waitForSelector("[data-go]"); await p.waitForTimeout(1200);
+  await p.evaluate((id) => document.querySelector(`[data-go=${id}]`).scrollIntoView({ block: "start" }), process.argv[3] || "nail"); await p.waitForTimeout(900); await p.screenshot({ path: process.argv[2] }); await b.close(); s.close(); })();
