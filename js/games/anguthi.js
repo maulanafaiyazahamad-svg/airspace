@@ -57,8 +57,8 @@ function lie(hand, dt) {
       let rho = Math.atan2(-uy * nx + ux * ny, -sp1 * (ux * nx + uy * ny) + cp1 * nz); if (f < 4) { const z = Math.abs(rho) > 1.571 ? Math.sign(rho) * Math.PI : 0, e = rho - z; rho = z + e * ease(0.05, 0.9, Math.abs(e)); }
       const c = Math.cos(rho), d = Math.sin(rho), Y = [ux * cp, -uy * cp, sp], Z = [-uy * d - sp * ux * c, -(ux * d - sp * uy * c), cp * c], Q = fromAxes(cross(Y, Z), Y, Z); F.Q[i] = F.Q[i] && F.on ? between(F.Q[i], Q, k) : Q; F.l[i] = long;
     }
-    // folded over the palm: the ring lies behind the rest of the finger. The thumb hides it as well when it lies over its root
-    let over = f < 4 && palm ? ease(0.35, -0.1, fit.face[3 + f * 3]) : 0; if (f < 4 && palm) { const o = placeOn(f, HOME[f], {}); for (const [a, b] of [[2, 3], [3, 4]]) { const A = P[a], B = P[b], x = B[0] - A[0], y = B[1] - A[1], t = clamp(((o.x - A[0]) * x + (o.y - A[1]) * y) / (x * x + y * y || 1), 0, 1); if (Math.hypot(o.x - A[0] - x * t, o.y - A[1] - y * t) < o.r * 1.5) over = 1; } }
+    // folded over the palm: the ring lies behind the rest of the finger, wherever that is seen over it. The thumb hides it as well
+    let over = f < 4 && palm ? ease(0.35, -0.1, fit.face[3 + f * 3]) : 0; if (f < 4 && palm) { const o = placeOn(f, HOME[f], {}); for (const [a, b, from] of [[2, 3, 0], [3, 4, 0], [g[1], g[2], 0.5], [g[2], g[3], 0]]) { const A = P[a], B = P[b], x = B[0] - A[0], y = B[1] - A[1], t = clamp(((o.x - A[0]) * x + (o.y - A[1]) * y) / (x * x + y * y || 1), from, 1); if (Math.hypot(o.x - A[0] - x * t, o.y - A[1] - y * t) < o.r * (a < 5 ? 1.5 : 0.9)) over = 1; } }
     // a finger that points away from the viewer has its ring behind the knuckle
     const far = -rotate(F.Q[f === 4 ? 1 : 0], [0, 1, 0])[2]; F.far = far > (F.far ? 0.7 : 0.8); if (F.far) over = 1;
     F.fold += (over - F.fold) * (F.on ? Math.min(1, dt * 14) : 1); F.on = true;
@@ -73,10 +73,10 @@ function ringAt(f, v, o) {
 /* ---------- putting on and taking off ---------- */
 export function openRings(template) { T = template; alive = true; list = []; first = true; fingers.forEach((f) => (f.on = false)); }
 export function closeRings() { alive = false; busy++; for (const m of new Set(list.map((r) => r.m))) dropModel(m); list = []; closeModels(); }
-export async function wearRings(n) {
+export async function wearRings(n, later = 0) {
   const turn = ++busy, s = SETS[n % SETS.length], m = await loadModel(s.file); if (!alive || turn !== busy) return dropModel(m);
-  let out = 0; for (const r of list) if (!r.off) r.off = 1 + out++ * 0.06; const wait = out ? 0.22 : 0.1;
-  s.on.forEach(([f, part, o], i) => list.push({ f, part, m, dye: o.dye || s.dye, at: o.at || 0, big: o.big || 1, live: o.live, stars: o.stars, t: -wait - i * 0.13, off: 0, rung: false, seed: i * 1.7 + n, life: null }));
+  let out = 0; for (const r of list) if (!r.off) r.off = 1 + out++ * 0.06; const wait = later + (out ? 0.22 : 0.1);
+  s.on.forEach(([f, part, o], i) => list.push({ set: n, f, part, m, dye: o.dye || s.dye, at: o.at || 0, big: o.big || 1, live: o.live, stars: o.stars, t: -wait - i * 0.13, off: 0, rung: false, seed: i * 1.7 + n, life: null }));
 }
 export const LAND = 0.62;                             // seconds a ring takes to slide on
 const HIDDEN = { x: 0, y: 0, r: 1, Q: null }, spot = { x: 0, y: 0, r: 1, Q: null }, stars = [];
@@ -86,7 +86,7 @@ export function drawRings(hand, now, dt) {
   for (const r of list) {
     if (hand.on) { r.t += dt; if (r.off) r.off += dt * 3.2; } const F = fingers[r.f], home = HOME[r.f]; if (!F.on || r.t < 0) continue;
     const u = Math.min(1, r.t / LAND), z = (1 - u) ** 3, gone = Math.max(0, r.off - 1), v = home + (3.95 - home) * z + gone * gone * 3.4; if (v > 4.05 || F.fold > 0.5) { if (r.life) r.life.lost = true; continue; }
-    ringAt(r.f, home, HIDDEN); const size = HIDDEN.r * 1.01 * r.big; ringAt(r.f, v, spot); const Q = spot.Q, up = rotate(Q, [0, 1, 0]), k = r.at * size * (1 - z), x = spot.x + up[0] * k, y = spot.y - up[1] * k, zz = up[2] * k, o = { x, y, z: zz, size, Q };
+    ringAt(r.f, home, HIDDEN); const size = HIDDEN.r * 1.01 * r.big; ringAt(r.f, v, spot); const Q = spot.Q, up = rotate(Q, [0, 1, 0]), k = r.at * size * (1 - z), x = spot.x + up[0] * k, y = spot.y - up[1] * k, zz = up[2] * k, o = { x, y, z: zz, size, Q }; r.now = [x, y, size, v];
     if (u >= 1 && !r.rung) { r.rung = true; if (hand.on) { sfx.ting?.(r.f); buzz(6); } }
     if (v < 3.2) things.push({ m: r.m, part: "f_" + r.part, x, y, z: zz, size: spot.r, Q, skin: true });
     if (r.live === "saanp") snake(r, o, things, tint, dt); else { things.push({ m: r.m, part: r.part, ...o, dye: r.dye, tint }); if (r.m.parts[r.part + "_g"]) things.push({ m: r.m, part: r.part + "_g", ...o, tint }); if (r.live === "titli") butterfly(r, o, things, tint, dt, speed); }
@@ -138,7 +138,9 @@ function snake(r, o, things, tint, dt) {
 
 /** On a drawn hand seen from the back, like nailsOn. */
 export function ringsOn(h, now, dt, a = 1) { h.pts.forEach((p, i) => { fit.pts[i][0] = p[0]; fit.pts[i][1] = p[1]; }); fit.k = h.k; fit.m = -1; fit.wide.fill(1); fit.face.fill(-1); fit.lamp = 1; const same = view.facing !== "user"; drawRings({ on: true, a, right: same, world: same ? h.world : h.world.map(([x, y, z]) => [-x, y, z]), vx: 0, vy: 0 }, now, dt); }
+/** For the pictures of the home screen: rings of several sets, [[set, its number in the set, finger], ...], and a butterfly in the air. */
+export async function mixRings(l) { list = []; for (const [n, i, f] of l) { const s = SETS[n], [, part, o] = s.on[i], m = list.find((r) => r.file === s.file)?.m || (await loadModel(s.file)); list.push({ file: s.file, f, part, m, dye: o.dye || s.dye, at: o.at || 0, big: o.big || 1, live: o.live, stars: o.stars, t: 9, off: 0, rung: true, seed: i * 1.7 + n, life: null }); } }
 /** For the tests: jump to a moment, make the butterfly fly, move the snake. */
 export const ringTime = (t) => { for (const r of list) if (!r.off) { r.t = t; r.rung = true; } };
 export const wake = (o) => { for (const r of list) if (r.life) Object.assign(r.life, o); };
-export const rings = () => ({ n: list.filter((r) => !r.off).length, all: list.length, parts: list.map((r) => r.part), hidden: fingers.map((f) => +f.fold.toFixed(2)), lean: fingers.map((f) => f.Q[0] && rotate(f.Q[0], [0, 1, 0]).map((v) => +v.toFixed(2))), up: fingers.map((f) => f.Q[0] && rotate(f.Q[0], [0, 0, 1]).map((v) => +v.toFixed(2))), fly: list.find((r) => r.live === "titli")?.life?.fly || 0, way: list.find((r) => r.live === "saanp")?.life?.way || 0 });
+export const rings = () => ({ set: list.find((r) => !r.off)?.set ?? -1, n: list.filter((r) => !r.off).length, all: list.length, parts: list.map((r) => r.part), places: list.map((r) => r.now && [r.f, ...r.now.map((v) => +v.toFixed(1))]), hidden: fingers.map((f) => +f.fold.toFixed(2)), lean: fingers.map((f) => f.Q[0] && rotate(f.Q[0], [0, 1, 0]).map((v) => +v.toFixed(2))), up: fingers.map((f) => f.Q[0] && rotate(f.Q[0], [0, 0, 1]).map((v) => +v.toFixed(2))), fly: list.find((r) => r.live === "titli")?.life?.fly || 0, way: list.find((r) => r.live === "saanp")?.life?.way || 0 });

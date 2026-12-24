@@ -123,7 +123,7 @@ let covers = 0;
 let list = [], pair = [];                                   // looks that are on: the last one is painted over the one before
 /** The looks for these numbers, loaded. */
 export async function loadLook(i) { const art = await loadDesign(LOOKS[i].id); gpu(); return { ...LOOKS[i], art }; }        // the program is made here and not in the first picture with a hand
-export function putOn(look) { list = [...list.slice(-1), { look, t: 0 }]; }
+export function putOn(look) { if (list.length > 1) dropDesign(list[0].look.art); list = [...list.slice(-1), { look, t: 0 }]; }
 export function ageNails(dt) { step = dt; for (const q of list) q.t += dt; if (list.length > 1 && list[1].t > 1.5) { dropDesign(list[0].look.art); list = list.slice(1); } }
 export function closeNails() { for (const q of list) dropDesign(q.look.art); list = []; if (vao) { const gl = stage.gl; gl.deleteVertexArray(vao); gl.deleteBuffer(live); vao = null; } }
 export function paintNails(hand) {

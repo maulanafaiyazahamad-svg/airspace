@@ -25,7 +25,7 @@ const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; un
 vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; if(bend.w!=0.){ float t=a.x*bend.w, r=1./bend.w-a.y; a.xy=vec2(r*sin(t),1./bend.w-r*cos(t)); } return a; }
 vec3 place(){ vec3 q=Q*bent()*at.w; return vec3(at.x+q.x,at.y-q.y,at.z+q.z); } vec3 shadowAt(vec3 w){ return sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w; }`;
 const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
-void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_, e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=Q*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
+void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.) C.r=a.y; vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=Q*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
   E=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;
 const NONE = HEAD + `void main(){}`;
@@ -37,7 +37,7 @@ void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; floa
   if(ghost.a>0.){ float g=(.10+.90*pow(1.-nv,1.7))*ghost.a; o=vec4(ghost.rgb*g,g*.35); return; }
   vec3 r=reflect(-v,n), c=C.rgb; float metal=C.a, rough=K.x, coat=K.y, open=ao*ao, so=clamp(ao*1.7-.35+.25*nv,0.,1.), nl=dot(n,L), sun=1., thin=length(fwidth(n));
   if(dark>0. && nl>0.){ vec3 q=vec3(S.xy+n.xy*0.,S.z-.0035-.004*(1.-nl)); sun=texture(sh,q+vec3(px,px*.4,0.))+texture(sh,q+vec3(-px*.4,px,0.))+texture(sh,q+vec3(-px,-px*.4,0.))+texture(sh,q+vec3(px*.4,-px,0.)); sun=mix(1.,sun*.25,dark*smoothstep(.0,.22,nl)); }
-  if(metal<0.){ float s=clamp((1.-ao)*1.05,0.,.40); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.28))*smoothstep(.10,.60,nv)*al); return; }
+  if(metal<0.){ float s=clamp((1.-ao)*1.05,0.,.40); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.30*(1.-smoothstep(1.1,2.1,abs(c.r)))))*smoothstep(.10,.60,nv)*al); return; }      // the shadow of a high stone would lie far away on the finger, like a stain
   float key=max(nl,0.)*sun, fill=max(dot(n,vec3(.80,.18,.57)),0.), back=max(dot(n,vec3(.25,.45,-.86)),0.);
   vec3 lit=mix(vec3(.10,.088,.08),vec3(.30,.345,.42),n.y*.5+.5)*mix(.25,1.,ao)+vec3(2.25,2.12,1.92)*key*mix(open,1.,.4)+(vec3(.42,.47,.55)*fill+vec3(.5,.55,.62)*back)*open;
   float lod=coat>.5 ? .4 : rough*5.5; lod=max(lod,min(5.,thin*7.)); vec3 m=around(r,lod); if(room>0.){ vec2 u=r.xy*vec2(.38,-.38)+.5; vec3 h=textureLod(cam,u,1.5+rough*3.).rgb; h*=h; m=m*(1.-.35*room)+h*room*(.35+.4*max(-r.z,0.)); }

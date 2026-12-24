@@ -71,7 +71,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Mehndi | a hand held up, inside or back | a design grows on it from the wrist to the fingertips (5 s), dries, crumbles off and leaves its colour. Both sides have their own. It sticks to the hand however that turns |
 | Chudi | an arm held up / shaken | bangles come over the hand and slide along the arm with its slope / they jingle |
 | Nail | a hand seen from its back, a turned or folded finger too | wears a look on its nails. From the inside only the ends show beyond the fingertips. A new look runs over the old one like polish |
-| Mehndi, Chudi, Nail | the buttons: flower, dot, rings, a fingertip | next design / real henna, gold, white / next set of bangles / next look for the nails. In the air only a pointing finger presses them, because an open hand is always about. All of it can be worn together |
+| Anguthi | a hand seen from its back, turned or bent too | rings slide on over the fingertips, one finger after the other, and stay on the lowest bones. Stones flash when the hand turns. The butterfly opens its wings and flies a round now and then, or when the hand shakes. The snake crawls once around the finger. From the inside only the bands are seen, a fist hides them |
+| Dulhan | a hand held up | everything at once in colours that go together: henna grows, bangles come, then rings, then nails. The button with the hand brings the next of five whole looks, the others still change one part |
+| Dulhan, Mehndi, Chudi, Nail, Anguthi | the buttons: flower, dot, rings, a fingertip, a ring with a stone, a hand | next design / real henna, gold, white / next set of bangles / next look for the nails / next set of rings / next whole look. In the air only a pointing finger presses them, because an open hand is always about. All of it can be worn together |
 | Jodo | pinch or fist on a floating piece, carry it | its places glow, the thing turns so that one can be seen, near it the piece snaps in. Let go elsewhere it floats back |
 | | pinch or fist on the thing itself, move sideways | turns it round |
 | | the finished car / helicopter | drives / flies after the finger. Without a hand it goes its own way and leaves, then the next thing comes |
@@ -115,7 +117,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 - `js/core.js`: camera, light meter and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
   watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly.
 - `js/engine/`: what the games share.
-  - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `grip()` says where a held
+  - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `fx`, `fy` is the speed of something let go, never faster than the hand was really seen to move (`pace()`). `grip()` says where a held
     thing belongs, `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
     `ptr.palm` which side of the hand is seen. The colour of the player's hand is measured here while it is still.
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
@@ -126,7 +128,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
   - `model.js`: things made of many parts (`assets/jodo/*.bin`, made in `tools/jodo/`, a light version `_s.bin` for weak phones). `loadModel`, then `models(list)` draws all parts
     in one go with depth, light, shadow on a floor, glass, glow, see-through "ghosts" and a band of light. `bend` curls a flat part like paper (three numbers) or lays it on a circle (a fourth one: the train and its track). `casts: false` gets shadows and throws none. It has its own picture with smooth edges and lays it over the stage. `lens.far` is the distance of the eye,
-    turnings are quaternions (`about`, `after`, `facing`). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
+    turnings are quaternions (`about`, `after`, `facing`). `skin: true` is the unseen finger inside a ring: it hides what is behind it and carries the shadow. `silver` and `gilt` are metals for jewellery (`steel` and `gold` mirror a dark room and look black on something small).
+  - `gems.js`: cut stones. The light is followed through the real sides of the stone, split into colours. Loaded by itself when a model has stones (`gems` in its file). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
   - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
     which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
@@ -146,8 +149,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   `js/games/jodo.js` (the building) with `vahan.js` (`THINGS`: parts, places, order, colours, words; and what every finished thing does. **A new thing to build** is a model from `tools/jodo/`, one entry there and one
   icon in `jodo.js`), `js/games/gubbare.js` with `balloon.js` (shape, colours and thread, also used by the ball game) and `glyphs.js` (letters as neon, also used by Likho),
   `js/games/sajao.js` with `mehndi.js` (a net over the hand that carries the design, shaders for wet, dry and gold henna) `chudi.js` (bangles
-  as rings in space, the sets, how they slide) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
-  in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`),
+  as rings in space, the sets, how they slide), `anguthi.js` (rings: `SETS` says which ring sits on which finger, `lie()` how every finger bone lies in space, the butterfly, the snake; loaded only when wanted) and `nakhun.js` (nails: a piece of a tube around the last finger bone, worked out for every pixel, the looks
+  in `LOOKS`, their pictures `assets/khel/n_*.webp` from `tools/nakhun`); `WHOLE` in `sajao.js` are the whole looks of Dulhan,
   `js/games/patang.js` (`STAGES`: how hard it is from how many points) with `kites.js` (twelve paper kites painted as dye masks, all drawn in one go, their light at each time of day, the strings and where
   two of them cross), `js/games/patthar.js` (the round as phases: count, read, fight, hurt; `LEVELS` how fast, `FIGHTS` what the things do as a function of time) with `haath.js` (**the robot's hand for every game against the robot**: `POSES`
   in degrees, springs in the fingers, `burst` and coming together again), `js/games/rail.js` (the train as phases: come, ask, drop, go, curl, party, uncurl; `at(n)` where every wheel and wagon is, straight or in the ring; the model comes from `tools/jodo/rail.py`), `js/games/cricket.js` (everything in metres, the view has the same numbers as the painted ground in `tools/art/maidan.py`).
@@ -228,3 +231,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - The light version of a model was made by one number for all parts. The rails lost their joints and the ring got corners, the wheels kept more than anyone can see. Look at what one picture draws, not at the size of the file (`lows` and `keep` in `kit3d.py`).
 - Some tests failed now and then, and it was called bad luck for weeks. The scripted hand changed its shape within a millisecond, that was taken for a speed of thousands of pixels, and the grab landed
   outside the screen. A new shape is no movement now (`jump` in `inject()`). When a test fails sometimes, write down every picture around that moment and look for the reason.
+- Throws missed the basket although they were aimed well: the speed was taken from the places guessed ahead of the hand, up to three times too fast. It comes from real sightings now (`pace()` in `pointer.js`).
+- The shadow of a high stone fell far away on a finger that lay sideways and looked like a stain. It fades with the distance from the ring.
+- A test asked "are the new rings on?" before they were loaded, and the old ones answered. Ask for the thing itself (`rings().set`), not for the number of the button.
+- Lines drawn with `stroke` in an icon also go around what is filled, because the buttons set a line width. A hole in a filled shape needs `stroke="none"`.
