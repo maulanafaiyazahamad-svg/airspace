@@ -10,7 +10,7 @@
 // Now and then the tracker is wrong about a fast hand. Then the bones lie on the wall and don't have the colour of skin;
 // the graphics chip sees that by itself and shows the picture before.
 import { hand, video, light, sentFrame } from "../core.js";
-import { stage, program, HEAD, FULL, flush, forget, viewUniform, surface, dropSurface, into, cameraTexture, cameraMap } from "./gl.js";
+import { stage, program, HEAD, FULL, flush, forget, warm, viewUniform, surface, dropSurface, into, cameraTexture, cameraMap } from "./gl.js";
 import { ptr, BONES, skinTone } from "./pointer.js";
 import { quality } from "./quality.js";
 
@@ -35,7 +35,12 @@ function sighting(type) {
   let s = shots.find((q) => q.wait && Math.abs(q.at - hand.detT) < 1.5); if (!s) s = keep(hand.detT); if (!s || !s.w) return;                // the scripted hand of the tests sends no pictures
   for (const q of shots) if (q.at <= s.at) q.wait = false; for (let i = 0; i < N; i++) { s.flat[i * 2] = s.p[i][0] = hand.raw[i][0]; s.flat[i * 2 + 1] = s.p[i][1] = hand.raw[i][1]; } s.raw = true; known = [s, ...known.filter((q) => q !== s)].slice(0, SHOWN);
 }
-export function openOwn() { closeOwn(); P = programs(); vao = stage.gl.createVertexArray(); sentFrame.add(keep); off = hand.on(sighting); own.on = false; own.a = 0; }
+export function openOwn() { closeOwn(); P = programs(); vao = stage.gl.createVertexArray(); warm(rehearse); sentFrame.add(keep); off = hand.on(sighting); own.on = false; own.a = 0; }
+/** A hand far beside the screen, from a black picture. */
+function rehearse() {
+  const gl = stage.gl, s = newShot(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(4)); s.w = s.h = 1; s.p.forEach((q, i) => { q[0] = -900 + (i % 4) * 9; q[1] = -900 + i * 4; });
+  known = [s]; own.on = true; own.a = 1; drawOwn(); own.on = false; own.a = 0; known = []; s.w = 0; wall?.forEach(dropSurface); wall = null;
+}
 export function closeOwn() {
   sentFrame.delete(keep); off?.(); off = null; known = []; own.on = false; const gl = stage.gl; if (wall) { wall.forEach(dropSurface); wall = null; } for (const s of shots) { gl.deleteTexture(s.t); dropSurface(s.D); dropSurface(s.F); dropSurface(s.B); } shots = []; if (vao) gl.deleteVertexArray(vao); vao = null; if (P) for (const k in P) gl.deleteProgram(P[k].p); P = null;
 }

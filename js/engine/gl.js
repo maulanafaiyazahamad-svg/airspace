@@ -189,6 +189,9 @@ export function end() { flush(); }
 /** The uniform every own shader needs to turn screen points into WebGL's. */
 export function viewUniform(loc) { const vw = target ? target.vw : W, vh = target ? target.vh : H, f = target ? 1 : -1; gl.uniform4f(loc, 2 / vw, (2 * f) / vh, -1, -f); }
 export function forget() { bound = null; tex = null; }
+/** A chip gets a program ready only when something is drawn with it for the first time. On a weak phone that stops the picture for up to a second, and always just when the hand comes up.
+ *  So what is needed later is drawn once while a game loads: draw() draws as usual, and the next picture wipes it away. */
+export function warm(draw) { flush(); try { draw(); flush(); } catch (e) { console.warn(e); } into(null); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); forget(); }
 
 /* ---------- pictures to draw into ---------- */
 export function surface(w, h, vw = W, vh = H) {

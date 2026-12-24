@@ -2,7 +2,7 @@
 // outline.js knows the shape of the hand, but from a picture that is a little older, so while the hand moves its outline lies some pixels beside it. Here the graphics chip looks once more, in the very picture that is
 // shown: across both sides of every bone and around every fingertip, where does the colour change from that of the skin to that of the wall? A side is looked at as a whole, so a pattern on the wall can't fool one place of it.
 // From all fingers together comes how far the whole hand has moved; that counts for the palm, and for a finger in front of something of its own colour. The outline keeps its smooth shape, it is only laid where the hand is.
-import { stage, program, HEAD, FULL, surface, into, forget, cameraPicture, viewUniform, cutOut } from "./gl.js";
+import { stage, program, HEAD, FULL, surface, into, forget, warm, pic, cameraPicture, viewUniform, cutOut } from "./gl.js";
 import { silhouette } from "./outline.js";
 
 const LINES = 32, AROUND = 30; let P = null, broken = false; const A = new Float32Array(LINES * 4), B = new Float32Array(LINES * 3);
@@ -44,13 +44,17 @@ function programs() {
   return { see, agree, cut, one: surface(2, LINES), two: surface(1, LINES) };
 }
 /** Builds the programs while a game is loading, so that nothing stops when the hand comes in front of something for the first time. */
-export function openEdge() { if (!P && !broken) try { P = programs(); } catch (e) { broken = true; console.warn(e); } }
+export function openEdge() { if (P || broken) return; try { P = programs(); } catch (e) { broken = true; console.warn(e); return; } A.fill(0); B.fill(0); warm(() => cut(pic.white.t, 0, 0, 0, 0, 1)); }
+/** The first n lines of A and B, laid along the edges of the camera's picture t, are taken out of what is on the screen. */
+function cut(t, sx, sy, ox, oy, n) {
+  const gl = stage.gl, use = (p, t) => { gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform4fv(p.u.a, A); gl.uniform3fv(p.u.r, B); };
+  gl.disable(gl.BLEND); gl.bindVertexArray(null); into(P.one); use(P.see, t); gl.uniform4f(P.see.u.cam, sx, sy, ox, oy); gl.drawArrays(gl.TRIANGLES, 0, 3); into(P.two); use(P.agree, P.one.t); gl.drawArrays(gl.TRIANGLES, 0, 3); into(null);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); use(P.cut, P.two.t); viewUniform(P.cut.u.view); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, AROUND * 2 + 2, n); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); forget();
+}
 /** Takes the player's hand out of everything drawn on the screen so far, so that the camera's picture shows there: the hand is in front of it. What still belongs behind goes under().
  *  Needs mirror() and outline() in every frame. A chip that can't build the programs gets the measured outline as it is. */
 export function cutHand() {
-  const all = silhouette(), gl = stage.gl; if (!all.length) return; openEdge(); const cam = P ? cameraPicture() : null; if (!cam) { cutOut(all); return; }
+  const all = silhouette(); if (!all.length) return; openEdge(); const cam = P ? cameraPicture() : null; if (!cam) { cutOut(all); return; }
   const n = Math.min(LINES, all.length); B.fill(0); for (let i = 0; i < n; i++) { const b = all[i]; A.set([b[0], b[1], b[2], b[3]], i * 4); B.set([b[4], b[5], b[6] || 0], i * 3); }
-  const use = (p, t) => { gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform4fv(p.u.a, A); gl.uniform3fv(p.u.r, B); };
-  gl.disable(gl.BLEND); gl.bindVertexArray(null); into(P.one); use(P.see, cam.t); gl.uniform4f(P.see.u.cam, cam.sx, cam.sy, cam.ox, cam.oy); gl.drawArrays(gl.TRIANGLES, 0, 3); into(P.two); use(P.agree, P.one.t); gl.drawArrays(gl.TRIANGLES, 0, 3); into(null);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); use(P.cut, P.two.t); viewUniform(P.cut.u.view); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, AROUND * 2 + 2, n); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); forget();
+  cut(cam.t, cam.sx, cam.sy, cam.ox, cam.oy, n);
 }

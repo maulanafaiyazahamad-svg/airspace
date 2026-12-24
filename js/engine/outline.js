@@ -4,7 +4,7 @@
 // chip reads, and the answer is collected a moment later, so nothing has to wait for it.
 import { light } from "../core.js";
 import { quality } from "./quality.js";
-import { stage, program, HEAD, FULL, surface, dropSurface, into, forget, cameraPicture } from "./gl.js";
+import { stage, program, HEAD, FULL, surface, dropSurface, into, forget, warm, pic, cameraPicture } from "./gl.js";
 
 const N = 64, R = 10, TIPS = R * 5, ARMS = TIPS + 5, ROWS = ARMS + 5, N21 = 21;          // points on a line; lines: 10 across every finger, 1 beyond every tip, 5 across the arm
 let T = null, prog = null, buf = null, pbo = null, bytes = null, sync = 0, asked = null, age = 0;
@@ -30,11 +30,18 @@ const fresh = () => {
 /** The curve through three places (root, half way, tip). */
 const curve = (d, u) => d[0] * (1 - u) * (1 - 2 * u) + d[1] * 4 * u * (1 - u) + d[2] * u * (2 * u - 1);
 /** template = haath.json with the places to look at. */
-export function openOutline(template) { T = template; fresh(); fit.on = false; }
+export function openOutline(template) { T = template; fresh(); fit.on = false; warm(() => scan(pic.white.t, 0, 0, 0, 0)); }
 export function closeOutline() { todo = null; const gl = stage.gl; if (sync) gl.deleteSync(sync); sync = 0; asked = null; dropSurface(buf); buf = null; if (pbo) gl.deleteBuffer(pbo); pbo = null; fit.on = false; }
 
 /* ---------- reading ---------- */
 const L = new Float32Array(ROWS * 4);
+/** Copies the places L of the camera's picture t into a small one. */
+function scan(t, sx, sy, ox, oy) {
+  const gl = stage.gl; prog ||= program(FULL, HEAD + `uniform vec4 l[${ROWS}], cam; uniform sampler2D s; out vec4 o;
+    void main(){ vec4 q=l[int(gl_FragCoord.y)]; vec2 p=q.xy+q.zw*(gl_FragCoord.x/${N / 2}.-1.), a=normalize(vec2(-q.w,q.z))*1.2, m=p*cam.xy+cam.zw; vec3 c=vec3(0.); for(int i=-2;i<=2;i++) c+=textureLod(s,(p+a*float(i))*cam.xy+cam.zw,0.).rgb; o=vec4(c*.2,m.x>.004&&m.x<.996&&m.y>.004&&m.y<.996?1.:0.); }`);
+  buf ||= surface(N, ROWS); if (!pbo) { pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, N * ROWS * 4, gl.STREAM_READ); bytes = new Uint8Array(N * ROWS * 4); }
+  into(buf); gl.disable(gl.BLEND); gl.useProgram(prog.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform4fv(prog.u.l, L); gl.uniform4f(prog.u.cam, sx, sy, ox, oy); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.BLEND);
+}
 function ask(P, now) {
   const c = cameraPicture(); if (!c) return; const gl = stage.gl, k = fit.k, Q = fit.pts, rows = [];
   const put = (i, x, y, dx, dy, half, info) => { L[i * 4] = x; L[i * 4 + 1] = y; L[i * 4 + 2] = dx * half; L[i * 4 + 3] = dy * half; rows[i] = { half, ...info }; };
@@ -44,10 +51,7 @@ function ask(P, now) {
   });
   const g = fit.arm, nx = fit.m * -g.dy, ny = fit.m * g.dx;              // on the template the arm goes down and its right side is the right
   arms.forEach((s, j) => put(ARMS + j, g.x + g.dx * s.d * k, g.y + g.dy * s.d * k, -nx, -ny, s.h * k * 1.9, {}));
-  prog ||= program(FULL, HEAD + `uniform vec4 l[${ROWS}], cam; uniform sampler2D s; out vec4 o;
-    void main(){ vec4 q=l[int(gl_FragCoord.y)]; vec2 p=q.xy+q.zw*(gl_FragCoord.x/${N / 2}.-1.), a=normalize(vec2(-q.w,q.z))*1.2, m=p*cam.xy+cam.zw; vec3 c=vec3(0.); for(int i=-2;i<=2;i++) c+=textureLod(s,(p+a*float(i))*cam.xy+cam.zw,0.).rgb; o=vec4(c*.2,m.x>.004&&m.x<.996&&m.y>.004&&m.y<.996?1.:0.); }`);
-  buf ||= surface(N, ROWS); if (!pbo) { pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, N * ROWS * 4, gl.STREAM_READ); bytes = new Uint8Array(N * ROWS * 4); }
-  into(buf); gl.disable(gl.BLEND); gl.useProgram(prog.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.uniform4fv(prog.u.l, L); gl.uniform4f(prog.u.cam, c.sx, c.sy, c.ox, c.oy); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.BLEND);
+  scan(c.t, c.sx, c.sy, c.ox, c.oy);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.readPixels(0, 0, N, ROWS, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); into(null); forget(); asked = { rows, k, now };
 }
 function collect() {

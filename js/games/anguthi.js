@@ -55,13 +55,13 @@ function lie(hand, dt) {
       const long = l / Math.hypot(T.p[q][0] - T.p[p][0], T.p[q][1] - T.p[p][1]) / fit.k, most = Math.acos(Math.min(1, long * 0.97)) + 0.1, sp0 = -ax[2], lean = Math.sign(sp0) * Math.min(Math.abs(Math.asin(clamp(sp0, -1, 1))), most), sp = Math.sin(lean), cp = Math.max(0.05, Math.cos(lean));
       const wx = mx * ax[0], wy = ax[1], wl = Math.hypot(wx, wy) || 1, co = (wx * ux + wy * uy) / wl, si = (wx * uy - wy * ux) / wl, nx = mx * no[0] * co - no[1] * si, ny = mx * no[0] * si + no[1] * co, nz = -no[2], sp1 = clamp(sp0, -0.998, 0.998), cp1 = Math.sqrt(1 - sp1 * sp1);
       let rho = Math.atan2(-uy * nx + ux * ny, -sp1 * (ux * nx + uy * ny) + cp1 * nz); if (f < 4) { const z = Math.abs(rho) > 1.571 ? Math.sign(rho) * Math.PI : 0, e = rho - z; rho = z + e * ease(0.05, 0.9, Math.abs(e)); }
-      const c = Math.cos(rho), d = Math.sin(rho), Y = [ux * cp, -uy * cp, sp], Z = [-uy * d - sp * ux * c, -(ux * d - sp * uy * c), cp * c], Q = fromAxes(cross(Y, Z), Y, Z); F.Q[i] = F.Q[i] && F.on ? between(F.Q[i], Q, k) : Q; F.l[i] = long;
+      const c = Math.cos(rho), d = Math.sin(rho), Y = [ux * cp, -uy * cp, sp], Z = [-uy * d - sp * ux * c, -(ux * d - sp * uy * c), cp * c], Q = fromAxes(cross(Y, Z), Y, Z); F.Q[i] = F.Q[i] && F.on ? between(F.Q[i], Q, k) : Q; F.l[i] = long; if (i === (f === 4 ? 1 : 0)) F.away = -sp;
     }
     // folded over the palm: the ring lies behind the rest of the finger, wherever that is seen over it. The thumb hides it as well
     let over = f < 4 && palm ? ease(0.35, -0.1, fit.face[3 + f * 3]) : 0; if (f < 4 && palm) { const o = placeOn(f, HOME[f], {}); for (const [a, b, from] of [[2, 3, 0], [3, 4, 0], [g[1], g[2], 0.5], [g[2], g[3], 0]]) { const A = P[a], B = P[b], x = B[0] - A[0], y = B[1] - A[1], t = clamp(((o.x - A[0]) * x + (o.y - A[1]) * y) / (x * x + y * y || 1), from, 1); if (Math.hypot(o.x - A[0] - x * t, o.y - A[1] - y * t) < o.r * (a < 5 ? 1.5 : 0.9)) over = 1; } }
-    // a finger that points away from the viewer has its ring behind the knuckle
-    const far = -rotate(F.Q[f === 4 ? 1 : 0], [0, 1, 0])[2]; F.far = far > (F.far ? 0.7 : 0.8); if (F.far) over = 1;
-    F.fold += (over - F.fold) * (F.on ? Math.min(1, dt * 14) : 1); F.on = true;
+    // a finger that points away from the viewer has its ring behind the knuckle. It is asked before anything is smoothed, or the rings would stand on a closed fist for a moment
+    F.far = F.away > (F.far ? 0.68 : 0.78); if (F.far) over = 1;
+    F.fold += (over - F.fold) * (F.on ? Math.min(1, dt * (over > F.fold ? 45 : 14)) : 1); F.on = true;
   }
   first = false;
 }
@@ -88,8 +88,8 @@ export function drawRings(hand, now, dt) {
     const u = Math.min(1, r.t / LAND), z = (1 - u) ** 3, gone = Math.max(0, r.off - 1), v = home + (3.95 - home) * z + gone * gone * 3.4; if (v > 4.05 || F.fold > 0.5) { if (r.life) r.life.lost = true; continue; }
     ringAt(r.f, home, HIDDEN); const size = HIDDEN.r * 1.01 * r.big; ringAt(r.f, v, spot); const Q = spot.Q, up = rotate(Q, [0, 1, 0]), k = r.at * size * (1 - z), x = spot.x + up[0] * k, y = spot.y - up[1] * k, zz = up[2] * k, o = { x, y, z: zz, size, Q }; r.now = [x, y, size, v];
     if (u >= 1 && !r.rung) { r.rung = true; if (hand.on) { sfx.ting?.(r.f); buzz(6); } }
-    if (v < 3.2) things.push({ m: r.m, part: "f_" + r.part, x, y, z: zz, size: spot.r, Q, skin: true });
-    if (r.live === "saanp") snake(r, o, things, tint, dt); else { things.push({ m: r.m, part: r.part, ...o, dye: r.dye, tint }); if (r.m.parts[r.part + "_g"]) things.push({ m: r.m, part: r.part + "_g", ...o, tint }); if (r.live === "titli") butterfly(r, o, things, tint, dt, speed); }
+    const skin = v < 3.2 && { m: r.m, part: "f_" + r.part, x, y, z: zz, size: spot.r, Q, skin: true }; if (skin) things.push(skin);
+    if (r.live === "saanp") snake(r, o, things, tint, dt, skin); else { things.push({ m: r.m, part: r.part, ...o, dye: r.dye, tint }); if (r.m.parts[r.part + "_g"]) things.push({ m: r.m, part: r.part + "_g", ...o, tint }); if (r.live === "titli") butterfly(r, o, things, tint, dt, speed); }
     if (r.stars && u >= 1) flash(r, o);
   }
   models(things, now, { alpha: hand.a ?? 1 });
@@ -127,12 +127,13 @@ function butterfly(r, o, things, tint, dt, speed) {
 }
 
 /* ---------- the snake: turned and moved along like a screw, its body follows its own path around the finger ---------- */
-function snake(r, o, things, tint, dt) {
+function snake(r, o, things, tint, dt, skin) {
   const s = (r.life ||= { t: 0, way: 0, to: 0, from: 0, p: 1, wait: 3.2, lick: 0, next: 1.6 }), P = r.m.points, pitch = P.pitch[0]; s.t += dt;
   if (s.p < 1) { s.p = Math.min(1, s.p + dt / (s.to ? 3.1 : 3.6)); const e = s.p; s.way = s.from + (s.to - s.from) * (e * e * (3 - 2 * e)); if (s.p >= 1) s.wait = 3.5 + Math.random() * 3; } else if (r.t > LAND + 0.6 && (s.wait -= dt) < 0) { s.from = s.way; s.to = s.to ? 0 : 1; s.p = 0; }
   if ((s.next -= dt) < 0) { s.lick = 0.42; s.next = 1.8 + Math.random() * 3; } s.lick = Math.max(0, s.lick - dt);
   const move = (s.way - 0.5) * pitch, Q = after(o.Q, about(0, 1, 0, s.way * 6.2832)), put = (v, part, q, k = 1) => { const g = rotate(Q, [v[0], v[1] + move, v[2]]); things.push({ m: r.m, part, x: o.x + g[0] * o.size, y: o.y - g[1] * o.size, z: o.z + g[2] * o.size, size: o.size * k, Q: q, dye: r.dye, tint }); };
-  put([0, 0, 0], "saanp", Q); const d = P.rukh, e = P.sar, z0 = unit([e[0], 0, e[2]]), Z = unit(mix(z0, 1, d, -dot(z0, d))), H = fromAxes(cross(d, Z), d, Z), look = after(H, after(about(0, 0, 1, 0.34 * Math.sin(s.t * 0.9) + 0.12 * Math.sin(s.t * 2.3)), about(1, 0, 0, 0.1 + 0.09 * Math.sin(s.t * 1.4)))), q = after(Q, look);
+  put([0, 0, 0], "saanp", Q); if (skin) { const b = things[things.length - 1]; Object.assign(skin, { x: b.x, y: b.y, z: b.z, Q }); }          // the dark places on the finger belong to the coils and go with them
+  const d = P.rukh, e = P.sar, z0 = unit([e[0], 0, e[2]]), Z = unit(mix(z0, 1, d, -dot(z0, d))), H = fromAxes(cross(d, Z), d, Z), look = after(H, after(about(0, 0, 1, 0.34 * Math.sin(s.t * 0.9) + 0.12 * Math.sin(s.t * 2.3)), about(1, 0, 0, 0.1 + 0.09 * Math.sin(s.t * 1.4)))), q = after(Q, look);
   put(e, "fan", q); if (s.lick > 0) put(e, "jeebh", after(q, about(1, 0, 0, 0.2 * Math.sin(s.t * 60))));
 }
 

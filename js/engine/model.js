@@ -28,7 +28,7 @@ const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; un
 vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; if(bend.w!=0.){ float t=a.x*bend.w, r=1./bend.w-a.y; a.xy=vec2(r*sin(t),1./bend.w-r*cos(t)); } return a; }
 vec3 place(){ vec3 q=Q*bent()*at.w; return vec3(at.x+q.x,at.y-q.y,at.z+q.z); } vec3 shadowAt(vec3 w){ return sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w; }`;
 const vertex = (grain) => HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform mat3 R; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao; ${grain ? "centroid out vec3 O;" : ""}
-void main(){ ${grain ? "O=p*half_;" : ""} int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.) C.r=a.y; vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=R*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
+void main(){ ${grain ? "O=p*half_;" : ""} int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.){ C.r=a.y; C.g=at.w/around_.w*.16; } vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=R*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
   E=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
 // Stone, fruit and the like, worked out from the place on the thing (O): a = coarse grain, b = fine grain, G = how the surface leans because of it
 const NOISE = `centroid in vec3 O; uniform mat3 R; uniform vec4 heat;
@@ -56,7 +56,8 @@ vec3 around(vec3 d, float l){ vec3 c=textureLod(sky,d,l).rgb; return c*c*8.; }
 void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; float nv=clamp(dot(n,v),.0,1.), f=1.-nv; f=f*f*f*f*f;
   if(ghost.a>0.){ float g=(.10+.90*pow(1.-nv,1.7))*ghost.a; o=vec4(ghost.rgb*g,g*.35); return; }
   vec3 c=C.rgb; float metal=C.a, rough=K.x, coat=K.y; ${grain ? GRAIN : ""} vec3 r=reflect(-v,n); float open=ao*ao, so=clamp(ao*1.7-.35+.25*nv,0.,1.), nl=dot(n,L), sun=1., thin=length(fwidth(n));
-  if(dark>0. && nl>0.){ vec3 q=vec3(S.xy+n.xy*0.,S.z-.0035-.004*(1.-nl)); sun=texture(sh,q+vec3(px,px*.4,0.))+texture(sh,q+vec3(-px*.4,px,0.))+texture(sh,q+vec3(-px,-px*.4,0.))+texture(sh,q+vec3(px*.4,-px,0.)); sun=mix(1.,sun*.25,dark*smoothstep(.0,.22,nl)); }
+  if(dark>0. && nl>0.){ vec3 q=vec3(S.xy+n.xy*0.,S.z-.0035-.004*(1.-nl)); if(metal<0.){ sun=0.; for(int i=0;i<9;i++){ float t=float(i)*2.4, w=c.g*sqrt(float(i)*.111+.055); sun+=texture(sh,q+vec3(cos(t)*w,sin(t)*w,0.)); } sun*=.1111; }
+    else sun=(texture(sh,q+vec3(px,px*.4,0.))+texture(sh,q+vec3(-px*.4,px,0.))+texture(sh,q+vec3(-px,-px*.4,0.))+texture(sh,q+vec3(px*.4,-px,0.)))*.25; sun=mix(1.,sun,dark*smoothstep(.0,.22,nl)); }
   if(metal<0.){ float s=clamp((1.-ao)*1.05,0.,.40); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.30*(1.-smoothstep(1.1,2.1,abs(c.r)))))*smoothstep(.10,.60,nv)*al); return; }      // the shadow of a high stone would lie far away on the finger, like a stain
   float key=max(nl,0.)*sun, fill=max(dot(n,vec3(.80,.18,.57)),0.), back=max(dot(n,vec3(.25,.45,-.86)),0.);
   vec3 lit=mix(vec3(.10,.088,.08),vec3(.30,.345,.42),n.y*.5+.5)*mix(.25,1.,ao)+vec3(2.25,2.12,1.92)*key*mix(open,1.,.4)+(vec3(.42,.47,.55)*fill+vec3(.5,.55,.62)*back)*open;

@@ -98,6 +98,8 @@ export function follow(hand, dt) {
 /* ---------- colours: the two paints, the lamps, how strong they shine, the pistons ---------- */
 const colour = (paint, paint2, lamp, shine, gold = 0xb9bec6) => ({ dye: { paint, paint2, lamp, gold }, off: { paint, paint2, lamp: 0x141416, gold }, lamp, shine });
 export const COLOURS = [colour(0xf0a500, 0x1d1e21, 0xff2606, 2.6), colour(0x1b1d21, 0x2c2f35, 0xff1408, 4, 0xc9482c), colour(0xe6eaf0, 0x272b33, 0x1a8cff, 3.2), colour(0xc10f1f, 0x1b1c20, 0xffe2b8, 1.6), colour(0xf08cb4, 0xf4eef0, 0xff3f9a, 2.6, 0xf0a98c), colour(0x3a1f8f, 0x15151c, 0x18f0d0, 2.2, 0x35c9c0)];
+// The lamps go on from the left, like the row at the top of the screen. Which end of theirs is on the left depends on the hand and its side, and it changes only when the row clearly points the other way.
+let way = 1; const lit = (i) => (way > 0 ? i : 4 - i) < wear.lamps;
 /** look: which colours. lamps: how many of the five on the back are lit. power: how bright all of them are. t: seconds since the parts began to come. */
 export const wear = { look: 0, lamps: 0, power: 0, t: 0, old: 0, turn: 9, grown: 1 };
 
@@ -167,13 +169,14 @@ export function parts(list, more = {}) {
     const F = pose.fingers[f], [x, y] = m.feet[f], a = [0, 1, 2].map((i) => pa.o[i] + (pa.A[i] * x + pa.B[i] * y + N[i] * 0.8) * (i === 1 ? -1 : 1)), g = J[FING[f][0]], L = (F.len[0] / m.long[0]) * 1.8, b = [0, 1, 2].map((i) => g[i] + (F.Y[0][i] * L + F.Z[0][i] * F.r * 1.62) * (i === 1 ? -1 : 1)), v = [b[0] - a[0], a[1] - b[1], b[2] - a[2]], l = Math.hypot(...v) || 1, Y = v.map((c) => c / l), X = unit(cross(Y, pa.N)), Z = cross(X, Y), w = pa.K * 0.92, H = Math.min(l * 0.86, pa.K * (1.5 - y * 0.12));
     put("nali", a, times(X, w), times(Y, H), times(Z, w), 20 + f); put("dandi", b, times(X, w), times(Y, H), times(Z, w), 24 + f);
   }
-  for (let i = 0; i < 5; i++) { const x = -0.32 + 0.16 * i, y = 0.92, z = 0.935; put("led", [0, 1, 2].map((c) => pa.o[c] + (pa.A[c] * x + pa.B[c] * y + N[c] * z) * (c === 1 ? -1 : 1)), pa.A, pa.B, N, 28 + i, i >= wear.lamps); }
+  if (pa.A[0] * way < -0.4 * Math.hypot(...pa.A)) way = -way;
+  for (let i = 0; i < 5; i++) { const x = -0.32 + 0.16 * i, y = 0.92, z = 0.935; put("led", [0, 1, 2].map((c) => pa.o[c] + (pa.A[c] * x + pa.B[c] * y + N[c] * z) * (c === 1 ? -1 : 1)), pa.A, pa.B, N, 28 + i, !lit(i)); }
   return list;
 }
 /** The light around the lamps that look at the viewer. Call it after models(). */
 export function gleam(alpha = 1) {
   if (!m || !pose.on || wear.t < DRESSED - 0.3) return; const C = COLOURS[wear.look], a = alpha * Math.min(1, wear.power) * 0.5, K = pose.palm.K, pa = pose.palm, on = (p, r, f, s = 1) => { if (f < 0.15) return; const q = seen(...p); glow(q[0], q[1], r * q[2], C.lamp, a * f * s); };
   if (a < 0.02) return; for (let f = 0; f < 5; f++) { const F = pose.fingers[f], g = FING[f]; for (let i = f === 4 ? 1 : 0; i < 2; i++) { const j = pose.J[g[i]], u = i ? 0.53 : 0.55, up = F.r * 1.45, Y = F.Y[i], Z = F.Z[i], L = F.len[i] * u; on([j[0] + Y[0] * L + Z[0] * up, j[1] - Y[1] * L - Z[1] * up, j[2] + Y[2] * L + Z[2] * up], F.r * (i ? 1.5 : 2.3), Z[2] * Math.min(1, F.len[i] / (long(g[i], g[i + 1]) * pose.k))); } }
-  for (let i = 0; i < wear.lamps; i++) { const x = -0.32 + 0.16 * i; on([0, 1, 2].map((c) => pa.o[c] + (pa.A[c] * x + pa.B[c] * 0.92 + pa.N[c] * K * 0.96) * (c === 1 ? -1 : 1)), K * 0.24, pa.N[2], 1.5); }
+  for (let i = 0; i < 5; i++) { if (!lit(i)) continue; const x = -0.32 + 0.16 * i; on([0, 1, 2].map((c) => pa.o[c] + (pa.A[c] * x + pa.B[c] * 0.92 + pa.N[c] * K * 0.96) * (c === 1 ? -1 : 1)), K * 0.24, pa.N[2], 1.5); }
 }
 export const gloveDebug = () => ({ look: wear.look, lamps: wear.lamps, t: +wear.t.toFixed(2), on: pose.on, closed: +pose.closed.toFixed(2), front: +pose.front.toFixed(2), lean: pose.fingers.map((f) => f.lean.map((v) => +v.toFixed(2))), bent: pose.fingers.map((f) => +f.bent.toFixed(2)) });
