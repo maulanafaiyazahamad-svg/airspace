@@ -157,3 +157,14 @@ export function trring(v = 1) { const t = T(); if (t < 0) return; const b = bake
 export function boing(v = 1) { const t = T(); if (t < 0) return; const c = audio(), o = c.createOscillator(), l = c.createOscillator(), d = c.createGain(), g = c.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(410, t + 0.4); l.frequency.setValueAtTime(30, t); l.frequency.linearRampToValueAtTime(17, t + 0.45); d.gain.setValueAtTime(120, t); d.gain.exponentialRampToValueAtTime(8, t + 0.45); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); l.connect(d).connect(o.frequency); o.connect(g).connect(out()); o.start(t); l.start(t); o.stop(t + 0.52); l.stop(t + 0.52); }
 /** out of the coal comes a diamond: one heavy blow, and clear bells over it */
 export function jewel() { const t = T(); if (t < 0) return; boom(0.75, 0.8); noise(t, 0.06, "highpass", 3200, 0, 0.6, 0.0008); [1046.5, 1568, 2093, 3136, 4186].forEach((f, i) => ping(t + 0.02 + i * 0.035, f, 1.1 - i * 0.12, 0.07 - i * 0.009)); }
+const once = (b, v, rate = 1) => { const c = audio(), s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(out()); s.start(T()); };
+let tickT = 0, tickV = 0;
+/** Carrom: two pieces against each other, or a piece against the wall. One short click of hard wood; of many at the same moment only the loudest is played. */
+export function tick(v = 1, wall = false) {
+  const t = T(); if (t < 0 || (t - tickT < 0.014 && v < tickV * 1.25)) return; tickT = t; tickV = v; const n = (Math.random() * 6) | 0;
+  once(wall ? baked("rail" + n, 0.13, () => [[0, rnd(500, 640), 0.055, 0.34], [0, rnd(1180, 1480), 0.03, 0.2], [0.001, rnd(220, 280), 0.08, 0.26]]) : baked("tick" + n, 0.08, () => [[0, rnd(2250, 2850), 0.024, 0.3], [0, rnd(3900, 5100), 0.014, 0.16], [0.0005, rnd(1200, 1550), 0.034, 0.22]]), v, rnd(0.94, 1.07));
+}
+/** A piece falls over the edge of the pocket and into the net. */
+export function pocket(v = 1) { const t = T(); if (t < 0) return; thump(t, 330, 130, 0.07, 0.6 * v); noise(t, 0.016, "bandpass", 1500, 1.5, 0.5 * v, 0.0008); thump(t + 0.085, 190, 90, 0.08, 0.4 * v); const f = noise(t + 0.06, 0.16, "bandpass", 2100, 1.2, 0.2 * v, 0.03); f.frequency.exponentialRampToValueAtTime(900, t + 0.22); }
+/** The striker leaves the finger and hisses over the powdered wood. */
+export function flick(v = 1) { const t = T(); if (t < 0) return; noise(t, 0.012, "highpass", 2600, 0, 0.45 * v, 0.0006); thump(t, 360, 170, 0.045, 0.5 * v); const f = noise(t + 0.004, 0.24, "bandpass", 2600, 0.8, 0.13 * v, 0.01); f.frequency.exponentialRampToValueAtTime(900, t + 0.24); }
