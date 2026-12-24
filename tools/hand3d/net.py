@@ -1,5 +1,5 @@
 # Makes the hand of the app: assets/hand3d/hand.bin (fine), hand_s.bin (for weak phones). Needs bpy and numpy.
-# hand.npz is the right hand and arm of the MakeHuman body (CC0), taken out by nikal.py: the wrist lies at 0, y runs to the first joint of the
+# hand.npz is the right hand and arm of the MakeHuman body (CC0), taken out by take.py: the wrist lies at 0, y runs to the first joint of the
 # middle finger, which is 1 away, x to the side of the little finger, z out of the back of the hand. Every corner knows by how much it follows which bone.
 import bpy, bmesh, math, json, struct, gzip, os, numpy as np
 from mathutils import Vector as V, noise

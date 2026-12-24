@@ -1,10 +1,12 @@
 # Takes the right hand with its arm out of the MakeHuman body (CC0, npm package ara3d-data) and saves it as hand.npz, in the hand's own measure:
 # the wrist at 0, y to the first joint of the middle finger (1 long), x to the side of the little finger, z out of the back of the hand.
-#   python nikal.py <folder of the unpacked package>
-import sys, numpy as np
-sys.path.insert(0,'../mh')
-from mhp import load
-D=sys.argv[1] if len(sys.argv)>1 else '../mh/ara/package/assets'
+#   npm pack ara3d-data@1.4.0 ; unpack it into a folder of its own ; python -I take.py <that folder>/package/assets
+import sys, os, json, struct, gzip, numpy as np
+KIND={'Uint32Array':np.uint32,'Uint16Array':np.uint16,'Uint8Array':np.uint8,'Int8Array':np.int8,'Int16Array':np.int16,'Int32Array':np.int32,'Float32Array':np.float32}
+def load(f):                                             # a pack: 4 letters, how long the list is, the list (JSON), all numbers
+    b=gzip.decompress(open(f,'rb').read()); n=struct.unpack('<I',b[4:8])[0]; h=json.loads(b[8:8+n]); d=b[8+n:]
+    return h['meta'],{a['name']:np.frombuffer(d,KIND[a['type']],a['length'],a['offset']) for a in h['arrays']},h
+D=sys.argv[1]
 m,A,h=load(D+'/base.pack'); P=A['positions'].reshape(-1,3).astype(float).copy(); F=A['faceVerts'].reshape(-1,4); U=A['faceUVs'].reshape(-1,4); uv=A['uvs'].reshape(-1,2); names=[b['name'] for b in m['bones']]
 # shapes that are added: how much of which
 T,TA,_=load(D+'/targets.pack'); SHAPES={}
@@ -33,4 +35,4 @@ for a in range(1,6):
     joints[f'f{a}4']=go(J(f'finger{a}-3','tail'))
 print('verts',len(ids),'faces',len(f),'K',K); [print(k,v.round(3)) for k,v in joints.items()]
 print('box',Q[ids].min(0).round(2),Q[ids].max(0).round(2))
-np.savez_compressed('hand.npz',P=Q[ids],F=new[F[f]],UV=uv,U=U[f],W=w,bones=np.array(BONES),jn=np.array(list(joints)),jp=np.array(list(joints.values())))
+np.savez_compressed(os.path.join(os.path.dirname(os.path.abspath(__file__)),'hand.npz'),P=Q[ids],F=new[F[f]],UV=uv,U=U[f],W=w,bones=np.array(BONES),jn=np.array(list(joints)),jp=np.array(list(joints.values())))

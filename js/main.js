@@ -5,6 +5,7 @@ import { find } from "./catalog.js";
 import { buildHome } from "./home.js";
 import { bytes, link, bringAll } from "./engine/assets.js";
 import { openStage, stage, canvas } from "./engine/gl.js";
+import { loadHand3d, handComing } from "./engine/hand3d.js";
 import { ptr, track, resetPointer } from "./engine/pointer.js";
 import { airTouch, clearHud } from "./engine/ui.js";
 import { quality, startQuality, setLevel, enter as qualityFor, leave as learned, tick as watchSpeed, rest, watchScreen, twice } from "./engine/quality.js";
@@ -25,6 +26,13 @@ early().catch(() => {});
 // Nobody plays for a while: the camera goes off, and on again with the first touch.
 let touched = performance.now(); addEventListener("pointerdown", () => { touched = performance.now(); if (!active && !cameraOn()) early().catch(() => {}); }, true); addEventListener("scroll", () => { touched = performance.now(); }, true);
 setInterval(() => { if (!active && cameraOn() && performance.now() - touched > 90000) stopCamera(); }, 5000);
+
+// Every game needs the stage, and nearly every one the hand that shows how it goes. Both are made ready while somebody still looks at the home screen, in small steps and never while a finger moves on it.
+let ready = 0;
+async function prepare() {
+  const calm = async () => { do await new Promise((k) => setTimeout(k, 200)); while (!active && performance.now() - touched < 900); return !active; };
+  try { if (ready < 1 && (await calm())) { openStage(); ready = 1; } if (ready === 1 && (await calm())) { ready = 2; await loadHand3d(); } } catch { ready = Math.min(ready, 1); }
+}
 
 /* ---------- opening things ---------- */
 // The robot and the keyboard draw for themselves. Everything else is a game on the shared stage.
@@ -88,13 +96,13 @@ async function go(id) {
   try { await active.enter(); } catch (e) {
     setTimeout(() => { throw e; }); if (active !== next) return; home(); return fail(FAIL[e.name] || FAIL.net);
   }
-  if (active !== next) return; await settled(); if (active !== next) return; setTimeout(() => { if (active !== next) return; logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
+  if (active !== next) return; await Promise.race([handComing(), new Promise((k) => setTimeout(k, 1800))]); await settled(); if (active !== next) return; setTimeout(() => { if (active !== next) return; logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
 }
 let pendingUpdate = false;
 function home() {
   if (active) logClosed(); if (pendingUpdate) { location.replace(location.pathname + "?u=" + Date.now()); return; }
   opening++; active?.exit(); active = null; tracker.rest = true; touched = performance.now(); uncover();
-  document.body.classList.add("at-home"); $("#home").hidden = false; $("#bar").hidden = true;
+  document.body.classList.add("at-home"); $("#home").hidden = false; $("#bar").hidden = true; prepare();
 }
 const tiles = buildHome(go);
 $("#back").addEventListener("click", home);
@@ -121,7 +129,7 @@ setInterval(async () => {
 (function splash() {
   const el = $("#splash"), name = $("#spName"), cv = $("#splashRain"), c = cv.getContext("2d"), shown = Promise.all([tiles, fonts]).catch(() => {});
   // everything else comes to the phone while nobody plays
-  const after = () => { log.mark("home"); if (!window.__demo) { watchScreen(); const full = quality.level > 1; setTimeout(() => bringAll(() => !active && !document.hidden, (n) => n.startsWith(full ? "m1-" : "m2-")), 2500); } };
+  const after = () => { log.mark("home"); prepare(); if (!window.__demo) { watchScreen(); const full = quality.level > 1; setTimeout(() => bringAll(() => !active && !document.hidden, (n) => n.startsWith(full ? "m1-" : "m2-")), 2500); } };
   if (/[?&]u=/.test(location.search)) { shown.then(() => { el.classList.add("done"); after(); }); return; }
   const G = "01<>/#$%&*+=ABCDEFアカサタナハマヤラワ", r = () => G[(Math.random() * G.length) | 0];
   cv.width = innerWidth; cv.height = innerHeight; const drops = Array.from({ length: Math.ceil(innerWidth / 14) }, () => Math.random() * -innerHeight);

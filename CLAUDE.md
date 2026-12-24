@@ -25,6 +25,7 @@ file.
     node tools/carrom/pull.mjs    does the striker stay where the pull began? Hands of many kinds, worked out in two seconds. Run it after every change in `takes()` or `began()`
     node tools/touch.js film.mjpeg 40 [front] [pictures]    does the card that a real tracked finger rests on turn over, and how soon? (Jodi Milao, films from tools/art/mkjodi.py)
     node tools/jodi/tune.mjs      how often do a small child, a grown-up and somebody with a very good memory win Jodi Milao on every level? Run it after every change in `LEVELS` of `yaad.js`
+    node tools/hand3d/look.js out.png "<code that returns a list of hands>"      one picture of the 3D hand, from any side and in any pose
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
     node tools/play.js phal 1-10 child,grown 1    is a level too hard or too easy? A robot plays it like a child or a grown-up, much faster than real time, and says how many stars it got. Run it after every change in a game's `plan()`
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
@@ -49,7 +50,8 @@ camera and hand tracker began only after the tap: 8 seconds until the hand was s
   missing or broken, the page loads the many files as before. On localhost it always does, except with `?built`.
 - A new picture or sound needs a pack: `PACKS` in `tools/build.mjs`. The build stops when a file fits nowhere. Load everything through `assets.js` (`bitmap`, `picture`, `sheet`, `json`, `bytes`, `link` for `<img>`), never with a path of your own: it doesn't exist in the finished app.
 - Camera and tracker start with the app, before anybody has chosen a game. The camera goes off after 90 seconds without a touch on the home screen.
-- While a game loads, its picture from the home screen fills the screen (`#cover`). It goes when the game has drawn four pictures in time.
+- While a game loads, its picture from the home screen fills the screen (`#cover`). It goes when the game has drawn four pictures in time and the hand that shows how the game goes is there.
+- The stage and that hand are made ready while somebody still looks at the home screen (`prepare()` in `main.js`), never while a finger moves on it.
 - The button "Jaanch" on the home screen (`js/check.js`) shows how long everything took on this phone, how often the picture stopped in every game and what the tracker needs. Ask the owner for a screenshot of that page
   when they say that something is slow. Columns: opened after, hand after, seconds played, ms per picture (middle/slow), our own work, long stops (ours), the longest and when, quality levels, tracker ms/late/per second, hand seen, long tasks.
 
@@ -112,8 +114,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | the hand moved sideways (every fifth level) | the mangoes fall by themselves and the basket follows the hand |
 | Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. What the level asks for counts, everything gives juice for the glass, which is drunk when the level is won. A chilli costs 4 seconds, three with one swing and a golden apple give some back. Missed fruit costs nothing. Every fifth level a giant one that takes many cuts, others rain from above |
 | Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every level has its own ball, or two or three at once. A gold star in the air counts three when a ball hits it. A ball that falls hops up again by itself, the third fall ends the level |
-| Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out. A level is so many runs from so many balls with three wickets, both stand on the big screen. The ball waits while no hand is seen. The palm holds the bat in front, a hand seen from behind covers the handle |
-| Patang | the hand holds the string, any hand shape | the kite follows it, only higher up. A tug makes it leap |
+| Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out. A level is so many runs from so many balls with three wickets, both stand on the big screen. The ball waits while no hand is seen. The bat and the hand with its batting glove are real 3D things that follow the player's hand |
+| Patang | the hand holds the string, any hand shape | the kite follows it, only higher up. A tug makes it leap. The hand on the screen is the 3D hand, it does with its fingers what the player's own hand does |
 | | the string across another one, moving fast | cuts it. A resting string takes long. The cut kite sails down |
 | | any touch on a falling kite | catches it, one more point. A gold one counts three for the cut and five for the catch |
 | | (black kites with eyes, from 5 points on) | come and cut the player's string if it rests. The lost kite can be caught too, then nothing is lost. Three lost kites end the round, the next one starts by itself |
@@ -169,7 +171,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     and shadows. `fingers()` puts the real fingers in front of a thing
     that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it. `cutOut()` does the opposite: it takes the hand out of what is drawn, so that the
     camera shows there, and `under()` then puts the room behind it all. That one works on weak phones too and fits the light of any room, use it for a hand in front of things that aren't held (Ginti Rail).
-    **Nothing may be drawn with for the first time while somebody plays**: the chip needs up to a second for a new program on a weak phone. `loadModel()`, `workshop()`, `openOutline()`, `openEdge()` and `openOwn()` see to that by themselves. A game that uses lines,
+    **Nothing may be drawn with for the first time while somebody plays**: the chip needs up to a second for a new program on a weak phone. `loadModel()`, `loadHand3d()`, `workshop()`, `openOutline()` and `openEdge()` see to that by themselves. A game that uses lines,
     `shine()`, `fingers()` or `cutOut()` calls `openInk()`, `openShine()` or `openFingers()` while it loads, and a program of its own gets `tryOut(p)` (or `rehearseAmong(p)` if it draws inside `models()`). `FIRST=1 node tools/stutter.js <id> 6 0` must list nothing after "opens".
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
@@ -189,9 +191,12 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `edge.js`: the hand **in front of a board, cut out exactly**. `silhouette()` in `outline.js` gives the measured hand as thick lines, from a picture that is a little older. `edge.js` looks once more in the very picture that is shown, all on the
     chip: at six places along both sides of every bone, where does it stop looking like skin? All fingers together say how far the whole hand has moved, which counts for the palm. `kind` of a line: 1 look at its edges, 2 a bone before it, 4 one after it, 8 not a finger, 16 the thumb.
   - `cord()` in `gl.js`: a line with smooth edges on every phone. `line()` has hard ones.
-  - `own.js`: the player's own hand in front of a **painted world**. It keeps the picture the tracker looked at (`sentFrame` in `core.js`), cuts the hand out of exactly
-    that one and moves it to where the hand is now. Wrong sightings are skipped, a dim room is made brighter, it remembers the wall behind the hand (so skin before a skin-coloured wall is still cut out right), `held` says which fingers go around a thing in the hand, `drawOwn(tint)` puts it into the light of the world, and a phone that is too
-    weak gets `own.off` (then draw `demoHand`). Patang and Cricket use it.
+  - `hand3d.js`: **the one hand of the app**, real skin, nails, folds and a sleeve, from the MakeHuman body (`tools/hand3d/`). Every hand that isn't the player's own in the camera picture is this one (the owner said in December that the drawn hands looked
+    wrong and blurred). `newHand()`, a pose from `POSES` (25 numbers, so `mixed()` moves from one to another), `turned(h, yaw, tip, roll)`, `x`, `y`, `z`, `K` (px from the wrist to the first joint of the middle finger), `settle(h, joint)`: that joint (or the middle of two) lies at x, y;
+    `reach(h, x, y, z)`: the arm comes from there; `drawHands([h])`, or `models(things, now, { among: hands([h]) })` between other things with real depth. `holding()` puts a stick into the fist, `h.glove` a batting glove on it, `h.ink` henna (`loadInk()`), `h.bare` shows more of the arm,
+    `h.side = -1` is a left hand. `read()` turns the tracker's points into the same 25 numbers. Every corner works out its own shadow from the bones around it, so it costs little per pixel.
+  - `demo.js`: that hand shows without words how a game goes: `demoHand` (a pinch), `demoPoint`, `demoSign` (a sign or a number), `demoWorn` (wears henna, rings, bangles, nails). It comes from the lower right and goes back there, it never fades like a ghost.
+    `myhand.js`: the same hand follows the player's own, for a **painted world** (Patang; Cricket takes only which hand it is). Before that the player's hand was cut out of the camera picture (`own.js`, v35 to v45): it is never sharper than the camera, and the owner saw that.
   - `signs.js`: which fingers are stretched out (`straight`), for signs and for counting. The tracker's points in space are wrong about fingers it can't see, those in the picture about
     hands that lean over, so both have to agree. Try changes on `tools/fingers.js` and `tools/signs.js`.
   - `count.js`: how many fingers are up (`count.n`, `shows(n)` is 2 when it is sure, 1 when it may be, `which(n)` which fingers). A fist is never a number, only the absence of one.
@@ -201,7 +206,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     Ten levels are made by hand (`FIRST`), after them `plan(n)` works them out: the same number is always the same level. The function for `begin` is called `setUp`, because `begin` belongs to `gl.js`. Which level somebody has reached lies in localStorage (`shahzad.lv.<id>`) and shows on the home screen.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
   - `quality.js`: five levels. It guesses from the phone and follows the real frame times. While somebody plays it only goes down, never up, because the change can be seen. What fits is remembered for every game. `shahzad.fixed` in localStorage pins one level (tools and tests).
-  - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
+  - `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),
   `js/games/jodo.js` (the building) with `vahan.js` (`THINGS`: parts, places, order, colours, words; and what every finished thing does. **A new thing to build** is a model from `tools/jodo/`, one entry there and one
@@ -320,3 +325,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A buffer for reading (`PIXEL_PACK_BUFFER`) stayed bound after it was made. From then on every `readPixels` into an array fails without a word. Unbind it in the same line.
 - The dark places under the snake ring stayed on the finger while the snake crawled on. A shadow that belongs to something that moves gets its place from it, every time.
 - Rings stood on a closing fist for a moment, because two smoothings came one after the other and their delays add up. Decide with what was measured, and smooth only what is shown.
+- The hands that showed how to play were painted pictures without nails, and one ended in a cut stump. On a big sharp phone they looked like plastic, next to things in real 3D. The owner noticed at once. Look at every new picture at the size and sharpness of a real phone (`tools/look.js` with 412x915 and a scale of 2).
+- A game that only draws the hand built all programs of the 3D parts too, half a second on a weak phone. `models()` without things builds only what it needs (`few`).
+- The hand was asked for while a game opened, but nobody waited for it, so the picture stopped for a moment right after the cover had gone. The cover waits for everything of the hand now (`handComing()`).

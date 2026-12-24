@@ -3,7 +3,7 @@
 // moves smoothly from one to the other. What the tracker sees is turned into the same 25 numbers, so the hand can also follow the player's own.
 //
 // The hand's own room: a right hand, wrist at 0, y to the first joint of the middle finger (1 away), x to the side of the little finger, z out of its back.
-import { stage, program, HEAD, warm } from "./gl.js";
+import { stage, programSoon, HEAD, warm } from "./gl.js";
 import { bytes, picture } from "./assets.js";
 import { models, lens, seen } from "./model.js";
 import { quality } from "./quality.js";
@@ -40,18 +40,20 @@ export function mixed(a, b, k, out = new Float32Array(25)) {
 }
 
 /* ---------- loading ---------- */
-let M = null, coming = null, skinP = null, gloveM = null, gloveP = null, inkP = null;
+let M = null, coming = null, also = null, skinP = null, gloveM = null, gloveP = null, inkP = null;
 export const handReady = () => !!M;
+/** Done when everything of the hand is there that somebody has asked for; at once when nobody has. */
+export const handComing = () => Promise.allSettled([coming, also]);
 /** Brings the hand to the phone, once for all games. */
 export function loadHand3d() {
   return (coming ||= (async () => {
-    const [net_, skin] = await Promise.all([net("hand"), picture("hand3d/skin.webp")]); M = { ...net_, skin, rest: restOf(net_) }; skinP ||= program(VS, FS); rehearse(); return M;
+    const [net_, skin] = await Promise.all([net("hand"), picture("hand3d/skin.webp")]); skinP ||= await programSoon(VS, FS); M = { ...net_, skin, rest: restOf(net_) }; rehearse(); return M;
   })().catch((e) => { coming = null; throw e; }));
 }
 /** The batting glove over it: a hand with h.glove = [four colours] wears it. */
-export async function loadGlove() { await loadHand3d(); gloveM ||= await net("glove"); gloveP ||= program(VS, GS); rehearse([[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]]); }
+export async function loadGlove() { await loadHand3d(); const m = gloveM || (await net("glove")); gloveP ||= await programSoon(VS, GS); gloveM = m; rehearse([[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]]); }
 /** Draws a hand far too small to be seen, so that the programs are ready before the game begins. */
-function rehearse(glove) { warm(() => { const h = newHand(); Object.assign(h, { x: 1, y: 1, K: 1e-3, glove }); drawHands([settle(h)], performance.now(), { alpha: 0 }); }); }
+function rehearse(glove, ink) { warm(() => { const h = newHand(); Object.assign(h, { x: 1, y: 1, K: 1e-3, glove, ink }); drawHands([settle(h)], performance.now(), { alpha: 0 }); }); }
 async function raws(name) { const zipped = await bytes(`hand3d/${name}.bin`); return new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }
 async function net(name) {
   const file = name + (quality.level > 1 ? "" : "_s"), raw = await raws(file);
@@ -61,15 +63,16 @@ async function net(name) {
   gl.bindVertexArray(null); return { ...h, vao, file };
 }
 /** Henna for the hand: works out where every corner lies on the template hand that the designs are painted on (T: its net, see js/games/mehndi.js). A hand with h.ink = { inside, back (textures), drawn: 0 to 1, paint } wears it. */
-export async function loadInk(T) {
-  await loadHand3d(); if (M.inked) return; M.inked = true; const raw = await raws(M.file), at = 4 + new DataView(raw).getUint32(0, true), d = new DataView(raw, at), r = M.rest, S = 305, o = new Float32Array(M.n * 3), J = M.joints, P = T.p, w = T.x1 - T.x0, h = T.y1 - T.y0;
+export const loadInk = (T) => (also ||= inked(T).catch((e) => { also = null; throw e; }));
+async function inked(T) {
+  await loadHand3d(); const raw = await raws(M.file), at = 4 + new DataView(raw).getUint32(0, true), d = new DataView(raw, at), r = M.rest, S = 305, o = new Float32Array(M.n * 3), J = M.joints, P = T.p, w = T.x1 - T.x0, h = T.y1 - T.y0;
   const palm = [[[0, 0], P[0]], ...[[J.f11, 1], [J.f12, 2], [J.f21, 5], [J.f31, 9], [J.f41, 13], [J.f51, 17]].map(([a, i]) => [a, P[i]])], flat = (x, y) => { const X = P[0][0] - x * S, Y = P[0][1] - y * S; let a = 0, b = 0, n = 0.02; for (const [q, t] of palm) { const e = 1 / ((x - q[0]) ** 2 + (y - q[1]) ** 2 + 0.01) ** 2; a += e * (t[0] - (P[0][0] - q[0] * S)); b += e * (t[1] - (P[0][1] - q[1] * S)); n += e; } return [X + a / n, Y + b / n]; };
   const map = (b, p, n) => {
     if (b === 0 || b === 16) return [...flat(p[0], p[1]), n[2]]; const f = ((b - 1) / 3) | 0, i = (b - 1) % 3, q = ((f + 4) % 5) * 3 + i, A = P[f * 4 + 1 + i], B = P[f * 4 + 2 + i], l = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / l, dy = (B[1] - A[1]) / l, v = sub(p, r.start[q]), u = dot(v, r.T[q][1]) * (i === 2 ? (l + 22) / r.len[q] : l / r.len[q]), s = dot(v, r.T[q][0]) * S * 0.97;
     return [A[0] + dx * u + dy * s, A[1] + dy * u - dx * s, dot(n, r.T[q][2])];
   }, ten = (v) => (v > 511 ? v - 1024 : v) / 511;
   for (let i = 0; i < M.n; i++) { const e = i * 24, p = [0, 2, 4].map((k) => (d.getInt16(e + k, true) / 32767) * M.half), m = d.getUint32(e + 8, true), n = [ten(m & 1023), ten((m >> 10) & 1023), ten((m >> 20) & 1023)]; let x = 0, y = 0, z = 0; for (let k = 0; k < 4; k++) { const a = d.getUint8(e + 20 + k) / 255; if (!a) continue; const q = map(d.getUint8(e + 16 + k), p, n); x += a * q[0]; y += a * q[1]; z += a * q[2]; } o[i * 3] = (x - T.x0) / w; o[i * 3 + 1] = (y - T.y0) / h; o[i * 3 + 2] = z; }
-  const gl = stage.gl; gl.bindVertexArray(M.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); inkP ||= program(shaderOf(VS, true), shaderOf(FS, true));
+  const gl = stage.gl; gl.bindVertexArray(M.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); inkP ||= await programSoon(shaderOf(VS, true), shaderOf(FS, true)); rehearse(undefined, { inside: M.skin, back: M.skin, drawn: 0 });
 }
 const FING = [2, 3, 4, 5, 1];
 /** How every bone lies in the hand as it was made: its beginning, its axes, its length. */

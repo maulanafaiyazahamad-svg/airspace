@@ -10,16 +10,16 @@ const esbuild = createRequire(path.join(HOME, "x.js"))("esbuild"), hash = (b) =>
 
 // Which file lies in which pack. The first line that fits wins. m1- is for weak phones (light models), m2- for the others (js/main.js leaves the other ones out). The order is the order in which they come to the phone.
 const PACKS = [
-  ["home", /^(tiles|fonts|ui|level)\/|^hand\/(point|pinch|naap|warm)|^voice\/(wah|gino)/], ["tracker", /^model\//],
+  ["home", /^(tiles|fonts|ui|level|hand)\/|^hand3d\/skin|^voice\/(wah|gino)/], ["tracker", /^model\//],
   ["phal", /^khel\/phal|^voice\/phal/], ["carrom", /^khel\/(carrom|goti)|^voice\/carrom/], ["cricket", /^khel\/(cric|maidan)|^voice\/cricket/], ["aam", /^khel\/aam/], ["ball", /^khel\/ball|^voice\/ball/],
-  ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^hand\/teen|^voice\/patthar/], ["rail", /^hand\/ginti|^voice\/rail/], ["jodo", /^voice\/jodo/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
-  ["sajao", /^hand\/|^khel\/(n_|haath)/], ["mehndi", /^khel\/m_/], ["robot", /^robot\//],
+  ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^voice\/patthar/], ["rail", /^voice\/rail/], ["jodo", /^voice\/jodo/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
+  ["sajao", /^khel\/(n_|haath)/], ["mehndi", /^khel\/m_/], ["robot", /^robot\//],
 ];
 const walk = (d) => fs.readdirSync(path.join(ROOT, "assets", d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : path.join(d, e.name)));
 const files = walk("").filter((f) => !/\.txt$/.test(f)).sort(), packs = new Map(); let lost = [];
-for (const f of files) { const m = f.match(/^jodo\/(.+?)(_s)?\.bin$/), p = m ? (m[2] ? "m1-" : "m2-") + m[1] : PACKS.find(([, r]) => r.test(f))?.[0]; if (!p) lost.push(f); else { if (!packs.has(p)) packs.set(p, []); packs.get(p).push(f); } }
+for (const f of files) { const m = f.match(/^(?:jodo|hand3d)\/(.+?)(_s)?\.bin$/), p = m ? (m[2] ? "m1-" : "m2-") + m[1] : PACKS.find(([, r]) => r.test(f))?.[0]; if (!p) lost.push(f); else { if (!packs.has(p)) packs.set(p, []); packs.get(p).push(f); } }
 if (lost.length) { console.error("No pack for: " + lost.join(", ") + ". Add a line to PACKS."); process.exit(1); }
-const order = [...packs.keys()].sort((a, b) => { const k = (n) => { const i = PACKS.findIndex(([m]) => m === n); return i < 0 ? 4.5 : i; }; return k(a) - k(b); }), FILES = {}, want = new Map();
+const order = [...packs.keys()].sort((a, b) => { const k = (n) => { const i = PACKS.findIndex(([m]) => m === n); return /^m\d-hand$/.test(n) ? 0.5 : i < 0 ? 4.5 : i; }; return k(a) - k(b); }), FILES = {}, want = new Map();
 // A big pack comes in several parts: a game that somebody opens meanwhile has to wait until the part is there that is on its way.
 for (const n of order) {
   const parts = [[]]; let full = 0; for (const f of packs.get(n)) { const b = read("assets/" + f); if (full && full + b.length > 600e3 && n !== "home") { parts.push([]); full = 0; } parts.at(-1).push([f, b]); full += b.length; }

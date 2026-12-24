@@ -11,7 +11,11 @@ const size = () => Math.min(stage.H * 0.145, stage.W * 0.31, 132);
 /** One hand for every way of showing; it remembers how far its fingers are. */
 function mine(name, pose) { let h = kinds[name]; if (!h) { h = kinds[name] = newHand(1); h.pose = Float32Array.from(POSES[pose]); h.k = 0; h.t = 0; } const now = stage.t; if (now !== last) { step = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; } h.fresh = now - h.t > 400; h.t = now; return h; }
 const toward = (h, to, speed) => (h.k = h.fresh ? to : h.k + (to - h.k) * (1 - Math.exp(-step / speed)));
-function show(h, x, y, z, on, a) { h.K = size(); h.x = x; h.y = y; h.z = z; settle(h, on); reach(h, stage.W * 0.62 + (x - stage.W * 0.5) * 0.55, stage.H * 1.32, stage.H * 0.22, on); drawHands([h], stage.t, { alpha: a }); }
+/** a: how much of it is there. It doesn't fade in like a ghost, it comes from outside at the lower right and goes back there, and its shoulder stays at that side, so that the arm covers little of the game. */
+function show(h, x, y, z, on, a) {
+  const { W, H } = stage, e = (1 - Math.min(1, a / 0.78)) ** 1.5; h.K = size(); h.x = x + e * W * 0.34; h.y = y + e * (H + h.K * 2 - y); h.z = z; settle(h, on);
+  reach(h, W * 0.86 + (h.x - W * 0.5) * 0.3, H * 1.32, H * 0.22, on); drawHands([h], stage.t);
+}
 
 /** A pinch: the place where thumb and first finger meet at x, y. closed: is it holding something? */
 export function demoHand(x, y, closed, a = 0.96) {

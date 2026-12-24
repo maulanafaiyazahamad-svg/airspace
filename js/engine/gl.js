@@ -17,13 +17,20 @@ const VS = HEAD + `layout(location=0) in vec2 p; layout(location=1) in vec2 t; l
 uniform vec4 view; out vec2 uv; out vec4 col;
 void main(){ uv=t; col=c; gl_Position=vec4(p*view.xy+view.zw,0.,1.); }`;
 const FULL = HEAD + `out vec2 uv; void main(){ vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2); uv=q; gl_Position=vec4(q*2.-1.,0.,1.); }`;
-export function program(vs, fs) {
+function begun(vs, fs) {
   const p = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); p["s" + type] = s; }
-  gl.linkProgram(p);
+  gl.linkProgram(p); return p;
+}
+function finished(p) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("shader: " + gl.getShaderInfoLog(p["s" + gl.VERTEX_SHADER]) + gl.getShaderInfoLog(p["s" + gl.FRAGMENT_SHADER]) + gl.getProgramInfoLog(p));
   const u = {}, pics = []; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name: a, type: t } = gl.getActiveUniform(p, i), at = gl.getUniformLocation(p, a); u[a.replace("[0]", "")] = at; if (t === gl.SAMPLER_2D || t === gl.SAMPLER_CUBE || t === gl.SAMPLER_2D_SHADOW) pics.push(at); }
   return { p, u, pics };
+}
+export const program = (vs, fs) => finished(begun(vs, fs));
+/** The same for a big program: where the chip can build it beside everything else, the picture goes on meanwhile. */
+export async function programSoon(vs, fs) {
+  const p = begun(vs, fs), x = gl.getExtension("KHR_parallel_shader_compile"); if (x) for (let i = 0; i < 250 && !gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR); i++) await new Promise((k) => setTimeout(k, 16)); return finished(p);
 }
 export { HEAD, FULL };
 

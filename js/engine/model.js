@@ -114,7 +114,8 @@ function rehearse(m) {
 /** The same for a program that draws among the parts, see models(). cull: does it only draw what looks at the viewer? */
 export function rehearseAmong(p, cull = false) { if (p.tried) return; p.tried = [true]; warm(() => models([], performance.now(), { alpha: 0, among: { box: [0, 0, 2, 2], draw() { if (cull) stage.gl.enable(stage.gl.CULL_FACE); dummy(p); } } })); }
 export function dropModel(m) { if (!m || !m.vao) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); m.vao = null; }
-function warmUp() { plainP ||= program(vertex(false), fragment(false)); P = plainP; D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
+/** few: only for what draws among() the parts, when there are no parts at all (a hand alone). Most programs are not needed then, and a weak phone takes long to build them. */
+function warmUp(few = false) { if (!few) { plainP ||= program(vertex(false), fragment(false)); P = plainP; D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); } none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
 
 /* ---------- the picture the models are drawn into ---------- */
 function canvasFor(w, h) {
@@ -168,7 +169,7 @@ function dyed(dye, glow, clear) {
  *              (or real corners in space, like patte.js). The surroundings are texture 0, the room 1, the lamp's view 2; lamp = { sun, around, px, dark, room } says how to use them
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
 export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null, among = null } = {}) {
-  if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H; flush(); warmUp(); mirrorRoom(now);          // what is waiting goes first: building the programs would make it forget its picture
+  if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H, few = !things.length && !floor && !discs; flush(); warmUp(few); mirrorRoom(now);          // what is waiting goes first: building the programs would make it forget its picture
   const b = canvasFor(canvas.width, canvas.height), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
   // only the part of the picture where something is
   let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const t of things) { const p = t.m.parts[t.part], c = rotate(t.Q, p.mid), q = seen(t.x + c[0] * t.size, t.y - c[1] * t.size, t.z + c[2] * t.size), r = p.r * t.size * most3(t.Q) * q[2] * 1.12 + 3; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
@@ -187,7 +188,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   let vao = null, look = null, lit = null, flip = false, plain = false, dim = -1; const known = new Set();
   const use = (p) => { P = p; gl.useProgram(p.p); vao = look = lit = null; plain = false; dim = -1; if (known.has(p)) return; known.add(p); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform1i(p.u.sky, 0); gl.uniform1i(p.u.cam, 1); gl.uniform1i(p.u.sh, 2); gl.uniform1i(p.u.lamps, 3); gl.uniformMatrix3fv(p.u.sun, false, SUN); gl.uniform4fv(p.u.around_, all); gl.uniform1f(p.u.px, dark ? 1.1 / shadow.n : 0); gl.uniform1f(p.u.room, roomT && quality.level > 1 ? 0.8 : 0); if (sweep) gl.uniform3fv(p.u.sweep, sweep); else gl.uniform3f(p.u.sweep, 0, 1, 0); };
-  use(plainP); for (const [i, kind, t] of [[3, gl.TEXTURE_CUBE_MAP, lamps || sky], [2, gl.TEXTURE_2D, dark ? shadow.t : null], [1, gl.TEXTURE_2D, roomT ? roomT.t : null], [0, gl.TEXTURE_CUBE_MAP, sky]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(kind, t); } gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
+  if (!few) use(plainP); for (const [i, kind, t] of [[3, gl.TEXTURE_CUBE_MAP, lamps || sky], [2, gl.TEXTURE_2D, dark ? shadow.t : null], [1, gl.TEXTURE_2D, roomT ? roomT.t : null], [0, gl.TEXTURE_CUBE_MAP, sky]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(kind, t); } gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
   const plane = (p, f, x) => { gl.useProgram(p.p); gl.bindVertexArray(none); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform4f(p.u.at, f.x, f.y, f.z, 0); gl.uniform3f(p.u.U_, f.u[0], -f.u[1], f.u[2]); gl.uniform3f(p.u.V_, f.v[0], -f.v[1], f.v[2]); gl.uniform1f(p.u.a, f.a); x(p.u); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); };
   if (floor && dark) { gl.disable(gl.DEPTH_TEST); plane(floorP, floor, (u) => { gl.uniform1i(u.sh, 2); gl.uniform1f(u.px, 9 / 1024); gl.uniformMatrix3fv(u.sun, false, SUN); gl.uniform4fv(u.around_, all); }); gl.enable(gl.DEPTH_TEST); gl.useProgram(P.p); }
   const set = (t) => {
@@ -200,7 +201,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
   let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
   if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); use(P); }
-  if (among) { gl.disable(gl.CULL_FACE); among.draw([2 / W, 2 / H, -1, -1], [a, 1 - a / wf], { sun: SUN, around: all, px: dark ? 1.1 / shadow.n : 0, dark: !!dark, room: roomT && quality.level > 1 ? 0.8 : 0 }); gl.enable(gl.CULL_FACE); if (flip) { flip = false; gl.frontFace(gl.CW); } use(P); }
+  if (among) { gl.disable(gl.CULL_FACE); among.draw([2 / W, 2 / H, -1, -1], [a, 1 - a / wf], { sun: SUN, around: all, px: dark ? 1.1 / shadow.n : 0, dark: !!dark, room: roomT && quality.level > 1 ? 0.8 : 0 }); gl.enable(gl.CULL_FACE); if (flip) { flip = false; gl.frontFace(gl.CW); } if (!few) use(P); }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show

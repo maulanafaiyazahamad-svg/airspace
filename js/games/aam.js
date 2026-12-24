@@ -18,7 +18,7 @@ const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a 
 const FULL = 10, LAST = 50;                          // mangoes in a basket; the voice can count this far
 let S = null, alive = false, U = 1, W = 0, H = 0, G = 2100, floor = 0, time = 0;
 let main = null, back = null, bunches = [], spots = [], mangoes = [], leaves = [], bk = null;
-let held = null, shake = null, target = null, count = 0, num = null, helped = false, calm = 0, ticks = 0, hush1 = 0, wonAt = -1, job = null, gust = 0, gustT = 6, nextFall = 0, falls = 0;
+let held = null, shake = null, target = null, lent = null, lesson = null, count = 0, num = null, helped = false, calm = 0, ticks = 0, hush1 = 0, wonAt = -1, job = null, gust = 0, gustT = 6, nextFall = 0, falls = 0;
 
 /* ---------- the levels ---------- */
 // n: how many mangoes. sour: how many of them are green. gold: golden ones come. wind, slide: the tree moves, the basket moves. rain: they fall by themselves
@@ -221,7 +221,7 @@ function drawBranch(b, tint) {
   for (let i = 0; i < n; i++) { const s0 = i / n, s1 = (i + 1) / n, X = (s) => b.x + b.dir * (s * b.len - off) + b.sway * s, Y = (s) => b.y - b.h / 2 + b.bend * s ** 1.6, y0 = Y(s0), y1 = Y(s1); quad(r, X(s0), y0, X(s1), y1, X(s0), y0 + b.h, X(s1), y1 + b.h, 1, tint, 0, r.u0 + (r.u1 - r.u0) * s0, r.v0, r.u0 + (r.u1 - r.u0) * s1, r.v1); }
 }
 function drawBunch(l, tint) { const [x, y] = at(l.b, l.s, l.v), h = (l.w * l.r.h) / l.r.w, a = l.rot + l.th, c = Math.cos(a), s = Math.sin(a), dx = (0.5 - l.pv) * l.w * l.flip, dy = h / 2 - 5 * U; draw(l.r, x + dx * c - dy * s, y + dx * s + dy * c, l.w * l.flip, h, a, 1, tint); }
-function drawMango(m, k = 1) { const w = m.w * m.k * m.grow * k, h = m.h * m.k * m.grow * k; if (m.gold && m.state !== "in") glow(m.x, m.y, w * 1.25, 0xffc02a, 0.55 + 0.15 * Math.sin(time * 5)); draw(S["aam" + m.kind], m.x, m.y, w, h, m.rot); if (m.gold) draw(S.aam2, m.x, m.y, w, h, m.rot, 0.55, 0xffc84a, 1); if (m.ripe < 1) draw(S.aam3, m.x, m.y, w, h, m.rot, 1 - m.ripe); }
+function drawMango(m, k = 1) { if (m === lent) return; const w = m.w * m.k * m.grow * k, h = m.h * m.k * m.grow * k; if (m.gold && m.state !== "in") glow(m.x, m.y, w * 1.25, 0xffc02a, 0.55 + 0.15 * Math.sin(time * 5)); draw(S["aam" + m.kind], m.x, m.y, w, h, m.rot); if (m.gold) draw(S.aam2, m.x, m.y, w, h, m.rot, 0.55, 0xffc84a, 1); if (m.ripe < 1) draw(S.aam3, m.x, m.y, w, h, m.rot, 1 - m.ripe); }
 function drawStem(m) {
   const p = m.spot, [ax, ay] = at(p.b, p.s), hh = (m.h / 2) * m.grow * 0.95, tx = m.x + Math.sin(m.rot) * hh, ty = m.y - Math.cos(m.rot) * hh, d = Math.hypot(tx - ax, ty - ay), slack = Math.max(0, p.L - d) * 0.5, thin = m === held ? 1 - 0.45 * (m.pull || 0) : 1;
   const cx = (ax + tx) / 2 + slack * 0.7 + 3 * U, cy = (ay + ty) / 2 + slack * 0.4; let x0 = ax, y0 = ay;
@@ -239,7 +239,7 @@ export function frame(now, dt) {
   drawBranch(back, 0x8b9088); for (const l of bunches) if (l.b === back) drawBunch(l, 0x8ea08a);
   for (const l of bunches) if (l.b === main && !l.front) drawBunch(l, 0xd2dccb);
   drawBranch(main, 0xffffff);
-  for (const m of mangoes) if (m.state === "tree" && m !== held) { shadow(m.x + 9 * U, m.y + 10 * U, m.w * 1.35 * m.grow, m.h * 1.2 * m.grow, 0.3); }
+  for (const m of mangoes) if (m.state === "tree" && m !== held && m !== lent) { shadow(m.x + 9 * U, m.y + 10 * U, m.w * 1.35 * m.grow, m.h * 1.2 * m.grow, 0.3); }
   for (const m of mangoes) if (m.state === "tree") drawStem(m);
   for (const m of mangoes) if (m.state === "tree" && m !== held) { if (m === target) draw(S.soft, m.x, m.y, m.w * 2.3, m.h * 1.9, 0, 0.55, 0xffe9a8, 1); drawMango(m, m === target ? 1.05 : 1); }
   for (const l of bunches) if (l.front) drawBunch(l, 0xffffff);
@@ -257,16 +257,16 @@ export function frame(now, dt) {
   if (held) fingers(holding(), [held.x, held.y, held.h * 0.56]); else if (bk.held || shake) fingers(holding());
   if (!held && !shake && !bk.held && ptr.on && !ptr.grab) { glow(ptr.gx, ptr.gy, 17 * U, 0xffe9a8, 0.55); }
   if (num) { num.t += dt; const t = num.t, k = t > 0.45 ? 1 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), a = clamp((1.25 - t) * 4, 0, 1), r = text(String(num.n), 132, { fill: "#fffaf0", shadow: "rgba(60,20,0,.85)" }), y = bk.y - 104 * U - Math.max(0, t - 0.95) * 90 * U; if (a <= 0) num = null; else { glow(bk.x, y, 120 * U * k, 0xff9a1c, 0.5 * a); draw(r, bk.x, y, r.w * U * k, r.h * U * k, 0, a); } }
-  if (!helped && calm > 2.4 && !main.come && lv.ready) teach();
+  lent = null; if (!helped && calm > 2.4 && !main.come && lv.ready) teach();
   lv.frame(real); end();
 }
-/** Until the first mango is picked: a hand comes, takes one, pulls it off and puts it into the basket. */
+/** Until the first mango is picked: a hand comes, takes one, pulls it off and puts it into the basket. Meanwhile that one (lent) is missing on the tree, afterwards it grows there again. */
 function teach() {
-  const p = spots.find((s) => s.m && s.m.grow >= 1 && s.L > 100 * U) || spots.find((s) => s.m); if (!p) return;
-  const t = (calm - 2.4) % 4.6, m = p.m, k1 = ease(t / 0.9), k2 = ease((t - 1.25) / 0.5), k3 = ease((t - 1.75) / 0.95), a = clamp(t * 3, 0, 1) * clamp((3.6 - t) * 3, 0, 1); if (a <= 0) return;
+  const n = Math.floor((calm - 2.4) / 4.6), t = (calm - 2.4) % 4.6; if (lesson?.n !== n || !lesson.p.m) { const p = spots.find((s) => s.m && s.m.grow >= 1 && s.L > 100 * U) || spots.find((s) => s.m); if (!p) return; lesson = { n, p, fell: false }; }
+  const m = lesson.p.m, k1 = ease(t / 0.9), k2 = ease((t - 1.25) / 0.5), k3 = ease((t - 1.75) / 0.95), a = clamp(t * 3, 0, 1) * clamp((3.6 - t) * 3, 0, 1); if (a <= 0) return;
   const x0 = W * 0.86, y0 = H * 0.86, lift = (1 - k3) * 0 + Math.sin(k3 * 3.14) * -26 * U; let x = x0 + (m.x - x0) * k1, y = y0 + (m.y - y0) * k1; y += k2 * 62 * U; x += (bk.x - x) * k3; y += (bk.y - 46 * U - y) * k3 + lift;
   const closed = t > 1.05 && t < 3.0, drop1 = clamp((t - 3.0) / 0.28, 0, 1);
-  if (t > 1.05) draw(S["aam" + m.kind], t > 3 ? bk.x : x, y + drop1 * drop1 * 90 * U, m.w, m.h, 0, a * 0.85 * (1 - drop1));
+  if (t > 1.05 && drop1 < 1) { draw(S["aam" + m.kind], t > 3 ? bk.x : x, y + drop1 * drop1 * 90 * U, m.w, m.h, 0, 1 - drop1 ** 3); lent = m; } else if (t > 3 && !lesson.fell) { lesson.fell = true; m.grow = 0.02; }
   demoHand(x, y, closed, a);
 }
 
