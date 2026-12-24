@@ -150,13 +150,14 @@ function dyed(dye, glow, clear) {
  *              heat: [r, g, b, a] = light that comes through the grain, for coal and the like (only models with "grain" in their file)
  *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
  *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
+ *  among = { box: [x0, y0, x1, y1], draw(view, deep) }: something else that is drawn between the parts. Its shader gets view for its places in pixels and writes gl_FragDepth = (deep[0]/d+deep[1])*.5+.5 with d = 1 - z/lens.far
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
-export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null } = {}) {
-  if (!things.length) return; const gl = stage.gl, W = stage.W, H = stage.H; warmUp(); mirrorRoom(now); flush();
+export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null, among = null } = {}) {
+  if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H; warmUp(); mirrorRoom(now); flush();
   const b = canvasFor(canvas.width, canvas.height), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
   // only the part of the picture where something is
   let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const t of things) { const p = t.m.parts[t.part], c = rotate(t.Q, p.mid), q = seen(t.x + c[0] * t.size, t.y - c[1] * t.size, t.z + c[2] * t.size), r = p.r * t.size * most3(t.Q) * q[2] * 1.12 + 3; x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); }
-  const flat = (f) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const q = seen(f.x + f.u[0] * i + f.v[0] * j, f.y - f.u[1] * i - f.v[1] * j, f.z + f.u[2] * i + f.v[2] * j); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } }; if (floor) flat(floor); discs?.forEach(flat);
+  const flat = (f) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const q = seen(f.x + f.u[0] * i + f.v[0] * j, f.y - f.u[1] * i - f.v[1] * j, f.z + f.u[2] * i + f.v[2] * j); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } }; if (floor) flat(floor); discs?.forEach(flat); if (among) { const [p, q, u, v] = among.box; x0 = Math.min(x0, p); y0 = Math.min(y0, q); x1 = Math.max(x1, u); y1 = Math.max(y1, v); }
   const s = b.w / W, X0 = Math.max(0, Math.floor(x0 * s)), Y0 = Math.max(0, Math.floor(y0 * s)), X1 = Math.min(b.w, Math.ceil(x1 * s)), Y1 = Math.min(b.h, Math.ceil(y1 * s)); if (X1 <= X0 || Y1 <= Y0) return;
   // first from the lamp, only the depth
   const solid = things.filter((t) => !t.ghost && !t.far && !t.skin && t.casts !== false), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
@@ -182,6 +183,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
   let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
   if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); use(P); }
+  if (among) { gl.disable(gl.CULL_FACE); among.draw([2 / W, 2 / H, -1, -1], [a, 1 - a / wf]); gl.enable(gl.CULL_FACE); if (flip) { flip = false; gl.frontFace(gl.CW); } use(P); }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show
