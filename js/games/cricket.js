@@ -1,8 +1,9 @@
 // Cricket: a ground at night, seen from behind the batsman. The bat is in the player's hand, a machine bowls, and a swing
-// sends the ball along the ground or into the stands. Three wickets end the innings, the next one starts by itself.
+// sends the ball along the ground or into the stands. Every level asks for so many runs from so many balls, with three wickets.
 // Everything flies in metres (X to the right, Y up, Z away from the player); sx and sy lay it on the screen.
 import { stage, begin, end, room, draw, quad, strip, glow, shade, drop, pic, region, paint } from "../engine/gl.js";
-import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
+import { openScore, closeScore, number, wide, trophy, GOLDEN, AZURE } from "../engine/score.js";
+import { levels } from "../engine/levels.js";
 import { ptr, near } from "../engine/pointer.js";
 import { openOwn, closeOwn, ownHand, drawOwn, own } from "../engine/own.js";
 import { round, workshop, skins, dropSkins, dropSolids, solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
@@ -17,22 +18,34 @@ const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a 
 const HY = 0.3, LENS = 0.8, EYE = 1.55;                               // the view: the same numbers as in tools/art/maidan.py
 const FROM = 17.6, MEET = 2.35, LINE = 1.93, BALL = 0.095, FALL = 9.8, TALL = 0.52, ROPE = 49.6, STAND = 57;      // metres
 const HOLD = 0.16, ASPECT = 150 / 851;                                // the bat: where it is held, as part of its length from the end of the handle
-const GOLD = 0xffd24a, BLUE = 0x62d2ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KEY = "shahzad.best.cricket", KNOWS = "shahzad.knows.cricket";
+const GOLD = 0xffd24a, BLUE = 0x62d2ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KNOWS = "shahzad.knows.cricket";
 let A = null, alive = false, W = 0, H = 0, U = 1, time = 0, real = 0;
-let ball = null, phase = "wait", gap = 0, total = 0, shown = 0, lost = 0, over = [], best = 0, base = 0, call = null, innings = null, slow = 0, seen = 1, away = 9, idle = 0, shows = true, pilot = false, later = [], red = 0, wall = null, blink = [], pulse = 0, rings = [];
+let ball = null, phase = "wait", gap = 0, total = 0, shown = 0, lost = 0, over = [], job = null, call = null, slow = 0, seen = 1, away = 9, idle = 0, shows = true, pilot = false, later = [], red = 0, wall = null, blink = [], pulse = 0, rings = [];
 const per = (z) => (LENS * H) / z, sx = (x, z) => W / 2 + x * per(z), sy = (y, z) => HY * H + (EYE - y) * per(z);
 function layout() { W = stage.W; H = stage.H; U = Math.min(W / 412, H / 760); }
-const level = () => clamp(base + total / 80, 0, 1);
+
+/* ---------- the levels ---------- */
+// balls: so many are bowled. k: how fast and how clever, 0 to 1. big: large slow balls that all fly far
+/** The same number is always the same level: the runs for one, two and three stars are a share of what is possible. */
+function plan(n) {
+  const e = Math.min(1, (n - 1) / 28), big = n % 10 === 5, fast = n % 10 === 0, balls = big ? 6 : n < 4 ? 6 : n < 9 ? 8 : n < 20 ? 10 : 12, most = balls * 6, q = big ? [0.45, 0.66, 0.86] : [mix(0.17, 0.36, e), mix(0.33, 0.53, e), mix(0.47, 0.69, e)];
+  return { balls, big, k: big ? 0 : clamp(mix(0, 0.85, e) + (fast ? 0.18 : 0), 0, 1), marks: q.map((f) => Math.round(f * most)) };
+}
+const lv = levels("cricket", { name: "Cricket", begin: setUp });
+function setUp(n) { job = plan(n); total = shown = lost = 0; over = []; call = null; later = []; ball = null; pilot = false; flown = -1; risen = 0; red = 0; idle = 0; rest(0.35); lv.earn(job.marks); }
+/** The runs arrive on the board and in the bar. */
+function give() { const d = total - shown; shown = total; if (d > 0) { pulse = 1; sfx.ding(d); lv.add(d); } }
+const level = () => clamp(job.k - 0.07 * lv.fails + 0.012 * over.length, 0, 1);
 
 /** On the screen; far away it is drawn bigger than it is, so that it can be followed. */
-const size = (b) => Math.max(BALL * per(b.z), (b.hit != null ? 5 : 3.6) * U);
+const size = (b) => Math.max(BALL * (b.fat || 1) * per(b.z), (b.hit != null ? 5 : 3.6) * U);
 
 /* ---------- the ball comes ---------- */
 function bowl(show = false) {
-  const k = show ? 0 : level(), v = mix(8.4, 15, k) * rand(0.94, 1.06), deep = k > 0.35 && Math.random() < 0.2, zb = show ? 5.4 : deep ? rand(3.3, 3.8) : rand(4.7, 6.6), v2 = v * 0.92, T1 = (FROM - zb) / v, T2 = (zb - MEET) / v2;
-  const straight = !show && Math.random() < 0.34 + 0.22 * k + Math.min(0, base) * 0.5, xa = show ? -0.06 : straight ? rand(-0.09, 0.09) : (Math.random() < 0.5 ? -1 : 1) * rand(0.17, 0.3), ya = show ? 0.62 : deep ? rand(0.16, 0.3) : straight ? rand(0.3, 0.5) : rand(0.4, 0.78);
+  const big = !show && job.big, k = show ? 0 : level(), v = mix(8.4, 15, k) * rand(0.94, 1.06) * (big ? 0.86 : 1), deep = k > 0.35 && Math.random() < 0.2, zb = show ? 5.4 : deep ? rand(3.3, 3.8) : rand(4.7, 6.6), v2 = v * 0.92, T1 = (FROM - zb) / v, T2 = (zb - MEET) / v2;
+  const straight = !show && Math.random() < 0.3 + 0.26 * k, xa = show ? -0.06 : straight ? rand(-0.09, 0.09) : (Math.random() < 0.5 ? -1 : 1) * rand(0.17, 0.3), ya = show || big ? 0.62 : deep ? rand(0.16, 0.3) : straight ? rand(0.3, 0.5) : rand(0.4, 0.78);
   const x0 = -0.72, turn = k > 0.2 && Math.random() < 0.6 ? rand(-0.34, 0.34) * k : 0, xb = mix(x0, xa, T1 / (T1 + T2)) - turn, y0 = 1.2;
-  ball = { t: 0, x: x0, y: y0, z: FROM, x0, y0, xb, zb, xa, ya, v, v2, T1, T2, u1: (BALL - y0) / T1 + (FALL * T1) / 2, u2: (ya - BALL) / T2 + (FALL * T2) / 2, k: mix(0.42, 0.86, k), bounced: false, hit: null, passed: false, R: turned(), w: [rand(5, 9), rand(-2, 2), rand(-2, 2)], path: [], a: 1 };
+  ball = { t: 0, x: x0, y: y0, z: FROM, x0, y0, xb, zb, xa, ya, v, v2, T1, T2, u1: (BALL - y0) / T1 + (FALL * T1) / 2, u2: (ya - BALL) / T2 + (FALL * T2) / 2, k: mix(0.42, 0.86, k), bounced: false, hit: null, passed: false, R: turned(), w: [rand(5, 9), rand(-2, 2), rand(-2, 2)], path: [], a: 1, fat: big ? 1.75 : 1 };
   phase = "come"; sfx.thup(); burst(sx(x0, FROM), sy(y0, FROM), 5, 120 * U, [0xffffff, 0xffc890], { life: 0.3, size: 1.6 * U });
 }
 function comes(b, dt) {
@@ -50,13 +63,13 @@ function missed() { over.push(0); phase = "gone"; gap = 1.1; }
 
 /* ---------- the bat hits it ---------- */
 function strike(b, f, vx, vy, px, py) {
-  const v = Math.hypot(vx, vy) || 1, sweet = 1.12 - Math.abs(f - 0.74) * 1.1, p = (v / (1000 * U * near())) * clamp(sweet, 0.6, 1.12), down = vy > 0.62 * v;
+  const v = Math.hypot(vx, vy) || 1, sweet = 1.12 - Math.abs(f - 0.74) * 1.1, p = (v / (1000 * U * near())) * clamp(sweet, 0.6, 1.12) * (b.fat > 1 ? 1.4 : 1), down = vy > 0.62 * v;
   const n = p < 0.24 ? 0 : p < 0.34 ? 1 : p < 0.44 ? 2 : p < 0.52 ? 3 : p < 0.95 || down ? 4 : 6, side = clamp((vx / v) * 0.2 + rand(-0.06, 0.06) + b.x * 0.1, -0.24, 0.24), big = n > 3; let vz, u, rub = 0.1;
   if (n === 6) { const T = rand(1.85, 2.15), high = p > 1.9 ? rand(23, 27) : rand(4.5, 13.5); vz = (STAND - b.z) / T; u = (high - b.y) / T + (FALL * T) / 2; } else if (n === 4) { vz = rand(25, 29); u = rand(1.4, 3.4); } else { vz = [2.4, 9, 13, 17][n]; u = [0.5, 1.6, 2, 2.4][n]; rub = [2.4, 0.95, 0.85, 0.75][n]; }
   Object.assign(b, { hit: n, vz, vy: u, vx: vz * side, rub, age: 0, w: [-14 - 10 * p, rand(-6, 6), rand(-6, 6)], path: [] }); phase = "gone"; gap = big ? 2.5 : n ? 1.7 : 1.1; slow = big ? 0.07 : 0;
   sfx.bat(); if (big) sfx.swish(0.9); buzz(big ? 45 : 18); rings.push({ x: px, y: py, r: (big ? 74 : 44) * U, t: 0 });
   burst(px, py, big ? 22 : 8, (big ? 760 : 320) * U, [0xffffff, 0xffe9b0, 0xffc04a], { life: 0.4, size: 2.6 * U, g: 500 * U, dir: Math.atan2(vy, vx), spread: big ? 3 : 6.28 });
-  if (pilot) return; over.push(n); total += n; if (n) { call = { n, t: 0 }; const mark = total >= 100 && total - n < 100 ? "c_100" : total >= 50 && total - n < 50 ? "c_50" : null; later.push([big ? 0.28 : 0.2, "c" + n]); if (mark) later.push([1.75, mark]); else if (big && Math.random() < 0.22) later.push([1.7, "c_vah"]); }
+  if (pilot) return; give(); over.push(n); total += n; if (n) { call = { n, t: 0 }; const mark = total >= 100 && total - n < 100 ? "c_100" : total >= 50 && total - n < 50 ? "c_50" : null; later.push([big ? 0.28 : 0.2, "c" + n]); if (mark) later.push([1.75, mark]); else if (big && Math.random() < 0.22) later.push([1.7, "c_vah"]); }
   if (n && shows) { shows = false; try { localStorage.setItem(KNOWS, "1"); } catch {} }
 }
 function flies(b, dt) {
@@ -78,15 +91,8 @@ function bowled(b) {
   lost++; over.push("W"); phase = "gone"; gap = lost > 2 ? 1.5 : 2.4; flown = 0; red = 1; sfx.wicket(); buzz(120); const s = clamp(b.x / 0.1, -1, 1), px = sx(b.x, LINE), py = sy(b.y, LINE);
   for (const q of post) { const near = 1 - Math.min(1, Math.abs(q.i - s) * 0.6); Object.assign(q, { x: 0, y: 0, a: 0, vx: (q.i * 150 + (q.i - s) * 120 + rand(-50, 50)) * U, vy: -(260 + 420 * near) * U, w: (q.i - s * 0.4) * rand(2.5, 4.5) + rand(-1, 1) }); }
   for (const q of bail) Object.assign(q, { x: 0, y: 0, a: 0, vx: (q.i * 420 + rand(-120, 120)) * U, vy: -rand(720, 980) * U, w: rand(-14, 14) }); ball = null;
-  burst(px, py, 20, 620 * U, [0xffffff, 0xff6a4a, 0xffc04a], { life: 0.5, size: 2.8 * U, g: 700 * U }); burst(px, py, 9, 330 * U, [0xe3b878, 0xc99a5a], { life: 0.9, size: 3.4 * U, kind: SHRED, g: 1100 * U, up: 120 * U }); later.push([0.22, "c_out"]); if (lost > 2) later.push([1.5, "end"]);
+  burst(px, py, 20, 620 * U, [0xffffff, 0xff6a4a, 0xffc04a], { life: 0.5, size: 2.8 * U, g: 700 * U }); burst(px, py, 9, 330 * U, [0xe3b878, 0xc99a5a], { life: 0.9, size: 3.4 * U, kind: SHRED, g: 1100 * U, up: 120 * U }); later.push([0.22, "c_out"]);
 }
-function finish() {
-  const gold = total > best && total > 5; innings = { n: total, t: 0, gold, r: trophy(String(total), ...(gold ? GOLDEN : AZURE)) }; if (total > best) { best = total; try { localStorage.setItem(KEY, String(best)); } catch {} }
-  if (gold) { sfx.hitBig(); say("c_naya", 0.2); burst(W / 2, H * 0.36, 60, 700 * U, PARTY, { life: 1.8, size: 4.6 * U, kind: SHRED, g: 420 * U, drag: 2.2, up: 220 * U }); } else say("c_phir", 0.5);
-  base = clamp(base + (total < 8 ? -0.18 : total > 45 ? 0.1 : 0), -0.36, 0.3); phase = "over"; gap = 3.6;
-}
-function fresh() { drop(innings?.r); total = shown = lost = 0; over = []; innings = null; call = null; }
-
 /* ---------- the bat follows the hand ---------- */
 const bat = { x: 0, y: 0, a: 1.4, L: 300, have: 0, old: [], px: 0, py: 0, pa: 1.4, vx: 0, vy: 0, cut: true };
 const turn = (a, b) => { let d = (b - a) % 6.28318; return d > 3.14159 ? d - 6.28318 : d < -3.14159 ? d + 6.28318 : d; };
@@ -136,22 +142,20 @@ function pilotPose() {
 const lights = [];
 function play(dt) {
   idle += real; if (ptr.on) { away = 0; idle = 0; } else away += real; seen += ((ptr.on || pilot ? 1 : 0) - seen) * Math.min(1, real * 12);
-  if (pilot && ptr.on) { pilot = false; ball = null; bat.old.length = 0; fresh(); rest(0.9); } else if (!pilot && !ptr.on && phase !== "over" && away > (shows ? 1 : 7) && !total && !lost) { pilot = true; ball = null; rest(0.5); }
+  if (pilot && ptr.on) { pilot = false; ball = null; bat.old.length = 0; rest(0.9); } else if (!pilot && !ptr.on && lv.ready && away > (shows ? 1 : 7) && !over.length) { pilot = true; ball = null; rest(0.5); }
   if (!pilot && away > 2.5 && ball && ball.hit == null) { ball.a -= dt * 3; if (ball.a <= 0) { ball = null; rest(0.6); } }
   pose(real); const b = ball; if (b) { if (b.hit != null) flies(b, dt); else { comes(b, dt); if (ball === b) meets(b); } }
   if (ball) { const o = ball, p = o.path, x = sx(o.x, o.z), y = sy(o.y, o.z); spin(o.R, o.w[0], o.w[1], o.w[2], dt); for (const q of p) q[3] += real; while (p.length && p[0][3] > (o.hit != null ? 0.34 : 0.2)) p.shift(); p.push([x, y, size(o), 0]); }
-  if (phase === "over") { innings.t += real; gap -= real; if (gap <= 0 && ptr.on) { fresh(); rest(0.6); } else if (gap <= 0 && away > 6) { fresh(); rest(0.6); } }
-  else if (phase !== "come") { gap -= real; if (gap <= 0 && (pilot || (ptr.on && ptr.seen > 0.5 && bat.have >= 1 && lost < 3))) { if (ball && ball.hit != null && ball.z < 40 && ball.hit < 4) ball = null; if (!ball) bowl(pilot); } }
-  if (flown >= 0) { flown += real; for (const q of [...post, ...bail]) { q.vy += 1700 * U * real; q.x += q.vx * real; q.y += q.vy * real; q.a += q.w * real; } if (flown > 1.75 && lost < 3) { flown = -1; risen = 0; sfx.knock(0.5, 0.9); } } else risen = Math.min(1, risen + real / 0.34);
-  if (flown < 0 && lost > 2 && phase !== "gone") flown = 9;
+  if (phase !== "come" && lv.ready) { gap -= real; const out = lost > 2 || over.length >= job.balls; if (out) { if (gap <= 0.3 && !call) lv.done(0.5); } else if (gap <= 0 && (pilot || (ptr.on && ptr.seen > 0.5 && bat.have >= 1 && lost < 3))) { if (ball && ball.hit != null && ball.z < 40 && ball.hit < 4) ball = null; if (!ball) bowl(pilot); } }
+  if (flown >= 0) { flown += real; for (const q of [...post, ...bail]) { q.vy += 1700 * U * real; q.x += q.vx * real; q.y += q.vy * real; q.a += q.w * real; } if (flown > 1.75 && lost < 3 && lv.playing) { flown = -1; risen = 0; sfx.knock(0.5, 0.9); } } else risen = Math.min(1, risen + real / 0.34);
 }
 export function frame(t, dt) {
-  real = Math.min(dt, 0.05); time += real; begin(t); if (!A) { end(); return; }
+  const d = Math.min(dt, 0.05); real = lv.paused ? 0 : d; time += real; begin(t); if (!A || !job) { end(); return; }
   slow = Math.max(0, slow - real); play(real * (slow > 0 ? 0.12 : 1)); moveParts(real);
-  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const id = later[i][1]; later.splice(i, 1); if (id === "end") finish(); else say(id); }
+  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const id = later[i][1]; later.splice(i, 1); say(id); }
   red = Math.max(0, red - real * 1.1); lights.length = 0; lights.push([W / 2, H * 0.1, H * 0.6, 0xdfeaff, 0.4]); if (red) lights.push([W / 2, H * 0.85, H * 0.5, 0xff2a1a, 0.9 * red]); room(0.44, lights);
-  ground(); board(); const b = ball; if (b && b.z >= LINE) ballAt(b); if (b && b.hit == null && !b.passed) aim(b); wicket(); if (b && b.z < LINE) ballAt(b);
-  ownHand(real); const back = ptr.palm < -0.15, mine = !pilot && own.on && !own.off; if (mine && !back) drawOwn(); theBat(mine && !back); if (mine && back) drawOwn(); sparks(); drawParts(); shout(); if (pilot || (own.off && ptr.on)) { const q = along(bat, HOLD); demoHand(q[0] - 4 * U, q[1], true, 0.95); } end();
+  ground(); if (lv.up === 1) board(); const b = ball; if (b && b.z >= LINE) ballAt(b); if (b && b.hit == null && !b.passed) aim(b); wicket(); if (b && b.z < LINE) ballAt(b);
+  ownHand(real); const back = ptr.palm < -0.15, mine = !pilot && own.on && !own.off; if (mine && !back) drawOwn(); theBat(mine && !back); if (mine && back) drawOwn(); sparks(); drawParts(); shout(); if (lv.up < 1) board(); if (pilot || (own.off && ptr.on)) { const q = along(bat, HOLD); demoHand(q[0] - 4 * U, q[1], true, 0.95); } lv.frame(d); end();
 }
 /** The ground, the stands, the lights and the machine that bowls. */
 function ground() {
@@ -185,17 +189,16 @@ function theBat(front) {
 function sparks() {
   for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.26; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.4 + 1.1 * (1 - (1 - q.t) ** 2)); draw(A.ring, q.x, q.y, s * 2, s * 2, 0, 0.8 * (1 - q.t), 0xffffff, 1); }
 }
-/** The big screen of the ground: runs, the wickets that are left, the last six balls. */
+/** The big screen of the ground: runs and how many are needed, the wickets that are left, every ball of the level. When a level begins it stands big in the middle. */
 function board() {
-  const x = W / 2, y = 0.158 * H, w = 232 * U, h = 96 * U; pulse = Math.max(0, pulse - real * 3); draw(A.board, x, y, w * 1.06, h * 1.14); number(shown, x - 34 * U, y - 11 * U, (shown > 99 ? 74 : 88) * U * (1 + 0.22 * pulse), 1, 0, pulse > 0 ? 0xfff0b8 : GOLD);
-  for (let i = 0; i < 3; i++) { const left = i < 3 - lost; draw(A.pics.stump, x + (62 + i * 17) * U, y - 12 * U, 8.4 * U, 50 * U, 0, left ? 1 : 0.28, left ? 0xffffff : 0xff5a4a); }
-  const last = over.slice(-6); for (let i = 0; i < 6; i++) { const q = last[i], cx = x + (i - 2.5) * 23 * U, cy = y + 31 * U; draw(A.disc, cx, cy, 17 * U, 17 * U, 0, q == null ? 0.16 : 0.95, q == null ? 0xffffff : q === "W" ? 0xe5392b : q === 6 ? 0xf0a012 : q === 4 ? 0x2a8bff : 0x4a5566); if (q) number(q, cx, cy, (q === "W" ? 12 : 15.5) * U, 1); else if (q === 0) draw(A.disc, cx, cy, 4 * U, 4 * U, 0, 0.9); }
+  const e = lv.up, z = U * mix(1.42, 1, e), x = W / 2, y = mix(0.53, 0.158, e) * H, w = 232 * z, h = 96 * z; pulse = Math.max(0, pulse - real * 3); draw(A.board, x, y, w * 1.06, h * 1.14);
+  const need = "/" + job.marks[0], s1 = 80 * z, s2 = 35 * z, w1 = wide(shown, s1), w2 = wide(need, s2), x0 = x - 32 * z - (w1 + w2) / 2, there = shown >= job.marks[0]; number(shown, x0 + w1 / 2, y - 11 * z, s1 * (1 + 0.22 * pulse), 1, 0, pulse > 0 ? 0xfff0b8 : GOLD); number(need, x0 + w1 + w2 / 2 + 1 * z, y + 2 * z, s2, 1, 0, there ? 0x62e08a : 0xc9d4e6);
+  for (let i = 0; i < 3; i++) { const left = i < 3 - lost; draw(A.pics.stump, x + (62 + i * 17) * z, y - 12 * z, 8.4 * z, 50 * z, 0, left ? 1 : 0.28, left ? 0xffffff : 0xff5a4a); }
+  const N = job.balls, step = Math.min(23, 212 / N) * z, r = Math.min(17, (212 / N) * 0.84) * z; for (let i = 0; i < N; i++) { const q = over[i], cx = x + (i - (N - 1) / 2) * step, cy = y + 31 * z; draw(A.disc, cx, cy, r, r, 0, q == null ? 0.2 : 0.95, q == null ? 0xffffff : q === "W" ? 0xe5392b : q === 6 ? 0xf0a012 : q === 4 ? 0x2a8bff : 0x4a5566); if (q) number(q, cx, cy, r * (q === "W" ? 0.7 : 0.91), 1); else if (q === 0) draw(A.disc, cx, cy, r * 0.24, r * 0.24, 0, 0.9); }
 }
-/** The runs of this ball, big, then they fly up to the board. At the end the whole innings. */
+/** The runs of this ball, big, then they fly up to the board. */
 function shout() {
-  if (call) { const c = call; c.t += real; const big = c.n > 3, a0 = big ? 0.16 : 0.05, t = c.t - a0, stay = big ? 1.05 : 0.7, fly = ease((t - stay) / 0.26), s = (c.n === 6 ? 250 : c.n === 4 ? 215 : 130) * U, k = t < 0 ? 0 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), x = mix(W / 2, W / 2 - 34 * U, fly), y = mix(H * 0.43, 0.15 * H, fly); if (t > 0) { if (big) { const r = c.n === 6 ? A.six : A.four, z = s * 1.02 * k * mix(1, 0.34, fly); glow(x, y, s * 0.95 * k * (1 - fly), c.n === 6 ? 0xffa01c : 0x2a8bff, 0.6 * (1 - fly)); draw(r, x, y, (z * r.w) / r.h, z, Math.sin(t * 9) * 0.05 * Math.exp(-t * 3), 1 - fly * 0.4); } else number(c.n, x, y, s * k * mix(1, 0.5, fly), 1 - fly * 0.4); } if (fly >= 1) { call = null; shown = total; pulse = 1; sfx.ding(c.n); } }
-  else shown = total;
-  if (innings) { const m = innings, k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((3.5 - m.t) * 3, 0, 1), y = H * 0.42; if (a <= 0) return; shade(W / 2, y + 20 * U, 250 * U * k, 190 * U * k, 0.55 * a); glow(W / 2, y, 210 * U * k, m.gold ? 0xffb21c : 0x3a7bff, 0.5 * a); if (m.gold) crownAt(W / 2, y - 112 * U, 128 * U * k, 0, a); const h = 210 * U * k, w = (h * m.r.w) / m.r.h, z = Math.min(1, (W * 0.84) / (w || 1)); draw(m.r, W / 2, y + 26 * U, w * z, h * z, 0, a); }
+  if (call) { const c = call; c.t += real; const big = c.n > 3, a0 = big ? 0.16 : 0.05, t = c.t - a0, stay = big ? 1.05 : 0.7, fly = ease((t - stay) / 0.26), s = (c.n === 6 ? 250 : c.n === 4 ? 215 : 130) * U, k = t < 0 ? 0 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), x = mix(W / 2, W / 2 - 34 * U, fly), y = mix(H * 0.43, 0.15 * H, fly); if (t > 0) { if (big) { const r = c.n === 6 ? A.six : A.four, z = s * 1.02 * k * mix(1, 0.34, fly); glow(x, y, s * 0.95 * k * (1 - fly), c.n === 6 ? 0xffa01c : 0x2a8bff, 0.6 * (1 - fly)); draw(r, x, y, (z * r.w) / r.h, z, Math.sin(t * 9) * 0.05 * Math.exp(-t * 3), 1 - fly * 0.4); } else number(c.n, x, y, s * k * mix(1, 0.5, fly), 1 - fly * 0.4); } if (fly >= 1) { call = null; give(); } }
 }
 
 /* ---------- screen ---------- */
@@ -214,15 +217,15 @@ function pictures(o) {
   }), { mip: true });
 }
 export async function open() {
-  alive = true; time = slow = red = pulse = idle = 0; later = []; blink = []; rings = []; wall = null; ball = null; flown = -1; risen = 1; base = 0; away = 9; seen = 1; pilot = false; clearParts(); fresh(); best = 0; shows = true; phase = "wait"; gap = 1; Object.assign(bat, { have: 0, old: [], a: 1.46 });
-  try { best = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("cricket");
-  const o = await load(); if (!o) return; pictures(o); layout(); openScore(); openOwn(); const q = wanted() || { x: W * 0.7, y: H * 0.7, a: 1.46, L: 268 * U }; Object.assign(bat, { x: q.x, y: q.y, a: q.a, L: q.L }); A = o;
+  alive = true; time = slow = red = pulse = idle = 0; later = []; blink = []; rings = []; wall = null; ball = null; flown = -1; risen = 1; away = 9; seen = 1; pilot = false; job = null; clearParts(); shows = true; phase = "wait"; gap = 1; Object.assign(bat, { have: 0, old: [], a: 1.46 });
+  try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("cricket");
+  const o = await load(); if (!o) return; pictures(o); layout(); openScore(); openOwn(); const q = wanted() || { x: W * 0.7, y: H * 0.7, a: 1.46, L: 268 * U }; Object.assign(bat, { x: q.x, y: q.y, a: q.a, L: q.L }); A = o; await lv.open();
 }
-export function close() { alive = false; hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four, innings?.r]) drop(r); innings = null; dropSkins(A.skins); dropSolids(A.set); closeScore(); closeOwn(); A = null; } dropDemo(); later = []; blink = []; rings = []; ball = null; }
-export function resize() { if (A) layout(); }
+export function close() { alive = false; lv.close(); hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four]) drop(r); job = null; dropSkins(A.skins); dropSolids(A.set); closeScore(); closeOwn(); A = null; } dropDemo(); later = []; blink = []; rings = []; ball = null; }
+export function resize() { if (A) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
-export const debug = () => ({ ready: !!A, phase, total, lost, over: over.join(""), best, pilot, gap: +gap.toFixed(2), ball: ball && { x: Math.round(sx(ball.x, ball.z)), y: Math.round(sy(ball.y, ball.z)), z: +ball.z.toFixed(2), at: [Math.round(sx(ball.xa, MEET)), Math.round(sy(ball.ya, MEET))], hit: ball.hit, left: +((ball.T1 + ball.T2 - ball.t)).toFixed(2) }, bat: [Math.round(bat.x), Math.round(bat.y), +bat.a.toFixed(2), +bat.have.toFixed(2)] });
+export const debug = () => ({ ready: !!A, phase, total, lost, over: over.join(""), lv: lv.debug(), pilot, gap: +gap.toFixed(2), ball: ball && { x: Math.round(sx(ball.x, ball.z)), y: Math.round(sy(ball.y, ball.z)), z: +ball.z.toFixed(2), at: [Math.round(sx(ball.xa, MEET)), Math.round(sy(ball.ya, MEET))], hit: ball.hit, left: +((ball.T1 + ball.T2 - ball.t)).toFixed(2) }, bat: [Math.round(bat.x), Math.round(bat.y), +bat.a.toFixed(2), +bat.have.toFixed(2)] });
 export const test = {
   bowl(o = {}) { shows = false; pilot = false; ball = null; bowl(); if (ball) { if (o.x != null) { const b = ball; b.xa = o.x; b.xb = mix(b.x0, b.xa, b.T1 / (b.T1 + b.T2)); } if (o.y != null) { ball.ya = o.y; ball.u2 = (o.y - BALL) / ball.T2 + (FALL * ball.T2) / 2; } } return ball; },
-  score(n, w = 0) { total = shown = n; lost = w; }, strike(vx, vy, f = 0.74) { if (!ball) bowl(); const b = ball; b.z = 2.5; b.y = 0.55; b.x = 0; strike(b, f, vx * U, vy * U, sx(b.x, b.z), sy(b.y, b.z)); return b.hit; }, out() { if (!ball) bowl(); ball.z = LINE; ball.x = 0.02; ball.y = 0.4; ball.passed = true; bowled(ball); }, hold(s) { gap = s; }, get bat() { return bat; },
+  lv, plan, score(n, w = 0) { total = shown = n; lost = w; }, strike(vx, vy, f = 0.74) { if (!ball) bowl(); const b = ball; b.z = 2.5; b.y = 0.55; b.x = 0; strike(b, f, vx * U, vy * U, sx(b.x, b.z), sy(b.y, b.z)); return b.hit; }, out() { if (!ball) bowl(); ball.z = LINE; ball.x = 0.02; ball.y = 0.4; ball.passed = true; bowled(ball); }, hold(s) { gap = s; }, get bat() { return bat; },
 };

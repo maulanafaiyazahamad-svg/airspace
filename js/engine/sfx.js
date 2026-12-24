@@ -53,6 +53,15 @@ export function whizz(len = 1.1) {
   const f = noise(t, len, "bandpass", 2300, 4, 1, 0.01); f.disconnect(); f.connect(chop); fall(f.frequency, 2400, 640); o.type = "sawtooth"; fall(o.frequency, rnd(560, 700), 150); og.gain.value = 0.11; o.connect(og).connect(chop);
   env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.75, t + 0.03); env.gain.setValueAtTime(0.75, t + len * 0.55); env.gain.exponentialRampToValueAtTime(0.0001, t + len); chop.connect(env).connect(out()); for (const s of [flap, o]) { s.start(t); s.stop(t + len + 0.05); }
 }
+/** a star lights up: a small bell, higher for each of the three; and one goes out */
+export function star(i = 0) { const t = T(); if (t < 0) return; const f = [784, 988, 1319][i] || 1319; thump(t, 230, 90, 0.09, 0.4); noise(t, 0.05, "highpass", 5200, 0, 0.2, 0.001); ping(t, f, 0.75, 0.13); ping(t + 0.045, f * 1.5, 0.6, 0.07); ping(t + 0.09, f * 2, 0.6, 0.06); }
+export function starOut() { const t = T(); if (t < 0) return; thump(t, 260, 105, 0.14, 0.4); noise(t, 0.05, "lowpass", 800, 0, 0.3); ping(t, 330, 0.25, 0.04); }
+/** a level begins: something big flies in and stands */
+export function level() { const t = T(); if (t < 0) return; const f = noise(t, 0.2, "bandpass", 500, 1.1, 0.4, 0.09); f.frequency.exponentialRampToValueAtTime(3000, t + 0.17); thump(t + 0.17, 170, 55, 0.17, 0.7); noise(t + 0.17, 0.05, "highpass", 2600, 0, 0.25, 0.001); ping(t + 0.17, 1175, 0.6, 0.05); }
+/** lost: two soft steps down */
+export function fail() { const t = T(); if (t < 0) return; ping(t, 392, 0.3, 0.08); thump(t, 200, 120, 0.12, 0.35); ping(t + 0.19, 294, 0.5, 0.08); thump(t + 0.19, 140, 55, 0.22, 0.55); }
+/** the last seconds */
+export function second() { const t = T(); if (t < 0) return; noise(t, 0.012, "bandpass", 2300, 3, 0.7, 0.0008); thump(t, 880, 520, 0.03, 0.22); }
 /** the machine lets a ball go */
 export function thup() { const t = T(); if (t < 0) return; thump(t, 260, 90, 0.07, 0.45); noise(t, 0.05, "bandpass", 900, 1, 0.35, 0.002); }
 /** stumps and bails knocked over: wood on wood, a few times, then quiet */

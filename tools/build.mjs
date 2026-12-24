@@ -10,7 +10,7 @@ const esbuild = createRequire(path.join(HOME, "x.js"))("esbuild"), hash = (b) =>
 
 // Which file lies in which pack. The first line that fits wins. m1- is for weak phones (light models), m2- for the others (js/main.js leaves the other ones out). The order is the order in which they come to the phone.
 const PACKS = [
-  ["home", /^(tiles|fonts|ui)\/|^hand\/(point|pinch|naap|warm)|^voice\/(wah|gino)/], ["tracker", /^model\//],
+  ["home", /^(tiles|fonts|ui|level)\/|^hand\/(point|pinch|naap|warm)|^voice\/(wah|gino)/], ["tracker", /^model\//],
   ["phal", /^khel\/phal|^voice\/phal/], ["carrom", /^khel\/(carrom|goti)|^voice\/carrom/], ["cricket", /^khel\/(cric|maidan)|^voice\/cricket/], ["aam", /^khel\/aam/], ["ball", /^khel\/ball|^voice\/ball/],
   ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^hand\/teen|^voice\/patthar/], ["rail", /^hand\/ginti|^voice\/rail/], ["jodo", /^voice\/jodo/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
   ["sajao", /^hand\/|^khel\/(n_|haath)/], ["mehndi", /^khel\/m_/], ["robot", /^robot\//],
@@ -26,7 +26,7 @@ for (const n of order) {
   parts.forEach((list, i) => { const all = Buffer.concat(list.map((q) => q[1])), name = `${n}${i ? "." + (i + 1) : ""}-${hash(all)}.pack`; let at = 0; want.set(name, all); for (const [f, b] of list) { FILES[f] = [name, at, b.length]; at += b.length; } });
 }
 
-const css = ["app", "home", "hud"].map((n) => read(`css/${n}.css`).toString()).join("\n"), small = (await esbuild.transform(css, { loader: "css", minify: true, target: "chrome89" })).code, worker = (await esbuild.transform(read("js/track-worker.js").toString(), { minify: true, target: "chrome89", format: "esm" })).code;
+const css = ["app", "home", "hud", "levels"].map((n) => read(`css/${n}.css`).toString()).join("\n"), small = (await esbuild.transform(css, { loader: "css", minify: true, target: "chrome89" })).code, worker = (await esbuild.transform(read("js/track-worker.js").toString(), { minify: true, target: "chrome89", format: "esm" })).code;
 const out = await esbuild.build({ entryPoints: [path.join(ROOT, "js/main.js")], bundle: true, format: "esm", minify: true, target: "chrome89", write: false, legalComments: "none", charset: "utf8", logLevel: "error", plugins: [{ name: "app", setup(b) {
   b.onLoad({ filter: /\/js\/files\.js$/ }, () => ({ contents: `export const FILES = ${JSON.stringify(FILES)}, TEXTS = ${JSON.stringify({ css: small, "js/track-worker.js": worker })};` }));
   // three.js lies on the phone. It is only fetched when the robot opens (js/main.js), so here it is taken from where main.js has put it.

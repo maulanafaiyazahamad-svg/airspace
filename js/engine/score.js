@@ -1,11 +1,11 @@
 // The big numbers, the gold crown and the heavy numbers of a trophy that several games show.
 import { draw, drop, region, paint, part } from "./gl.js";
 import { quality } from "./quality.js";
-const SIGNS = "0123456789W"; let sheet = null, sign = {}, tall = 1, crown = null, users = 0;
+const SIGNS = "0123456789W/"; let sheet = null, sign = {}, tall = 1, crown = null, users = 0;
 export function openScore() {
   users++; if (sheet) return;
   const px = 200, k = Math.min(2, devicePixelRatio || 1) * (quality.level < 2 ? 0.6 : 1), m = document.createElement("canvas").getContext("2d"), font = `700 ${px * k}px Baloo, Geist, sans-serif`; m.font = font;
-  const wide = [...SIGNS].map((s) => m.measureText(s).width), pad = 14 * k, cw = Math.ceil(Math.max(...wide.slice(0, 10)) + pad * 2), ww = Math.ceil(wide[10] + pad * 2), ch = Math.ceil(px * k * 0.86), at = (i) => (i === 10 ? [cw * 5, 0, ww] : [(i % 5) * cw, ((i / 5) | 0) * ch, cw]);
+  const wide = [...SIGNS].map((s) => m.measureText(s).width), pad = 14 * k, cw = Math.ceil(Math.max(...wide.slice(0, 10)) + pad * 2), ww = Math.ceil(Math.max(wide[10], wide[11]) + pad * 2), ch = Math.ceil(px * k * 0.86), at = (i) => (i > 9 ? [cw * 5, (i - 10) * ch, ww] : [(i % 5) * cw, ((i / 5) | 0) * ch, cw]);
   sheet = region(paint(cw * 5 + ww, ch * 2, (c) => { c.font = font; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 9 * k; [...SIGNS].forEach((s, i) => { const [x, y, w] = at(i); c.fillText(s, x + w / 2, y + ch * 0.8); }); }), { mip: true });
   tall = ch; sign = {}; [...SIGNS].forEach((s, i) => { const [x, y, w] = at(i); sign[s] = { r: part(sheet, x, y, w, ch), adv: wide[i] - 2 * k }; });
   crown = region(paint(192, 132, (c) => {
@@ -18,7 +18,8 @@ export function openScore() {
   }), { mip: true });
 }
 export function closeScore() { if (!users || --users) return; drop(sheet); drop(crown); sheet = crown = null; }
-/** A number (or W) with its middle at x, y ; size = height of the letters' box. */
+/** A number (or W, or /) with its middle at x, y ; size = height of the letters' box. wide() tells how much room it takes. */
+export const wide = (n, size) => { let w = 0; if (sheet) for (const c of String(n)) w += sign[c].adv; return (w * size) / tall; };
 export function number(n, x, y, size, a = 1, rot = 0, rgb = 0xffffff) {
   if (!sheet || a <= 0) return; const s = String(n), z = size / tall; let w = 0; for (const c of s) w += sign[c].adv; let px = -w / 2; const c = Math.cos(rot), q = Math.sin(rot);
   for (const ch of s) { const d = sign[ch], m = (px + d.adv / 2) * z; draw(d.r, x + m * c, y + m * q, d.r.w * z, d.r.h * z, rot, a, rgb); px += d.adv; }

@@ -1,5 +1,7 @@
-// Aam Todo: pull a mango off the branch and put it or throw it into the basket. The voice counts.
-// Shaking the branch brings mangoes down too, and the basket can be carried under them.
+// Aam Todo: pull a mango off the branch and put it or throw it into the basket. The voice counts. Shaking the branch brings
+// mangoes down too, and the basket can be carried under them. Every level asks for so many in so much time. Green ones jump out
+// of the basket again, a golden one counts three, wind shakes the tree, the basket slides, and in every fifth level the mangoes
+// fall by themselves and the basket follows the hand.
 import { stage, begin, end, room, draw, quad, glow, line, text, fingers, drop, pic, part as cut, openFingers } from "../engine/gl.js";
 import { ptr, holding, grip, hit, near } from "../engine/pointer.js";
 import { ui } from "../engine/ui.js";
@@ -9,13 +11,29 @@ import { burst, moveParts, drawParts, clearParts, DUST } from "../engine/parts.j
 import * as sfx from "../engine/sfx.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import { demoHand, loadDemo, dropDemo } from "../engine/demo.js";
+import { levels } from "../engine/levels.js";
 import { buzz } from "../core.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 const FULL = 10, LAST = 50;                          // mangoes in a basket; the voice can count this far
 let S = null, alive = false, U = 1, W = 0, H = 0, G = 2100, floor = 0, time = 0;
 let main = null, back = null, bunches = [], spots = [], mangoes = [], leaves = [], bk = null;
-let held = null, shake = null, target = null, count = 0, num = null, helped = false, calm = 0, ticks = 0, hush1 = 0, wonAt = -1;
+let held = null, shake = null, target = null, count = 0, num = null, helped = false, calm = 0, ticks = 0, hush1 = 0, wonAt = -1, job = null, gust = 0, gustT = 6, nextFall = 0, falls = 0;
+
+/* ---------- the levels ---------- */
+// n: how many mangoes. sour: how many of them are green. gold: golden ones come. wind, slide: the tree moves, the basket moves. rain: they fall by themselves
+const FIRST = [{ n: 5 }, { n: 8 }, { n: 8, sour: 0.35 }, { n: 10, gold: true }, { n: 12, rain: 1.5 }, { n: 10, slide: 1 }, { n: 10, wind: 1, sour: 0.3 }, { n: 12, sour: 0.45, gold: true }, { n: 12, slide: 1, wind: 1 }, { n: 16, rain: 1.25, sour: 0.35, gold: true }];
+/** The same number is always the same level. */
+function plan(n) {
+  let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1000) / 1000; l = n % 5 === 0 ? { n: Math.round(16 + 12 * k), rain: 1.25 - 0.45 * k, sour: 0.35 + 0.15 * k, gold: true } : { n: Math.round(11 + 8 * k), sour: d(1) < 0.65 ? 0.3 + 0.2 * k : 0, gold: d(2) < 0.5, wind: d(3) < 0.5 ? 1 : 0, slide: d(4) < 0.5 ? 1 : 0 }; }
+  return { sour: 0, gold: false, wind: 0, slide: 0, rain: 0, ...l, seconds: Math.round(l.rain ? 14 + l.n * (l.rain + 1.4) : (n < 3 ? 30 : 24 - 6 * k) + l.n * (5.2 - 1.3 * k)) };
+}
+const lv = levels("aam", { name: "Aam Todo", quiet: true, begin: setUp, all: () => { bk.mode = "full"; bk.t = 0; bk.held = false; wonAt = -1; lv.win(1.9); }, over: () => { sfx.creak(0.8, 0.7); lv.lose(0.8); } });
+function setUp(n) {
+  job = plan(n); count = 0; num = null; gust = falls = 0; gustT = rand(3, 5); nextFall = 1.2; mangoes = mangoes.filter((m) => m.state === "tree" || m === held); if (bk.items.length || bk.mode !== "stay") { bk.items = []; bk.mode = "come"; bk.t = 0; bk.x = -bk.w; bk.y = bk.rest; bk.held = false; }
+  for (const m of mangoes) m.sour = m.gold = false; if (job.sour) { const on = mangoes.filter((m) => m.state === "tree" && m !== held); on.forEach((m, i) => { if (i % 3 === n % 3) { m.sour = true; m.ripe = 0; } }); }
+  lv.time(job.seconds); lv.goals([{ n: job.n, icon: (x, y, s) => draw(S.aam1, x, y, s * 0.78, (s * 0.78 * S.aam1.h) / S.aam1.w, 0.14) }]);
+}
 
 /* ---------- the tree ---------- */
 // middle of the branch in its picture, from the thick end to the tip
@@ -47,7 +65,8 @@ function layout() {
   held = shake = target = null;
 }
 function grow(p, size = 0) {
-  const w = 76 * U; p.m = { spot: p, state: "tree", w, h: (w * S.aam1.h) / S.aam1.w, kind: Math.random() < 0.6 ? 1 : 2, grow: size, ripe: size, ripeT: rand(2.5, 5), th: 0, om: size ? rand(0.5, 1.1) : 0, r: p.L, vr: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vrot: 0, ph: rand(0, 6), k: 1, age: 0 }; mangoes.push(p.m);
+  const w = 76 * U; p.m = { spot: p, state: "tree", w, h: (w * S.aam1.h) / S.aam1.w, kind: Math.random() < 0.6 ? 1 : 2, grow: size, ripe: size, ripeT: rand(2.5, 5), th: 0, om: size ? rand(0.5, 1.1) : 0, r: p.L, vr: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vrot: 0, ph: rand(0, 6), k: 1, age: 0, sour: false, gold: false, shiver: 0 }; mangoes.push(p.m);
+  const m = p.m; if (!job || size) return; m.gold = job.gold && Math.random() < 0.12 && !mangoes.some((q) => q.gold); m.sour = !m.gold && Math.random() < job.sour; if (!job.sour) m.ripeT = 0.9; if (m.gold || job.rain) m.ripeT = 0.35;
 }
 /** Leaves near x, y get a push. */
 function stir(x, y, v, far = 150) { for (const l of bunches) { const [px, py] = at(l.b, l.s, l.v), d = Math.hypot(px - x, py + l.w * 0.4 - y); if (d < far * U) l.om += rand(-1, 1) * v * (1 - d / (far * U)) * 5; } }
@@ -56,7 +75,7 @@ function shed(x, y, n) { n = Math.round(n * Math.min(1, 0.4 + quality.parts * 0.
 function moveTree(dt) {
   for (const b of [main, back]) {
     if (b.come > 0.001) { b.come *= Math.exp(-dt * 5.5); if (b.come < 0.001) b.come = 0; }
-    let load = 2.6 * Math.sin(time * 0.8 + b.ph) + b.pull; if (b === main) for (const p of spots) if (p.m) load += 2.4 * U * p.s * p.m.grow;
+    let load = 2.6 * Math.sin(time * 0.8 + b.ph) + b.pull + gust * 20 * U * Math.sin(time * 5.2 + b.ph); b.push += gust * 34 * U * Math.sin(time * 3.4); if (b === main) for (const p of spots) if (p.m) load += 2.4 * U * p.s * p.m.grow;
     b.vb += ((load - b.bend) * 150 - b.vb * 6.2) * dt; b.bend += b.vb * dt; b.vs += ((b.push - b.sway) * 150 - b.vs * 6.2) * dt; b.sway += b.vs * dt; b.pull = b.push = 0;
   }
   for (const l of bunches) { l.om += (-(l.th - 0.035 * Math.sin(time * 1.25 + l.ph)) * 26 - l.om * 2.7 - l.b.vb * 0.0016 * l.flip) * dt; l.th += l.om * dt; }
@@ -68,9 +87,10 @@ function moveTree(dt) {
 
 /* ---------- mangoes ---------- */
 const SNAP = 58;                                     // the stem gives way after this much stretching, px on a normal phone
-function free(m, vx, vy) { if (m.spot) { m.spot.m = null; m.spot.wait = rand(2.2, 4.5); m.spot = null; } m.state = "free"; m.vx = vx; m.vy = vy; m.age = 0; }
+const again = () => (job?.rain ? rand(0.2, 0.7) : rand(2, 3.8));            // seconds until the next one grows there
+function free(m, vx, vy) { if (m.spot) { m.spot.m = null; m.spot.wait = again(); m.spot = null; } m.state = "free"; m.vx = vx; m.vy = vy; m.age = 0; }
 function pluck(m) {                                  // the stem breaks
-  const [ax, ay] = at(m.spot.b, m.spot.s); m.spot.m = null; m.spot.wait = rand(2.2, 4.5); m.spot = null; m.state = "held"; sfx.snap(); sfx.rustle(0.9); buzz(18); stir(ax, ay, 2.6, 260); shed(ax, ay, 4); burst(ax, ay + 6, 7, 170 * U, [0xcfe27a, 0x8fb84a], { life: 0.4, size: 2.2 * U, kind: DUST }); helped = true; try { localStorage.setItem("shahzad.knows.take", "1"); } catch {}
+  const [ax, ay] = at(m.spot.b, m.spot.s); m.spot.m = null; m.spot.wait = again(); m.spot = null; m.state = "held"; sfx.snap(); sfx.rustle(0.9); buzz(18); stir(ax, ay, 2.6, 260); shed(ax, ay, 4); burst(ax, ay + 6, 7, 170 * U, [0xcfe27a, 0x8fb84a], { life: 0.4, size: 2.2 * U, kind: DUST }); helped = true; try { localStorage.setItem("shahzad.knows.take", "1"); } catch {}
 }
 function reach(x, y, extra) { let best = null, bd = 1e9; for (const m of mangoes) { if (m.state === "in" || m.state === "held" || m.grow < 0.7 || m.state === "gone") continue; const d = Math.hypot(m.x - x, m.y - y); if (d < m.h * 0.5 + extra && d < bd) { best = m; bd = d; } } return best; }
 const G2 = [0, 0];
@@ -90,14 +110,15 @@ function letGo() {
 // where the ten lie in the basket: across, down (parts of its width), turn
 const PLACE = [[-0.2, 0.15, 1.25], [0.19, 0.16, -1.15], [0.0, 0.11, 1.8], [-0.29, 0.05, 0.7], [0.29, 0.05, -0.8], [-0.1, 0.0, -1.5], [0.13, -0.01, 1.2], [-0.21, -0.09, -1.0], [0.21, -0.1, 0.9], [0.01, -0.15, 1.65]];
 function into(m) {
+  if (!lv.playing) return; if (m.sour || (job.sour && m.ripe < 0.45)) { m.no = true; m.vy = -640 * U; m.vx = (m.x < W / 2 ? 1 : -1) * rand(190, 280) * U; m.vrot = rand(-7, 7); bk.vsq += 4; sfx.thud(0.7); sfx.creak(0.5, 0.8); buzz(30); lv.more(-3); return; }
   m.state = "in"; const i = bk.items.length; m.bx = m.x - bk.x; m.by = m.y - bk.y; m.at = PLACE[Math.min(i, FULL - 1)]; m.at0 = m.at[2] + rand(-0.15, 0.15); m.rot = ((m.rot + 3.1416) % 6.2832 + 6.2832) % 6.2832 - 3.1416; bk.items.push(m); m.vy = Math.min(m.vy, 900 * U); bk.vsq += 5.5; calm = 0;
-  if (++count > LAST) count = 1; num = { n: count, t: 0 }; sfx.thud(0.55); sfx.creak(0.5, 1.4); buzz(12); say("n" + count, 0.1); burst(m.x, bk.y - 4, 9, 260 * U, [0xffe08a, 0xffffff], { life: 0.45, size: 2.4 * U, up: 120 * U });
-  if (bk.items.length >= FULL) { bk.mode = "full"; bk.t = 0; bk.held = false; }
+  const worth = m.gold ? 3 : 1; count += worth; for (let j = 0; j < worth; j++) lv.got(0, m.x, bk.y - 10 * U, 0xffc84a, j * 0.09); if (m.gold) { sfx.glint(1); sfx.ding(12); burst(m.x, bk.y - 10 * U, 26, 520 * U, [0xffd24a, 0xfff4c8], { life: 0.8, size: 3 * U, g: 500 * U, up: 160 * U }); } num = { n: count, t: 0 }; sfx.thud(0.55); sfx.creak(0.5, 1.4); buzz(12); say("n" + Math.min(count, LAST), 0.1); burst(m.x, bk.y - 4, 9, 260 * U, [0xffe08a, 0xffffff], { life: 0.45, size: 2.4 * U, up: 120 * U });
+  if (bk.items.length >= FULL && count < job.n) { bk.mode = "full"; bk.t = 0; bk.held = false; }
 }
 function moveMangoes(dt) {
   for (let i = mangoes.length - 1; i >= 0; i--) {
     const m = mangoes[i]; m.age += dt;
-    if (m.grow < 1) m.grow = Math.min(1, m.grow + dt / 1.3); else if (m.ripe < 1 && m.state === "tree") m.ripe = Math.min(1, m.ripe + dt / m.ripeT);
+    if (m.grow < 1) m.grow = Math.min(1, m.grow + dt / 1.3); else if (m.ripe < 1 && m.state === "tree" && !m.sour) m.ripe = Math.min(1, m.ripe + dt / m.ripeT);
     if (m === held) {
       const f = Math.exp(-dt * 11), px = m.x; m.ox *= f; m.oy *= f; grip(m.h, G2); m.x = G2[0] + m.ox; m.y = G2[1] + m.oy;
       if (m.spot) {
@@ -110,7 +131,8 @@ function moveMangoes(dt) {
       continue;
     }
     if (m.state === "tree") {
-      const p = m.spot, [ax, ay] = at(p.b, p.s), L = p.L + m.h / 2;
+      const p = m.spot, [ax, ay] = at(p.b, p.s), L = p.L + m.h / 2; m.om += gust * Math.sin(time * 4.1 + m.ph * 0.4) * 9 * dt;
+      if (m.shiver > 0) { m.shiver -= dt; m.om += Math.sin(time * 60) * 26 * dt; if (m.shiver <= 0) { sfx.snap(); shed(ax, ay, 2); stir(ax, ay, 1.2, 180); free(m, rand(-40, 40) * U, 30 * U); m.light = 0.3 + 0.16 * Math.min(1, lv.n / 25); m.vrot = rand(-2, 2); continue; } }
       m.om += (-(1500 / (L / U + 40)) * Math.sin(m.th) - 0.75 * m.om + 0.22 * Math.sin(time * 1.1 + m.ph)) * dt; m.th += m.om * dt; m.vr += ((p.L * (0.35 + 0.65 * m.grow) - m.r) * 210 - m.vr * 8) * dt; m.r += m.vr * dt;
       const d = m.r + (m.h / 2) * m.grow; m.x = ax + Math.sin(m.th) * d; m.y = ay + Math.cos(m.th) * d; m.rot = -m.th;
       if (ptr.slap > 1250 * U && !ptr.grab && m.grow > 0.8 && hit(m.x, m.y, m.w * 0.4)) { m.om += clamp((ptr.svx * Math.cos(m.th) - ptr.svy * Math.sin(m.th)) / d, -9, 9) * Math.min(1, dt * 14); if (ptr.slap > 2000 * U && m.ripe > 0.7) { sfx.snap(); shed(ax, ay, 3); stir(ax, ay, 2, 200); free(m, ptr.svx * 0.45, ptr.svy * 0.35); m.vrot = rand(-5, 5); } }
@@ -120,17 +142,17 @@ function moveMangoes(dt) {
       const [sx, sy, r] = [m.at[0] * bk.w, m.at[1] * bk.w, m.at0]; m.vx += ((sx - m.bx) * 190 - m.vx * 15) * dt; m.vy += ((sy - m.by) * 190 - m.vy * 15) * dt; m.bx += m.vx * dt; m.by += m.vy * dt; m.rot += (r - m.rot) * Math.min(1, dt * 9); m.k += (0.76 - m.k) * Math.min(1, dt * 9); m.x = bk.x + m.bx; m.y = bk.y + m.by; continue;
     }
     /* loose: flying, bouncing, rolling */
-    const R = m.w * 0.47, y0 = m.y; m.vy += G * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.rot += m.vrot * dt;
+    const R = m.w * 0.47, y0 = m.y; m.vy += G * (m.light || 1) * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.rot += m.vrot * dt;
     if (m.state !== "gone") { if (m.x < R && m.vx < 0) { m.x = R; m.vx *= -0.5; m.vrot *= -0.6; if (m.vx > 90 * U) sfx.knock(0.35, 0.6); } else if (m.x > W - R && m.vx > 0) { m.x = W - R; m.vx *= -0.5; m.vrot *= -0.6; if (m.vx < -90 * U) sfx.knock(0.35, 0.6); } }
     else if (m.x < -m.h || m.x > W + m.h) { mangoes.splice(i, 1); continue; }
-    if (bk.mode === "stay" && m.state === "free") {
+    if (bk.mode === "stay" && m.state === "free" && !m.no) {
       const dx = m.x - bk.x, rim = bk.y;
       if (m.vy > 0 && y0 <= rim + 6 * U && m.y > rim - 6 * U && Math.abs(dx) < bk.half * 0.92) { into(m); continue; }
       for (const s of [-1, 1]) { const ex = m.x - (bk.x + s * bk.half), ey = m.y - rim, d = Math.hypot(ex, ey), r = R + 5 * U; if (d < r && d > 0.1) { const nx = ex / d, ny = ey / d, vn = m.vx * nx + m.vy * ny; m.x += nx * (r - d); m.y += ny * (r - d); if (vn < 0) { m.vx -= 1.45 * vn * nx; m.vy -= 1.45 * vn * ny; m.vrot = rand(-4, 4); bk.vsq += Math.min(3, -vn * 0.004); if (vn < -160 * U) { sfx.creak(0.6, 1.2); sfx.thud(0.3); } } } }
       if (m.y > rim + 8 * U && Math.abs(dx) < bk.half * 0.86 + R) { const s = dx < 0 ? -1 : 1; m.x = bk.x + s * (bk.half * 0.86 + R); if (m.vx * s < 0) m.vx *= -0.3; }
     }
     const low = floor - R * 0.86;
-    if (m.y > low) { if (m.vy > 130 * U) { sfx.thud(clamp(m.vy / (1500 * U), 0.12, 0.8)); if (m.vy > 700 * U) burst(m.x, floor, 6, 120 * U, 0xb9a78a, { life: 0.4, size: 4 * U, kind: DUST, spread: 3, dir: -1.57, g: 60 }); } m.y = low; m.vy *= m.vy > 130 * U ? -0.36 : 0; m.vx *= Math.exp(-dt * (m.state === "gone" ? 0.2 : 2.6)); m.vrot = m.vx / R; }
+    if (m.y > low) { m.light = 1; m.no = false; if (m.vy > 130 * U) { sfx.thud(clamp(m.vy / (1500 * U), 0.12, 0.8)); if (m.vy > 700 * U) burst(m.x, floor, 6, 120 * U, 0xb9a78a, { life: 0.4, size: 4 * U, kind: DUST, spread: 3, dir: -1.57, g: 60 }); } m.y = low; m.vy *= m.vy > 130 * U ? -0.36 : 0; m.vx *= Math.exp(-dt * (m.state === "gone" ? 0.2 : 2.6)); m.vrot = m.vx / R; }
     if (ptr.slap > 800 * U && !ptr.grab && m.state === "free" && m.age > 0.25 && hit(m.x, m.y, R)) { const k = Math.min(1, dt * 22); m.vx += (ptr.svx * 0.8 - m.vx) * k; m.vy += (ptr.svy * 0.8 - m.vy) * k; }
   }
   for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) {     // hanging ones push each other apart
@@ -140,8 +162,13 @@ function moveMangoes(dt) {
   }
   const down = mangoes.filter((m) => m.state === "free" && m.y > floor - m.h);
   for (let i = 0; i < down.length; i++) for (let j = i + 1; j < down.length; j++) { const a = down[i], b = down[j], dx = b.x - a.x, min = a.w * 0.9; if (Math.abs(dx) < min) { const p = (min - Math.abs(dx)) * 0.5 * Math.min(1, dt * 12) * (dx < 0 ? -1 : 1); a.x -= p; b.x += p; } }
-  if (down.length > 6) { const m = down[0]; m.state = "gone"; m.vx = (m.x < W / 2 ? -1 : 1) * 260 * U; }
+  if (down.length > (job?.rain ? 3 : 6)) { const m = down[0]; m.state = "gone"; m.vx = (m.x < W / 2 ? -1 : 1) * 260 * U; }
   for (const p of spots) if (!p.m && !p.b.come) { p.wait -= dt; if (p.wait <= 0) grow(p); }
+  if (job.rain && lv.ready && !lv.hold && ptr.on && (nextFall -= dt) <= 0) { const on = spots.filter((p) => p.m && p.m.grow >= 1 && !p.m.shiver && (p.m.ripe > 0.9 || p.m.sour)); if (on.length) { on[(Math.random() * on.length) | 0].m.shiver = 0.45; nextFall = job.rain * rand(0.8, 1.2); falls++; } }
+}
+/** Wind comes in gusts. */
+function moveWind(dt) {
+  if (!job.wind) { gust = 0; return; } gustT -= dt; const on = gustT < 0 && gustT > -1.8; if (gustT < -1.8) gustT = rand(3.5, 6.5); gust += ((on ? 1 : 0) - gust) * Math.min(1, dt * 3.5); if (gust > 0.4 && Math.random() < dt * 9) { sfx.rustle(0.35 * gust); leaves.length < 20 && leaves.push({ x: -20, y: rand(0.1, 0.6) * H, vx: rand(420, 760) * U, vy: rand(-60, 60) * U, rot: rand(0, 6), vr: rand(-6, 6), ph: rand(0, 6), w: rand(22, 38) * U, blown: true }); }
 }
 
 /* ---------- the basket ---------- */
@@ -150,16 +177,17 @@ function moveBasket(dt) {
   if (bk.mode === "stay") {
     if (bk.held) { const f = Math.exp(-dt * 11); bk.ox *= f; bk.oy *= f; bk.x = clamp(ptr.gx + bk.ox, bk.w * 0.3, W - bk.w * 0.3); bk.y = Math.min(bk.rest, ptr.gy + bk.oy + bk.h * 0.12); bk.vy = 0; }
     else if (bk.y < bk.rest) { bk.vy += G * dt; bk.y += bk.vy * dt; if (bk.y >= bk.rest) { bk.y = bk.rest; bk.vsq += clamp(bk.vy * 0.008, 0, 9); if (bk.vy > 200 * U) { sfx.thud(0.7); sfx.creak(0.6, 1); buzz(15); } bk.vy = 0; } }
-    else bk.x += (clamp(bk.x, bk.w * 0.52, W - bk.w * 0.52) - bk.x) * Math.min(1, dt * 6);
+    else if (job.rain && ptr.on && !ui.busy) bk.x += (clamp(ptr.cx, bk.w * 0.4, W - bk.w * 0.4) - bk.x) * Math.min(1, dt * 15);
+    else if (job.slide && lv.ready) bk.x += (W / 2 + Math.sin(time * (0.75 + 0.35 * Math.min(1, lv.n / 25))) * (W / 2 - bk.w * 0.5) - bk.x) * Math.min(1, dt * 3); else bk.x += (clamp(bk.x, bk.w * 0.52, W - bk.w * 0.52) - bk.x) * Math.min(1, dt * 6);
   } else if (bk.mode === "full") {
     if (bk.t > 0.55 && wonAt < 0) { wonAt = time; bk.vy = -760 * U; party(); }
-    if (wonAt >= 0) { bk.vy += G * dt; bk.y += bk.vy * dt; if (bk.y >= bk.rest) { bk.y = bk.rest; if (bk.vy > 200 * U) { bk.vsq += 8; sfx.thud(0.8); sfx.creak(0.7, 1); bk.vy = bk.vy > 560 * U ? -bk.vy * 0.45 : 0; } else bk.vy = 0; } if (time - wonAt > 1.7) { bk.mode = "out"; bk.t = 0; bk.vx = 0; sfx.swish(0.5); } }
+    if (wonAt >= 0) { bk.vy += G * dt; bk.y += bk.vy * dt; if (bk.y >= bk.rest) { bk.y = bk.rest; if (bk.vy > 200 * U) { bk.vsq += 8; sfx.thud(0.8); sfx.creak(0.7, 1); bk.vy = bk.vy > 560 * U ? -bk.vy * 0.45 : 0; } else bk.vy = 0; } if (time - wonAt > 1.1 && lv.playing) { bk.mode = "out"; bk.t = 0; bk.vx = 0; sfx.swish(0.5); } }
   } else if (bk.mode === "out") { bk.vx += 2600 * U * dt; bk.x += bk.vx * dt; if (bk.x > W + bk.w) { bk.mode = "come"; bk.t = 0; bk.x = -bk.w; bk.y = bk.rest; wonAt = -1; mangoes = mangoes.filter((m) => m.state !== "in"); bk.items = []; } }
   else { const e = bk.t / 0.7; bk.x = -bk.w + (W / 2 + bk.w) * (1 - Math.exp(-e * 5) * Math.cos(e * 5)); if (e > 1.6) { bk.x = W / 2; bk.mode = "stay"; bk.vx = 0; } }
   bk.tilt += (clamp((bk.x - px) / Math.max(dt, 0.001) * 0.00022, -0.16, 0.16) - bk.tilt) * Math.min(1, dt * 9);
 }
 function party() {
-  sfx.hitBig(); buzz(40); const x = bk.x, y = bk.y; say("wah" + (1 + ((Math.random() * 5) | 0)), 0.5); num = null;
+  if (lv.playing) sfx.hitBig(); buzz(40); const x = bk.x, y = bk.y; say("wah" + (1 + ((Math.random() * 5) | 0)), 0.5); num = null;
   burst(x, y, 46, 900 * U, [0xfff0b0, 0xffc04a, 0xffffff], { life: 0.85, size: 3 * U, spread: 2.4, dir: -1.57, g: 900 * U, drag: 1.5 });
   for (let i = Math.round(16 * Math.min(1.4, 0.5 + quality.parts * 0.5)); i > 0; i--) { const a = -1.57 + rand(-1, 1), v = rand(500, 1150) * U; leaves.push({ x: x + rand(-40, 40) * U, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rand(0, 6), vr: rand(-6, 6), ph: rand(0, 6), w: rand(26, 46) * U }); }
   stir(W / 2, main.y, 2, 500); shed(W / 2, main.y + 60 * U, 8);
@@ -170,7 +198,7 @@ function play(dt) {
   calm += dt; target = null;
   if (ptr.up || !ptr.on) { letGo(); if (bk.held) { bk.held = false; bk.vy = 0; } shake = null; }
   if (!ptr.on || ui.busy) return;
-  const extra = 18 * near() * U;
+  if (job.rain) { calm = 0; return; } const extra = 18 * near() * U;
   if (!held && !bk.held && !shake) {
     target = reach(ptr.gx, ptr.gy, ptr.grab && !ptr.down ? -14 * U : extra);
     if (ptr.grab && target) { take(target); target = null; }
@@ -192,7 +220,7 @@ function drawBranch(b, tint) {
   for (let i = 0; i < n; i++) { const s0 = i / n, s1 = (i + 1) / n, X = (s) => b.x + b.dir * (s * b.len - off) + b.sway * s, Y = (s) => b.y - b.h / 2 + b.bend * s ** 1.6, y0 = Y(s0), y1 = Y(s1); quad(r, X(s0), y0, X(s1), y1, X(s0), y0 + b.h, X(s1), y1 + b.h, 1, tint, 0, r.u0 + (r.u1 - r.u0) * s0, r.v0, r.u0 + (r.u1 - r.u0) * s1, r.v1); }
 }
 function drawBunch(l, tint) { const [x, y] = at(l.b, l.s, l.v), h = (l.w * l.r.h) / l.r.w, a = l.rot + l.th, c = Math.cos(a), s = Math.sin(a), dx = (0.5 - l.pv) * l.w * l.flip, dy = h / 2 - 5 * U; draw(l.r, x + dx * c - dy * s, y + dx * s + dy * c, l.w * l.flip, h, a, 1, tint); }
-function drawMango(m, k = 1) { const w = m.w * m.k * m.grow * k, h = m.h * m.k * m.grow * k; draw(S["aam" + m.kind], m.x, m.y, w, h, m.rot); if (m.ripe < 1) draw(S.aam3, m.x, m.y, w, h, m.rot, 1 - m.ripe); }
+function drawMango(m, k = 1) { const w = m.w * m.k * m.grow * k, h = m.h * m.k * m.grow * k; if (m.gold && m.state !== "in") glow(m.x, m.y, w * 1.25, 0xffc02a, 0.55 + 0.15 * Math.sin(time * 5)); draw(S["aam" + m.kind], m.x, m.y, w, h, m.rot); if (m.gold) draw(S.aam2, m.x, m.y, w, h, m.rot, 0.55, 0xffc84a, 1); if (m.ripe < 1) draw(S.aam3, m.x, m.y, w, h, m.rot, 1 - m.ripe); }
 function drawStem(m) {
   const p = m.spot, [ax, ay] = at(p.b, p.s), hh = (m.h / 2) * m.grow * 0.95, tx = m.x + Math.sin(m.rot) * hh, ty = m.y - Math.cos(m.rot) * hh, d = Math.hypot(tx - ax, ty - ay), slack = Math.max(0, p.L - d) * 0.5, thin = m === held ? 1 - 0.45 * (m.pull || 0) : 1;
   const cx = (ax + tx) / 2 + slack * 0.7 + 3 * U, cy = (ay + ty) / 2 + slack * 0.4; let x0 = ax, y0 = ay;
@@ -200,9 +228,9 @@ function drawStem(m) {
 }
 const shadow = (x, y, w, h, a) => draw(S.soft, x, y, w, h, 0, a, 0);
 export function frame(now, dt) {
-  dt = Math.min(dt, 0.05); time += dt; if (!S || !main) { begin(now); end(); return; }
-  play(dt); moveTree(dt); moveBasket(dt); moveMangoes(dt); moveParts(dt);
-  for (let i = leaves.length - 1; i >= 0; i--) { const l = leaves[i]; l.ph += dt * 2.6; l.vy += ((78 + 40 * Math.abs(Math.sin(l.ph))) * U - l.vy) * dt * 2.2; l.vx += (Math.cos(l.ph) * 95 * U - l.vx) * dt * 2.4; l.x += l.vx * dt; l.y += l.vy * dt; l.rot += (l.vr + Math.cos(l.ph) * 1.4) * dt; if (l.y > floor + 30) leaves.splice(i, 1); }
+  dt = Math.min(dt, 0.05); const real = dt; if (!S || !main || !job) { begin(now); end(); return; } if (lv.paused) dt = 0; time += dt; lv.hold = (!helped && !job.rain) || bk.mode !== "stay";
+  play(dt); moveWind(dt); moveTree(dt); moveBasket(dt); moveMangoes(dt); moveParts(dt);
+  for (let i = leaves.length - 1; i >= 0; i--) { const l = leaves[i]; l.ph += dt * 2.6; l.vy += ((78 + 40 * Math.abs(Math.sin(l.ph))) * U - l.vy) * dt * 2.2; if (!l.blown) l.vx += (Math.cos(l.ph) * 95 * U - l.vx) * dt * 2.4; else if (l.x > W + 40) { leaves.splice(i, 1); continue; } l.x += l.vx * dt; l.y += l.vy * dt; l.rot += (l.vr + Math.cos(l.ph) * 1.4) * dt; if (l.y > floor + 30) leaves.splice(i, 1); }
 
   lights.length = 0; lights.push([W * 0.78, H * 0.02, H * 0.42, 0xffd98a, 0.62]); if (held) lights.push([held.x, held.y, 150 * U, 0xffc46a, 0.3]);
   begin(now); room(0.36, lights);
@@ -228,8 +256,8 @@ export function frame(now, dt) {
   if (held) fingers(holding(), [held.x, held.y, held.h * 0.56]); else if (bk.held || shake) fingers(holding());
   if (!held && !shake && !bk.held && ptr.on && !ptr.grab) { glow(ptr.gx, ptr.gy, 17 * U, 0xffe9a8, 0.55); }
   if (num) { num.t += dt; const t = num.t, k = t > 0.45 ? 1 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), a = clamp((1.25 - t) * 4, 0, 1), r = text(String(num.n), 132, { fill: "#fffaf0", shadow: "rgba(60,20,0,.85)" }), y = bk.y - 104 * U - Math.max(0, t - 0.95) * 90 * U; if (a <= 0) num = null; else { glow(bk.x, y, 120 * U * k, 0xff9a1c, 0.5 * a); draw(r, bk.x, y, r.w * U * k, r.h * U * k, 0, a); } }
-  if (!helped && calm > 2.4 && !main.come) teach();
-  end();
+  if (!helped && calm > 2.4 && !main.come && lv.ready) teach();
+  lv.frame(real); end();
 }
 /** Until the first mango is picked: a hand comes, takes one, pulls it off and puts it into the basket. */
 function teach() {
@@ -246,10 +274,10 @@ export async function open() {
   alive = true; time = calm = 0; count = 0; mangoes = []; leaves = []; bk = main = null; num = null; wonAt = -1; clearParts(); helped = false; try { helped = localStorage.getItem("shahzad.knows.take") === "1"; } catch {}
   loadVoice("gino"); loadVoice("wah"); if (!helped) loadDemo();
   openFingers(); const s = await sheet("khel/aam"); if (!alive) { drop(s.all); return; }
-  S = s; S.stem = cut(S.all, S.at.daal[0] + 90, S.at.daal[1] + 128, 70, 14); layout(); sfx.rustle(1);
+  S = s; S.stem = cut(S.all, S.at.daal[0] + 90, S.at.daal[1] + 128, 70, 14); layout(); sfx.rustle(1); await lv.open();
 }
-export function close() { alive = false; hush(); clearParts(); if (S) { drop(S.all); S = null; } dropDemo(); mangoes = []; bunches = []; spots = []; leaves = []; main = back = bk = held = shake = target = num = null; }
-export function resize() { if (S) layout(); }
+export function close() { alive = false; lv.close(); hush(); clearParts(); if (S) { drop(S.all); S = null; } dropDemo(); mangoes = []; bunches = []; spots = []; leaves = []; main = back = bk = held = shake = target = num = job = null; }
+export function resize() { if (S) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
-export const debug = () => ({ count, held: held ? (held.spot ? "stem" : "loose") : "", basket: bk && [bk.x, bk.y, bk.half, bk.items.length, bk.mode, bk.held], tree: mangoes.filter((m) => m.state === "tree").map((m) => [Math.round(m.x), Math.round(m.y), +m.grow.toFixed(2)]), loose: mangoes.filter((m) => m.state === "free").map((m) => [Math.round(m.x), Math.round(m.y)]), shake: !!shake, come: main && main.come });
-export const test = { fill(n) { for (let i = 0; i < n && bk.items.length < FULL; i++) { const p = spots.find((q) => q.m && q.m.grow >= 1); if (!p) { grow(spots.find((q) => !q.m) || spots[0], 1); i--; continue; } const m = p.m; free(m, 0, 0); m.x = bk.x; m.y = bk.y; m.vy = 200; into(m); } } };
+export const debug = () => ({ lv: lv.debug(), sour: mangoes.filter((m) => m.sour).length, gust: +gust.toFixed(2), falls, count, held: held ? (held.spot ? "stem" : "loose") : "", basket: bk && [bk.x, bk.y, bk.half, bk.items.length, bk.mode, bk.held], tree: mangoes.filter((m) => m.state === "tree").map((m) => [Math.round(m.x), Math.round(m.y), +m.grow.toFixed(2)]), loose: mangoes.filter((m) => m.state === "free").map((m) => [Math.round(m.x), Math.round(m.y)]), shake: !!shake, come: main && main.come });
+export const test = { lv, plan, get job() { return job; }, get all() { return mangoes; }, wind() { job.wind = 1; gustT = -0.1; }, drop(m) { free(m, 0, 0); m.x = bk.x; m.y = bk.y; m.vy = 200; into(m); }, fill(n) { for (let i = 0; i < n && bk.items.length < FULL; i++) { const p = spots.find((q) => q.m && q.m.grow >= 1); if (!p) { grow(spots.find((q) => !q.m) || spots[0], 1); i--; continue; } const m = p.m; free(m, 0, 0); m.x = bk.x; m.y = bk.y; m.vy = 200; into(m); } } };

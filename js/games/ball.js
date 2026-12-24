@@ -1,11 +1,13 @@
-// Ball Uchhalo: keep the ball in the air with the hand, the voice counts. The balloon gets bigger with every touch and bursts
-// at ten, the next ball falls out of it. Every ten brings another ball, after the last kind two fly at once. A ball that
-// falls bounces and hops up again by itself: the count starts anew, nothing else is lost.
+// Ball Uchhalo: keep the ball in the air with the hand, the voice counts. Every level brings its own ball, or two or three at
+// once, and asks for so many touches. Gold stars float in the air: the ball that hits one brings the player three steps further.
+// A ball that falls hops up again by itself, but only three may fall. With the last touch the balloon bursts, any other ball flies off.
 import { stage, begin, end, room, draw, quad, glow, shade, drop, pic, region, paint } from "../engine/gl.js";
-import { openScore, closeScore, number, crownAt } from "../engine/score.js";
+import { openScore, closeScore, number } from "../engine/score.js";
+import { levels } from "../engine/levels.js";
+import { picture } from "../engine/assets.js";
 import { ptr } from "../engine/pointer.js";
 import { solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
-import { burst, moveParts, drawParts, clearParts, SHRED, RAG } from "../engine/parts.js";
+import { burst, moveParts, drawParts, clearParts, SHRED, RAG, DUST } from "../engine/parts.js";
 import * as sfx from "../engine/sfx.js";
 import { loadVoice, say, hush, canSay } from "../engine/voice.js";
 import { demoPoint, loadPoint, dropDemo } from "../engine/demo.js";
@@ -14,12 +16,26 @@ import { DYES, sway, thread, squeezed } from "./balloon.js";
 import { buzz } from "../core.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
-const PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KEY = "shahzad.best.ball", KNOWS = "shahzad.knows.ball";
+const PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KNOWS = "shahzad.knows.ball";
 let O = null, ring = null, alive = false, W = 0, H = 0, U = 1, G = 1250, floor = 0, time = 0, real = 0;
-let balls = [], rings = [], count = 0, best = 0, kind = 0, pace = 1, slow = 0, pop = 0, fallen = null, medal = null, waiting = true, idle = 0, shows = false, later = [], drops = 0, hops = 0, record = 0, newBest = false;
+let balls = [], rings = [], count = 0, pace = 1, slow = 0, pop = 0, waiting = true, idle = 0, shows = false, later = [], hops = 0, job = null, gem = null, gemT = 4, gold = null;
 const was = { on: false, lost: 9, p: Array.from({ length: 6 }, () => [0, 0]) };
 
 function layout() { const w0 = W, h0 = H; W = stage.W; H = stage.H; U = Math.min(W / 412, H / 760); G = 1250 * U * (H / (760 * U)); floor = H - Math.max(16, H * 0.03); for (const o of balls) { if (w0) { o.x *= W / w0; o.y *= H / h0; } o.size = o.f.size * U; } }
+
+/* ---------- the levels ---------- */
+// balls: which ones fly. n: so many touches for three stars. gems: gold stars in the air
+const FIRST = [{ balls: ["gubbara"], n: 12 }, { balls: ["beach"], n: 14 }, { balls: ["gubbara"], n: 18, gems: 1 }, { balls: ["football"], n: 17, gems: 1 }, { balls: ["gubbara", "beach"], n: 22 }, { balls: ["basket"], n: 20, gems: 1 }, { balls: ["tennis"], n: 18, gems: 1 }, { balls: ["beach", "football"], n: 26, gems: 1 }, { balls: ["leather"], n: 20, gems: 1 }, { balls: ["gubbara", "beach", "gubbara"], n: 34, gems: 1 }];
+/** The same number is always the same level. */
+function plan(n) {
+  let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1009) / 1009, one = () => KINDS[1 + Math.floor(d(1) * (KINDS.length - 1))], light = ["gubbara", "beach"]; l = n % 5 === 0 ? { balls: ["gubbara", light[n % 2], one()], n: 34 + 16 * k } : n % 5 === 3 ? { balls: [light[(n >> 1) % 2], one()], n: 26 + 14 * k } : { balls: [one()], n: 20 + 16 * k }; l.gems = 1; }
+  const m = Math.round(l.n); return { gems: 0, ...l, n: m, marks: [Math.round(m * 0.35), Math.round(m * 0.68), m], pace: 0.94 + 0.36 * k, stray: 55 + 175 * Math.min(1, (n - 1) / 14) };
+}
+const lv = levels("ball", { name: "Ball Uchhalo", begin: setUp });
+function setUp(n) {
+  job = plan(n); count = pop = hops = idle = slow = 0; pace = job.pace; waiting = true; gem = null; gemT = rand(2.5, 4); later = [[1.4, "ball_" + job.balls[0]]]; balls = [make(job.balls[0], W / 2, -120 * U)]; rings = []; was.on = false; was.lost = 9;
+  lv.earn(job.marks); const R = turned(), kind = job.balls[0]; lv.lives(3, (x, y, s, on, dt) => { spin(R, 0.2, 0.6, 0, dt / 3); solids(O.set); solid(O.things[kind], 0, x, y, s * 0.47, R, BALLS[kind].gloss, on ? 1 : 0.28, on ? null : [0.05, 0.06, 0.1, 0.75], kind === "gubbara" ? 0xff3148 : 0xffffff, BALLS[kind].lamp); solidsEnd(); });
+}
 
 /* ---------- a ball ---------- */
 function make(n, x, y, vx = 0, vy = 0) {
@@ -37,40 +53,38 @@ function squash(o, dx, dy, k) { const l = Math.hypot(dx, dy) || 1; o.dx = dx / l
 function touch(o, px, py, hx, hy) {
   const f = o.f, r = radius(o), power = clamp(Math.hypot(hx, hy) / (1100 * U), 0, 1), first = waiting; waiting = false; idle = hops = 0; o.cool = 0.24; o.low = 0;
   if (first) { try { localStorage.setItem(KNOWS, "1"); } catch {} shows = false; }
-  count++; pop = 1; const ten = count % 10 === 0, bang = ten && o.n === "gubbara", off = ten && !bang;
+  const on = lv.playing; if (on) { count++; pop = 1; lv.add(1); if (count === 1) for (let i = 1; i < job.balls.length; i++) later.push([1.1 + 1.6 * (i - 1), job.balls[i], i]); } const done = on && !lv.playing, bang = done && o.n === "gubbara", off = !lv.playing && !bang;
   const top = off ? -0.5 * H : mix(0.33, 0.14, power) * H, rise = off ? o.y - top : clamp(o.y - top, 0.14 * H, Math.max(0.15 * H, o.y - r * 0.4)), g = f.g * G, [v, T] = arc(rise, g, f.air);
-  const side = clamp((o.x - px) / r, -1, 1), stray = rand(-1, 1) * (30 + 100 * Math.min(1, count / 40)) * U, to = clamp(mix(o.x + side * 60 * U + hx * 0.2 + stray, W / 2, 0.22), 0.18 * W, 0.82 * W), k = f.air; o.vy = -v; o.vx = off ? (W / 2 - o.x) * 0.5 : k > 0.01 ? ((to - o.x) * k) / (1 - Math.exp(-k * T)) : (to - o.x) / T; o.out = off;
+  const side = clamp((o.x - px) / r, -1, 1), stray = rand(-1, 1) * job.stray * (0.6 + 0.4 * Math.min(1, count / job.n)) * U, to = clamp(mix(o.x + side * 60 * U + hx * 0.2 + stray, W / 2, 0.22), 0.18 * W, 0.82 * W), k = f.air; o.vy = -v; o.vx = off ? (W / 2 - o.x) * 0.5 : k > 0.01 ? ((to - o.x) * k) / (1 - Math.exp(-k * T)) : (to - o.x) / T; o.out = off;
   o.w = [-v / r * 0.3 - rand(0, 1.5), (o.vx / r) * 0.8 + rand(-0.8, 0.8), -side * 5]; o.vt += side * 5; const nx = o.x - px, ny = o.y - py; squash(o, nx, ny, o.n === "gubbara" ? 0.1 + 0.08 * power : 0.12 + 0.16 * power);
   const l = Math.hypot(nx, ny) || 1, X = o.x - (nx / l) * r * 0.9, Y = o.y - (ny / l) * r * 0.9; rings.push({ x: X, y: Y, r: r * (0.7 + 0.5 * power), t: 0 }); if (rings.length > 5) rings.shift();
   burst(X, Y, 5 + 6 * power, (240 + 260 * power) * U, [0xffffff, 0xffe9b0], { life: 0.38, size: 2.1 * U, g: 500 * U }); sfx.tap(o.n, 0.6 + 0.4 * power); buzz(12);
-  if (o.n === "gubbara") { o.grow = 1 + 0.05 * (count % 10); if (count % 10 > 6) sfx.squeak(); }
-  if (canSay("n" + count)) say("n" + count, 0.05); else if (!ten) sfx.ding(count % 10);
-  if (count > best) { if (record > 4 && !newBest && !ten) { newBest = true; sfx.ding(9); burst(W / 2, H * 0.4, 18, 420 * U, [0xffd24a, 0xfff0b0], { life: 0.8, size: 2.6 * U }); } best = count; }
-  if (ten) tenth(o, bang);
+  if (o.n === "gubbara" && !bang) { o.grow = 1 + 0.5 * Math.min(1, count / job.n) ** 1.5; if (count > job.n * 0.7) sfx.squeak(); }
+  if (on && !done) { if (canSay("n" + count)) say("n" + count, 0.05); else sfx.ding(count % 10); }
+  if (done) finale(o);
 }
-/** Every tenth: another ball. */
-function tenth(o, bang) {
-  pace = Math.min(1.55, pace * 1.06); drops = 0; const next = KINDS[(kind + 1) % KINDS.length], two = kind + 1 >= KINDS.length; buzz(40);
-  if (bang) { slow = 0.12; sfx.burstPop(); const r = radius(o); burst(o.x, o.y, 26, 900 * U, o.dye, { life: 0.9, size: 9 * U, kind: RAG, g: 900 * U, drag: 2.4 }); burst(o.x, o.y, 44, 760 * U, PARTY, { life: 1.6, size: 4.6 * U, kind: SHRED, g: 420 * U, drag: 2.6, up: 160 * U }); burst(o.x, o.y, 22, 900 * U, [0xffffff, 0xfff0b0], { life: 0.4, size: 2.6 * U }); rings.push({ x: o.x, y: o.y, r: r * 2.4, t: 0 }); change(o, next, o.x, o.y, 0, -430 * U); }
-  else { sfx.swish(0.8); burst(o.x, o.y, 26, 620 * U, PARTY, { life: 1.3, size: 4.2 * U, kind: SHRED, g: 420 * U, drag: 2.4, up: 120 * U }); o.next = next; }
-  kind++; if (two && balls.length < 2) { later.push([1.5, "ball_do"]); const b = make(next === "gubbara" ? "beach" : "gubbara", W * 0.3, -90 * U, 0, 0); balls.push(b); }
+/** The last touch: the balloon bursts, any other ball flies off through the ceiling. */
+function finale(o) {
+  const r = radius(o); for (const b of balls) if (b !== o && !b.out) b.leaving = true; if (o.n !== "gubbara") { if (!o.out) { o.out = true; o.vy = -arc(o.y + 0.5 * H, o.f.g * G, o.f.air)[0]; } sfx.swish(0.8); return; }
+  slow = 0.12; sfx.burstPop(); burst(o.x, o.y, 26, 900 * U, o.dye, { life: 0.9, size: 9 * U, kind: RAG, g: 900 * U, drag: 2.4 }); burst(o.x, o.y, 44, 760 * U, PARTY, { life: 1.6, size: 4.6 * U, kind: SHRED, g: 420 * U, drag: 2.6, up: 160 * U }); burst(o.x, o.y, 22, 900 * U, [0xffffff, 0xfff0b0], { life: 0.4, size: 2.6 * U }); rings.push({ x: o.x, y: o.y, r: r * 2.4, t: 0 }); o.gone = true;
 }
-function change(o, n, x, y, vx, vy) { const b = make(n, x, y, vx, vy); Object.assign(o, b, { cool: 0.3 }); later.push([0.7, "ball_" + n]); }
 /** It touched the floor. */
 function fall(o) {
-  if (!count) return; const good = count > record && count > 4; if (!good) fallen = { n: count, t: 0, x: W / 2, y: H * 0.4, vy: -260 * U, a: rand(-0.5, 0.5) }; record = Math.max(record, best);
-  if (good) { try { localStorage.setItem(KEY, String(best)); } catch {} later.push([0.15, "ball_naya"]); sfx.hitBig(); burst(W / 2, H * 0.34, 60, 700 * U, PARTY, { life: 1.8, size: 4.6 * U, kind: SHRED, g: 420 * U, drag: 2.2, up: 220 * U }); medal = { n: best, t: 0, gold: true }; }
-  else { sfx.thud(0.5); if (count > 3) later.push([0.2, Math.random() < 0.5 ? "ball_phir" : "ball_gir"]); if (best > 4) medal = { n: best, t: 0, gold: false }; }
-  if (count < 5) { if (++drops > 1) pace = Math.max(0.68, pace * 0.9); } else drops = 0; count = 0; newBest = false; pop = 0;
-  if (balls.length > 1) { const gone = balls.find((b) => b !== o) || balls[1]; gone.leaving = true; balls = [o, gone]; }
+  if (waiting || !lv.playing) return; if (!ptr.on && was.lost > 1.2) { hops = 9; return; } sfx.thud(0.6); buzz(45); burst(o.x, floor, 14, 300 * U, [0xd8c8a8, 0xb9a78a], { life: 0.6, size: 6 * U, kind: DUST, dir: -1.57, spread: 2.6, g: -30 * U }); if (lv.hurt()) later.push([0.2, Math.random() < 0.5 ? "ball_phir" : "ball_gir"]); else { for (const b of balls) b.leaving = true; lv.done(1); }
 }
+/** A gold star floats in the air. The ball that hits it brings three steps. */
+function moveGem(dt) {
+  if (!job.gems || !lv.ready) { if (gem && !lv.playing) gem = null; return; } if (!gem) { if (waiting || !ptr.on || (gemT -= dt) > 0) return; gem = { x: rand(0.18, 0.82) * W, y: rand(0.24, 0.46) * H, t: 0 }; sfx.glint(0.9); return; }
+  gem.t += dt; if (gem.t > 9) { gem = null; gemT = rand(3, 6); return; } const y = gem.y + Math.sin(gem.t * 2) * 8 * U; for (const o of balls) if (!o.leaving && !o.out && Math.hypot(o.x - gem.x, o.y - y) < radius(o) + 27 * U) { sfx.star(1); sfx.glint(1); buzz(30); burst(gem.x, y, 32, 620 * U, [0xffd24a, 0xfff4c8, 0xffffff], { life: 0.8, size: 3 * U, g: 420 * U }); rings.push({ x: gem.x, y, r: 60 * U, t: 0 }); gem = null; gemT = rand(4, 7); count += 3; pop = 1; lv.add(3); if (!lv.playing) finale(o); return; }
+}
+function drawGem() { if (!gem) return; const t = gem.t, k = (1 - Math.exp(-t * 9) * Math.cos(t * 12)) * clamp((9 - t) * 2.5, 0, 1), y = gem.y + Math.sin(t * 2) * 8 * U, s = 58 * U * k, turn = Math.cos(t * 2.6); glow(gem.x, y, 62 * U * k, 0xffb21c, 0.6); draw(gold, gem.x, y, s * (0.22 + 0.78 * Math.abs(turn)), s, 0.08 * Math.sin(t * 2.6)); if (Math.abs(turn) > 0.96) glow(gem.x - 9 * U, y - 11 * U, 15 * U, 0xffffff, 0.9); }
 
 /* ---------- the hand ---------- */
 const now = Array.from({ length: 6 }, () => [0, 0]);
 function near(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return [ax + dx * t, ay + dy * t]; }
 /** Everything the hand passed through since the last frame. */
 function hands(dt) {
-  if (!ptr.on) { if (was.on) { was.on = false; was.lost = 0; } was.lost += dt; return; }
+  if (!ptr.on || !lv.ready && lv.playing) { if (was.on) { was.on = false; was.lost = 0; } was.lost += dt; return; }
   const P = ptr.pts, q = now; q[0][0] = ptr.cx; q[0][1] = ptr.cy; [4, 8, 12, 16, 20].forEach((i, k) => { q[k + 1][0] = P[i][0]; q[k + 1][1] = P[i][1]; });
   const back = !was.on && was.lost < 0.4 && Math.hypot(q[0][0] - was.p[0][0], q[0][1] - was.p[0][1]) < W; if (!was.on && !back) for (let i = 0; i < 6; i++) { was.p[i][0] = q[i][0]; was.p[i][1] = q[i][1]; }
   const span = back ? Math.max(0.05, was.lost) : dt || 0.016, far = Math.max(Math.hypot(q[0][0] - was.p[0][0], q[0][1] - was.p[0][1]), Math.hypot(q[2][0] - was.p[2][0], q[2][1] - was.p[2][1]));
@@ -87,11 +101,11 @@ function hands(dt) {
 /* ---------- everything moves ---------- */
 function moveBall(o, dt) {
   const f = o.f, r = radius(o), g = f.g * G; o.cool -= dt; o.swell += (o.grow - o.swell) * Math.min(1, dt * 9);
-  if (waiting && o === balls[0]) { o.y += (H * 0.42 + Math.sin(time * 1.9) * 9 * U - o.y) * Math.min(1, dt * 3); o.x += (W / 2 - o.x) * Math.min(1, dt * 3); o.vy = 0; }
+  if (waiting && o === balls[0]) { if (!lv.ready) return; o.y += (H * 0.42 + Math.sin(time * 1.9) * 9 * U - o.y) * Math.min(1, dt * 3); o.x += (W / 2 - o.x) * Math.min(1, dt * 3); o.vy = 0; }
   else {
     const k = Math.exp(-f.air * dt); o.vy = o.vy * k + g * dt; o.vx *= k; o.x += o.vx * dt; o.y += o.vy * dt;
     if (!o.leaving) { if (o.x < r && o.vx < 0) { o.vx *= -0.8; o.x = r; squash(o, 1, 0, 0.12); sfx.tap(o.n, 0.35); } else if (o.x > W - r && o.vx > 0) { o.vx *= -0.8; o.x = W - r; squash(o, 1, 0, 0.12); sfx.tap(o.n, 0.35); } }
-    if (o.out && o.y < -r * 1.6) { change(o, o.next || o.n, clamp(o.x, W * 0.3, W * 0.7), -80 * U, 0, 0); o.y = -radius(o) * 1.4; }
+    if (o.out && o.y < -r * 1.6) { o.gone = true; return; }
     const deep = o.n === "gubbara" ? r * 1.36 : r;
     if (o.y > floor - deep && o.vy > 0) {
       o.y = floor - deep; const v = o.vy; if (!o.low && !o.leaving) { fall(o); if (o.n === "gubbara" && o.grow > 1.02) sfx.phuss(); o.grow = 1; } o.low = Math.max(o.low, 0.001);
@@ -108,19 +122,17 @@ function moveBall(o, dt) {
 const lights = [];
 export function frame(t, dt) {
   real = Math.min(dt, 0.05); time += real; begin(t); if (!O) { end(); return; }
-  hands(real); slow = Math.max(0, slow - real); const d = real * (slow > 0 ? 0.3 : 1) * (waiting ? 1 : pace) * (balls.length > 1 ? 0.86 : 1); for (let left = d; left > 0; left -= 0.02) for (const o of balls) moveBall(o, Math.min(0.02, left)); balls = balls.filter((o) => !(o.leaving && o.low > 1.2)); moveParts(real);
-  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { say(later[i][1]); later.splice(i, 1); }
-  const b = balls[0]; lights.length = 0; lights.push([W * 0.25, H * 0.06, H * 0.5, 0xfff0d6, 0.45], [b.x, b.y, 190 * U, 0xffffff, 0.24]); room(0.46, lights);
+  if (!lv.paused) hands(real); slow = Math.max(0, slow - real); const d = lv.paused ? 0 : real * (slow > 0 ? 0.3 : 1) * (waiting ? 1 : pace) * (balls.length > 1 ? 0.86 : 1); for (let left = d; left > 0; left -= 0.02) for (const o of balls) moveBall(o, Math.min(0.02, left)); balls = balls.filter((o) => !o.gone && !(o.leaving && o.low > 1.2)); moveParts(real);
+  moveGem(d); for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= lv.paused ? 0 : real) <= 0) { const [, id, more] = later[i]; later.splice(i, 1); if (!more) say(id); else if (lv.playing) { balls.push(make(id, W * (more % 2 ? 0.28 : 0.72), -90 * U)); if (more === 1) say("ball_do"); } }
+  const b = balls[0] || { x: W / 2, y: H * 0.4 }; lights.length = 0; lights.push([W * 0.25, H * 0.06, H * 0.5, 0xfff0d6, 0.45], [b.x, b.y, 190 * U, 0xffffff, 0.24]); room(0.46, lights);
   // the count, big and quiet behind the ball
-  pop = Math.max(0, pop - real * 3.2); if (count) { const k = (count > 99 ? 0.74 : 1) * (1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop); number(count, W / 2, H * 0.4, 230 * U * k, 0.34 + 0.5 * pop); if (newBest) crownAt(W / 2, H * 0.4 - 128 * U, 92 * U, Math.sin(time * 3) * 0.05); }
-  if (fallen) { const f = fallen; f.t += real; f.vy += 1500 * U * real; f.y += f.vy * real; number(f.n, f.x, f.y, 230 * U, clamp(0.8 - f.t * 0.7, 0, 1), f.a * f.t * 1.6); if (f.t > 1.1) fallen = null; }
-  if (medal && !count) { const m = medal; m.t += real; const k = 1 - Math.exp(-m.t * 9) * Math.cos(m.t * 13), a = clamp((2.6 - m.t) * 3, 0, 1); if (a <= 0) medal = null; else { const y = H * 0.36; if (m.gold) glow(W / 2, y, 190 * U * k, 0xffb21c, 0.5 * a); crownAt(W / 2, y - 62 * U, 104 * U * k, 0, a); number(m.n, W / 2, y + 34 * U, 116 * U * k, a, 0, 0xffe08a); } } else if (count) medal = null;
+  pop = Math.max(0, pop - real * 3.2); if (count) { const k = (count > 99 ? 0.74 : 1) * (1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop); number(count, W / 2, H * 0.42, 230 * U * k, (0.34 + 0.5 * pop) * (lv.playing ? 1 : 0.4)); } drawGem();
   for (const o of balls) { const h = clamp((floor - o.y) / H, 0, 1), r = radius(o); shade(o.x, floor + 2 * U, r * (1.5 - 0.5 * h), r * (0.24 - 0.06 * h), 0.62 * (1 - h) ** 1.3 + 0.1); }
   for (const o of balls) trail(o);
   for (const o of balls) if (o.string) thread(o.string, U);
   solids(O.set); for (const o of balls) { const far = 1 - 0.1 * clamp((floor - o.y) / H, 0, 1); solid(O.things[o.n], 0, o.x, o.y, radius(o) * far, squeezed(o), o.f.gloss, 1, null, o.dye, o.f.lamp); } solidsEnd();
   for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.28; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.5 + 1.1 * (1 - (1 - q.t) ** 2)); draw(ring, q.x, q.y, s * 2, s * 2, 0, 0.75 * (1 - q.t), 0xffffff, 1); }
-  drawParts(); idle += real; if (waiting && (shows || idle > 5)) teach(); end();
+  drawParts(); if (lv.ready) idle += real; if (waiting && balls[0] && lv.ready && (shows || idle > 5)) teach(); lv.frame(real); end();
 }
 const TRAIL = { gubbara: 0, beach: 0xffffff, football: 0xffffff, basket: 0xffa04a, tennis: 0xe6ff6a, leather: 0xff7a6a };
 function trail(o) {
@@ -139,15 +151,15 @@ function pictures() {
   ring = region(paint(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 40, 64, 64, 63); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.72, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }), { mip: true });
 }
 export async function open() {
-  alive = true; time = count = kind = drops = hops = pop = idle = taught = slow = 0; pace = 1; rings = []; later = []; fallen = medal = null; newBest = false; waiting = true; was.on = false; was.lost = 9; clearParts(); balls = []; best = record = 0; shows = true;
-  try { best = record = +localStorage.getItem(KEY) || 0; shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); loadVoice("gino"); loadVoice("ball"); loadVoice("wah");
-  const o = await loadBalls(() => alive); if (!alive || !o) { dropBalls(o); return; } O = o; W = 0; layout(); openScore(); pictures(); balls = [make("gubbara", W / 2, -90 * U)];
+  alive = true; time = count = hops = pop = idle = taught = slow = 0; pace = 1; rings = []; later = []; gem = null; waiting = true; was.on = false; was.lost = 9; clearParts(); balls = []; shows = true;
+  try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); loadVoice("gino"); loadVoice("ball"); loadVoice("wah");
+  const [o, g] = await Promise.all([loadBalls(() => alive), picture("level/star.webp")]); if (!alive || !o) { dropBalls(o); drop(g); return; } O = o; gold = g; W = 0; layout(); openScore(); pictures(); await lv.open();
 }
-export function close() { alive = false; hush(); clearParts(); if (best > 4) try { localStorage.setItem(KEY, String(best)); } catch {} dropBalls(O); O = null; drop(ring); ring = null; closeScore(); dropDemo(); balls = []; rings = []; later = []; }
-export function resize() { if (O) layout(); }
+export function close() { alive = false; lv.close(); hush(); clearParts(); dropBalls(O); O = null; drop(ring); drop(gold); ring = gold = null; closeScore(); dropDemo(); balls = []; rings = []; later = []; gem = null; }
+export function resize() { if (O) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
-export const debug = () => ({ ready: !!O, balls: balls.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(radius(o)), Math.round(o.vy), !!o.low]), count, best, kind, waiting, pace: +pace.toFixed(2) });
+export const debug = () => ({ ready: !!O, balls: balls.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(radius(o)), Math.round(o.vy), !!o.low]), count, waiting, pace: +pace.toFixed(2), gem: gem && [Math.round(gem.x), Math.round(gem.y)], lv: lv.debug() });
 export const test = {
   put(x, y, vx = 0, vy = 0, n = null) { waiting = false; const o = balls[0]; if (n) Object.assign(o, make(n, x, y)); Object.assign(o, { x, y, vx, vy, cool: 0, low: 0, out: false }); return o; },
-  count(n) { count = n; waiting = false; kind = Math.floor(n / 10); const k = KINDS[kind % KINDS.length], o = balls[0]; if (o.n !== k) Object.assign(o, make(k, o.x, o.y)); if (k === "gubbara") o.grow = 1 + 0.05 * (n % 10); }, get balls() { return balls; },
+lv, plan, gem(x, y) { gem = { x, y, t: 0.5 }; }, get balls() { return balls; },
 };
