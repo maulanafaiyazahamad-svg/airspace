@@ -169,18 +169,20 @@ test("keyboard is carried by a fist, text by a pinch", "kb", async (app) => {
 /* ---------- robot ---------- */
 const left = async (app) => (await app.robot()).intactCount;
 const broken = async (app, n, what) => { await app.until((n) => window.shahzad.robot.debug().intactCount <= n, n, what); check(await left(app) === n, `${6 - await left(app)} parts came off instead of ${6 - n}`); };
+// The robot has to have seen the open hand, then the fist. On a busy machine one picture can take most of a second, so ask the robot and don't count the time.
+const burstAt = (app, p, what) => app.until((p) => window.shahzad.robot.debug().burstPhase === p, p, what);
 // A hand that leaves and comes back within two seconds counts as open, fist, open. Stay away longer than that.
 const handAway = async (app) => { await app.show(null); await app.wait(2200); };
 test("robot bursts on open, fist, open and comes back", "robot", async (app) => {
-  await app.shot("standing"); await app.show("open", 206, 620); await app.wait(700); await app.show("fist", 206, 620); await app.wait(500); await app.show("open", 206, 620);
+  await app.shot("standing"); await app.show("open", 206, 620); await burstAt(app, "armed", "the open hand is not seen"); await app.wait(500); await app.show("fist", 206, 620); await burstAt(app, "closed", "the fist is not seen"); await app.wait(400); await app.show("open", 206, 620);
   await broken(app, 0, "it did not burst"); await glassBreaks(app, "the screen glass did not break"); await app.wait(350); await app.shot("burst");
   await app.show(null); await app.until(() => window.shahzad.robot.debug().intactCount === 6, null, "it did not come back"); await app.wait(1500); await app.shot("back");
 });
 test("robot bursts when the fist drops out of view", "robot", async (app) => {
-  await app.show("open", 206, 620); await app.wait(700); await app.show(null); await app.wait(400); await app.show("open", 206, 620); await broken(app, 0, "it did not burst");
+  await app.show("open", 206, 620); await burstAt(app, "armed", "the open hand is not seen"); await app.wait(500); await app.show(null); await burstAt(app, "closed", "a hand that is lost does not count as a fist"); await app.wait(300); await app.show("open", 206, 620); await broken(app, 0, "it did not burst");
 });
 test("robot does not burst from pointing or V", "robot", async (app) => {
-  for (const sign of ["point", "v"]) { await app.show("open", 40, 860); await app.wait(700); await app.show(sign, 14, 860); await app.wait(600); await app.show("open", 40, 860); await app.wait(600); check(await left(app) === 6, `open, ${sign}, open broke it`); }
+  for (const sign of ["point", "v"]) { await app.show("open", 40, 860); await burstAt(app, "armed", "the open hand is not seen"); await app.wait(500); await app.show(sign, 14, 860); await app.wait(600); await app.show("open", 40, 860); await app.wait(600); check(await left(app) === 6, `open, ${sign}, open broke it`); }
 });
 test("robot loses a limb to a finger and to the laser", "robot", async (app) => {
   await app.show("point", ...await app.part("armL")); await broken(app, 5, "pointing did not break the arm"); await app.shot("finger"); await app.show(null);

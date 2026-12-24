@@ -250,6 +250,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - The light version of a model was made by one number for all parts. The rails lost their joints and the ring got corners, the wheels kept more than anyone can see. Look at what one picture draws, not at the size of the file (`lows` and `keep` in `kit3d.py`).
 - Some tests failed now and then, and it was called bad luck for weeks. The scripted hand changed its shape within a millisecond, that was taken for a speed of thousands of pixels, and the grab landed
   outside the screen. A new shape is no movement now (`jump` in `inject()`). When a test fails sometimes, write down every picture around that moment and look for the reason.
+- Two tests of the robot counted milliseconds: open hand for 700, away for 400. When the machine was busy one picture took 800, so the robot never saw the open hand. A test asks the app what it has seen (`burstAt()`), it doesn't count time.
 - Throws missed the basket although they were aimed well: the speed was taken from the places guessed ahead of the hand, up to three times too fast. It comes from real sightings now (`pace()` in `pointer.js`).
 - The shadow of a high stone fell far away on a finger that lay sideways and looked like a stain. It fades with the distance from the ring.
 - A test asked "are the new rings on?" before they were loaded, and the old ones answered. Ask for the thing itself (`rings().set`), not for the number of the button.
