@@ -28,7 +28,7 @@ export { HEAD, FULL };
 /* ---------- start ---------- */
 const MAX = 3000, WORDS = 5;                       // quads per batch; x y u v colour
 const mem = new ArrayBuffer(MAX * 4 * WORDS * 4), F = new Float32Array(mem), U = new Uint32Array(mem);
-let vao, vbo, spr, blurP, camP, layP, n = 0, tex = null, white, dot, noTex, bound = null, target = null;
+let vao, vbo, spr, blurP, camP, layP, holeP, n = 0, tex = null, white, dot, noTex, bound = null, target = null;
 export function openStage() {
   if (gl) return gl;
   gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", desynchronized: false });
@@ -254,5 +254,18 @@ export function fingers(bones, clip = null, soft = 5) {
   for (const b of bones) { gl.uniform4f(camP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(camP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   forget();
 }
+/** Takes the hand out of everything drawn so far, so that the camera's picture shows there: the hand is in front of it. What still belongs behind goes under(). Unlike fingers() it needs no light
+ *  of the room worked out, and phones that are too weak to look at the colours take the bones alone: for them bones = whole(true). */
+export function cutOut(bones, soft = 5) {
+  if (!bones.length || bones.a === 0) return; flush(); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+  if (quality.fingers) fingers(bones, null, soft); else {
+    holeP ||= program(HEAD + `uniform vec4 view, a; uniform vec3 r; out vec2 q; void main(){ vec2 d=a.zw-a.xy; d/=max(length(d),.001); float R=max(r.x,r.y)+r.z; vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); q=mix(a.xy-d*R,a.zw+d*R,k.x)+vec2(-d.y,d.x)*R*(k.y*2.-1.); gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`,
+      HEAD + `in vec2 q; uniform vec4 a; uniform vec3 r; uniform float al; out vec4 o; void main(){ vec2 p=q-a.xy, d=a.zw-a.xy; float h=clamp(dot(p,d)/max(dot(d,d),.001),0.,1.); o=vec4(0.,0.,0.,(1.-smoothstep(-r.z*.5,r.z*.5,length(p-d*h)-mix(r.x,r.y,h)))*al); }`);
+    gl.useProgram(holeP.p); gl.bindVertexArray(noTex); viewUniform(holeP.u.view); gl.uniform1f(holeP.u.al, bones.a ?? 1); for (const b of bones) { gl.uniform4f(holeP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(holeP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } forget();
+  }
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+}
+/** Whatever fn draws goes behind everything that is there already. */
+export function under(fn) { flush(); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); fn(); flush(); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
 /** The whole camera picture as something to draw with (photos). */
 export function cameraPicture() { flush(); return cameraFrame() ? { t: bound, ...cam } : null; }

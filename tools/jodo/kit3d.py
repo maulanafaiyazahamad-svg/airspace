@@ -118,19 +118,20 @@ def shadows(P,N,extra=None,rays=40,far=.55):
             s+=1 if h is None else min(1,(h/far))**.8
         ao[i]=key[k]=s/rays
     return ao
-def save(name,meta=None,around={},low=.42,grain={}):
-    """around: which other parts darken a part, because it is always seen together with them. grain: {part: (how much, how fine)} makes a surface spotted, like stone"""
+def save(name,meta=None,around={},low=.42,grain={},lows={}):
+    """around: which other parts darken a part, because it is always seen together with them. low: how much of the corners the light version keeps, lows: {part: how much} for single parts; things marked o['fine'] are left out of it. grain: {part: (how much, how fine)} makes a surface spotted, like stone"""
     os.makedirs(OUT,exist_ok=True); data={p:grab(p) for p in ORDER}; info={}; half=max(np.abs(np.concatenate([d[0] for d in data.values()])).max(),.001)
     for fine in (1,0):
         verts=[]; index=[]; parts=[]; at=0
         for p in ORDER:
             if fine: P,N,M=data[p]
             else:
+                for o in [o for o in PARTS[p] if o.get('fine')]: PARTS[p].remove(o); bpy.data.objects.remove(o)
                 for o in PARTS[p]:
                     if len(o.data.polygons)>40 or any(m.type=='BEVEL' for m in o.modifiers):
                         for m in o.modifiers:
                             if m.type=='BEVEL': m.segments=1
-                        if not o.get('keep') and len(o.data.polygons)>40: x=o.modifiers.new('d','DECIMATE'); x.ratio=low; x.use_collapse_triangulate=True
+                        if not o.get('keep') and len(o.data.polygons)>40: x=o.modifiers.new('d','DECIMATE'); x.ratio=lows.get(p,low); x.use_collapse_triangulate=True
                 bpy.context.view_layer.update(); P,N,M=grab(p)
             ex=[data[q][0] for q in around.get(p,[])]; A=shadows(P,N,np.concatenate(ex) if ex else None,rays=40 if fine else 24); mid=(P.min(0)+P.max(0))/2
             if p in grain: k,f=grain[p]; A=A*(1-k*np.clip(np.array([.5+.9*noise.fractal(V(q)*f,1.,2.1,4) for q in P]),0,1))

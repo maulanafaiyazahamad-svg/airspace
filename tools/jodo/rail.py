@@ -130,11 +130,11 @@ def rails(path,s0,s1,n,sleepers):
         for a,b in zip(rows,rows[1:]):
             for j in range(len(S)): bm.faces.new([a[j],a[(j+1)%len(S)],b[(j+1)%len(S)],b[j]])
         bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
-        finish(bm,'steel',0,flat=True)
+        finish(bm,'steel',0,flat=True)[0]['keep']=1                        # the light version keeps its joints too, or the ring gets corners
     for i in range(sleepers):
         s=s0+(s1-s0)*(i+.5)/sleepers; a=path(s,0,0); b=path(s+.01,0,0); box(0,0,0,.145,.94,.070,'seat',.012,at=(a[0],a[1],-.095),rot=(0,0,math.atan2(b[1]-a[1],b[0]-a[0])))
         for y0 in (.30,-.30):
-            for d in (.045,-.045): p=path(s,y0+d,-.055); turn([(0,.014),(.012,.012),(.015,0)],'dark',6,at=p,flat=True)
+            for d in (.045,-.045): p=path(s,y0+d,-.055); turn([(0,.014),(.012,.012),(.015,0)],'dark',6,at=p,flat=True)[0]['fine']=1
 part('track'); rails(lambda s,y,z:(s,y,z),-.525,.525,5,4)
 
 # numbers and signs, .40 high, their middle at 0,0,0, front to -y
@@ -145,4 +145,4 @@ def sign(name,text,h=.40,deep=.050,b=.010):
     finish(bm,'paint',0,rot=(pi/2,0,0),angle=30)
 for i in range(11): sign('n%d'%i,str(i))
 for k,t in (('plus','+'),('minus','\u2212'),('equal','=')): sign(k,t)
-if __name__=='__main__': save('rail',{'pitch':2.1,'r':[.30,.17],'crank':.13,'piece':1.05,'bed':BED,'cup':CUP},around={'side':['wagon'],'wagon':['side']},low=.45)
+if __name__=='__main__': save('rail',{'pitch':2.1,'r':[.30,.17],'crank':.13,'piece':1.05,'bed':BED,'cup':CUP},around={'side':['wagon'],'wagon':['side']},low=.3,lows={'small':.22,'pairs':.22,'cup':.5,'wheel':.26,**{'n%d'%i:.24 for i in range(11)}})

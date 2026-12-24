@@ -3,7 +3,7 @@
 // hangs over its place, and once the number is right they drop in one after the other, counted aloud. When the train is full,
 // the rails curl up into a ring and it runs around the player's own hand.
 // Later a robot helps: its hand brings some of the fruit, the player adds the rest, and the wagon says 2 + 3 = 5.
-import { stage, begin, end, room, draw, drop, glow, fingers, region, part as cut, paint } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, cutOut, under, region, part as cut, paint } from "../engine/gl.js";
 import { models, loadModel, dropModel, closeModels, facing, about, after, rotate, seen } from "../engine/model.js";
 import { solids, solid, solidsEnd, turned, spin } from "../engine/solid.js";
 import { openCount, counting, count, shows, which } from "../engine/count.js";
@@ -12,6 +12,7 @@ import { ptr, whole } from "../engine/pointer.js";
 import { burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { puff, moveSmoke, drawSmoke, readySmoke, dropSmoke, clearSmoke } from "../engine/smoke.js";
 import { sheet } from "../engine/assets.js";
+import { quality } from "../engine/quality.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import { el } from "../engine/ui.js";
 import * as sfx from "../engine/sfx.js";
@@ -37,6 +38,7 @@ let T = null, F = null, H = null, S = null, plates = null, alive = false, W = 0,
 let mode = "ginti", stages = { ginti: 0, jod: 0 }, knows = false, trains = 0, train = null, at = 0, phase = "", t = 0, buttons = {}, plans = null;
 let pos = 0, go = null, way = 0, v = 0, cam = 0, off = 0, curl = 0, low = 0, spot = { x: 0, y: 0 };         // where the train is, how far it has rolled, how fast, and what the player sees of the track
 let up = [], gone = [], hold = 0, stuck = 0, wrong = 0, spoken = 0, helped = false, landed = 0, pops = [], later = [], marks = [];
+let crowd = 0, gear = 3, since = 0;                      // how much room the hand needs; how many fingers drive the train when it runs around the hand
 let pilot = false, pt = 0, here = 0, away = 9; const ghost = { a: 0, n: 1, x: 0, y: 0, h: 1 }, me = { x: 0, y: 0, a: 0 };
 const arm = { y: 0, vy: 0, to: -1, spin: 0 }, C = { x: 0, y: 0, z: 0, size: 160, Q: facing(-0.22, 0.4), k: 0 };
 const tell = (id, delay = 0) => later.push([delay, id]), car = () => train.cars[at], need = () => { const c = car(); return c.n - c.bot; };
@@ -83,7 +85,7 @@ function place(n, k) {
 function above(i, k, h) { const c = train.cars[i], [x, y] = place(c.n, k), p = bit(on(reach(i), c.y), "cup", [x, y, BED + h]); return seen(p.x, p.y, p.z); }
 
 /* ---------- fruit ---------- */
-const big = (good) => 0.152 * Z * (FRUIT[good].size / 53), upright = () => { const a = rand(-0.5, 0.5), R = turned([Math.cos(a), 0, -Math.sin(a)], [0, 0.93, 0.36]); return spin(R, 0, rand(-0.4, 0.4), rand(-0.2, 0.2), 1); };
+const big = (good) => 0.152 * C.size * (FRUIT[good].size / 53), upright = () => { const a = rand(-0.5, 0.5), R = turned([Math.cos(a), 0, -Math.sin(a)], [0, 0.93, 0.36]); return spin(R, 0, rand(-0.4, 0.4), rand(-0.2, 0.2), 1); };
 /** One more comes out of the fingertip at x, y. */
 function born(k, x, y, bot = false) { return { k, good: car().good, x, y, from: [x, y], s: 0.1, R: upright(), t: 0, state: bot ? "hang" : "up", bot, turn: rand(-1, 1) }; }
 /** As many hang over the wagon as fingers are up. */
@@ -135,7 +137,7 @@ const BEAT = 0.54;
 function drops() { const c = car(), n = need(); for (const f of up) if (f.state === "up" && t > 0.04 + (f.k - c.bot) * BEAT) falls(f, 0.2); if (landed >= n && t > 0.3 + n * BEAT + 0.28) { c.full = true; if (c.bot) { phase = "sum"; t = 0; tell(`s${c.bot}${n}`, 0.12); sfx.hitBig(); arm.to = -1.6; if (H) H.pose("open", 300); } else onwards(); } }
 /** The robot's hand comes down and brings its part. */
 function brings(dt) {
-  const c = car(), q = (c.wait += dt), k = c.bot; if (!H) { if (q > 6) c.wait = 0; return; } arm.to = 0; const s = c.step || 0;
+  const c = car(), q = (c.wait += dt), k = c.bot; if (!H) { if (q > 6) { for (let i = 0; i < k; i++) c.load.push({ k: i, R: upright(), t: 0 }); c.wait = 0; c.first = count.n; c.moved = false; t = stuck = 0; } return; } arm.to = 0; const s = c.step || 0;
   if (s < 1 && q > 0.55) { c.step = 1; H.pose(SIGN[k], 420); sfx.servo(0.7, 1.1, 0.22); }
   if (s === 1 && q > 1) { c.step = 2; for (let i = 0; i < k; i++) { const [x, y] = nail(i); up.push(born(i, x, y, true)); } sfx.pop(0.8); }
   for (const f of up) if (f.state === "hang") { const [x, y] = nail(f.k); f.x = x; f.y = y + big(f.good) * 0.8; f.s = over((q - 1) / 0.3); if (q > 1.75 + f.k * BEAT) { falls(f, 0.34); landed = 0; } }
@@ -150,11 +152,15 @@ function asked() { const c = car(); phase = "ask"; t = 0; hold = stuck = wrong =
 
 /* ---------- the whole train is full ---------- */
 function finish() { if (pilot || away > 2) { phase = "leave"; t = 0; run(pos + train.cars.length + 2.2, 2.6, "out"); sfx.whistle(0.4, 0.7); return; } phase = "curl"; t = 0; v = 0; tell("poori", 0.1); sfx.whistle(0.7, 0.8); spot.x = me.x; spot.y = me.y; for (const k of [0, 0.35, 0.7]) later.push([k + 0.2, () => burst(rand(0.2, 0.8) * W, HH * 0.3, 26, 620 * U, PARTY, { life: 1.6, size: 4.2 * U, kind: SHRED, g: 420 * U, drag: 2.2, up: 160 * U })]); }
+/** All the steam at once. */
+function steam() { const p = chimney(); if (p) for (let i = 0; i < 9; i++) puff(p[0], p[1], rand(-60, 60) * U, rand(-190, -60) * U, 8 * U, rand(50, 95) * U, rand(0.8, 1.5), 0.7, 0xffffff, 0xd6dbe2, { up: 60 * U, z: p[3] }); }
 const middle = () => ((pos + 1 + pos - (train.cars.length - 1)) / 2) * STEP;
 function parties(dt) {
   const mid = middle();
-  if (phase === "curl") { curl = clamp(t / 1.5, 0, 1); cam = mid * ease(t / 1.5); if (curl >= 1) { phase = "party"; t = 0; sfx.whistle(0.3, 0.7); tell("chalo", 0.25); } }
-  else if (phase === "party") { v = Math.min(3.5, v + dt * 2.3); const r = mid - cam, turn = Math.round(r / LAP); if (t > 8.2 && r - turn * LAP >= 0 && r - turn * LAP < 0.5) { cam += turn * LAP; phase = "uncurl"; t = 0; sfx.whistle(0.5, 0.8); } }
+  if (phase === "curl") { curl = clamp(t / 1.5, 0, 1); cam = mid * ease(t / 1.5); if (curl >= 1) { phase = "party"; t = since = 0; gear = 3; sfx.whistle(0.3, 0.7); tell("tez", 0.35); } }
+  else if (phase === "party") {
+    if (ptr.on && count.steady > 0.28 && count.n !== gear) { gear = count.n; since = t; if (!gear) { sfx.whistle(0.6, 0.9); steam(); } }                                      // a fist stops it
+    const aim = !ptr.on ? 3 : t > 26 ? 3.4 : [0, 1.2, 2.2, 3.3, 4.6, 6.2][gear]; v += clamp(aim - v, -dt * 6, dt * 2.4); const r = mid - cam, turn = Math.round(r / LAP); if (t > 8.2 && t - since > 3.6 && r - turn * LAP >= 0 && r - turn * LAP < 0.5) { cam += turn * LAP; phase = "uncurl"; t = 0; sfx.whistle(0.5, 0.8); } }
   else { v = Math.min(6.5, v + dt * 2.6); curl = 1 - clamp(t / 1.25, 0, 1); if (curl <= 0 && reach(train.cars.length - 1) * C.size > W / 2 + C.size * 1.6) { v = 0; stages[mode]++; next(); } }
 }
 /** After three trains of counting the robot joins in by itself. Whoever needed help stays where they are. */
@@ -162,7 +168,7 @@ function next() { trains++; if (mode === "ginti" && stages.ginti === 3 && !plans
 function keep() { if (plans) return; try { localStorage.setItem(KEY, JSON.stringify({ m: mode, s: stages, k: knows })); } catch {} }
 function set(m) { mode = m; for (const k in buttons) buttons[k].classList.toggle("on", k === m); if (m === "jod") robot(); }
 async function robot() { if (H) return; loadVoice("rail2"); const h = await loadHand(); if (!alive || H) return h.drop(); H = h; H.dye = { paint: 0xffbd12, paint2: 0x17181c, amber: GREEN, tail: GREEN, lamp: GREEN }; H.glow = { amber: 1.6, tail: 1.6, lamp: 1.6 }; arm.y = -1.6; arm.vy = 0; }
-function choose(m) { if (!T || !F) return; if (m === mode) { if (stages[m]) { stages[m] = 0; } else return; } hush(); later = []; set(m); keep(); if (pilot) pilot = false; if (curl > 0) { curl = 0; v = 0; next0(); return; } raise(0); for (const f of up) gone.push(f); up = []; phase = "leave"; t = 0; go = null; run(pos + train.cars.length + 2.2, 1.7, "out"); }
+function choose(m) { if (!T || !F) return; plans = null; if (m === mode) { if (stages[m]) { stages[m] = 0; } else return; } hush(); later = []; set(m); keep(); if (pilot) pilot = false; if (curl > 0) { curl = 0; v = 0; next0(); return; } raise(0); for (const f of up) gone.push(f); up = []; phase = "leave"; t = 0; go = null; run(pos + train.cars.length + 2.2, 1.7, "out"); }
 function next0() { trains++; arrive(true); }
 
 /* ---------- one frame ---------- */
@@ -173,11 +179,14 @@ export function frame(now, real) {
   for (const l of [...later]) if ((l[0] -= dt) <= 0) { later.splice(later.indexOf(l), 1); if (typeof l[1] === "function") l[1](); else say(l[1]); }
   picture(now, dt);
 }
+/** How far up the hand reaches, the player's or the one that shows how. */
+function handTop() { if (!ptr.on) return ghost.a > 0.3 ? ghost.y - ghost.box[3] * 0.46 : HH; let y = HH; for (const i of TIPS) y = Math.min(y, ptr.pts[i][1]); return y; }
 /** From where the track is seen: straight before the player, or as a ring around the hand. */
 function see(dt) {
-  low += ((mode === "jod" && phase !== "leave" ? 1 : 0) - low) * Math.min(1, dt * 3); const e = ease(curl), small = 54 * U; C.size = Z * (small / Z) ** e; C.Q = facing(mix(-0.2, 0, e), mix(0.4, 0.46, e)); C.k = curl > 0 ? Math.max(1e-4, ease(clamp(curl * 1.06, 0, 1))) / RADIUS : 0; if (curl >= 0.985) C.k = 1 / RADIUS;
+  low += ((mode === "jod" && phase !== "leave" ? 1 : 0) - low) * Math.min(1, dt * 3); const e = ease(curl), small = 54 * U; const base = HH * mix(0.415, 0.53, low), want = curl || !(ptr.on || pilot) ? 0 : clamp((base + 0.35 * Z + 16 * U - handTop()) / (120 * U), 0, 1), full = Z * (1 - 0.22 * crowd); crowd += clamp(want - crowd, -dt * 0.5, dt * 0.9);
+  C.size = full * (small / full) ** e; C.Q = facing(mix(-0.2, 0, e), mix(0.4, 0.46, e)); C.k = curl > 0 ? Math.max(1e-4, ease(clamp(curl * 1.06, 0, 1))) / RADIUS : 0; if (curl >= 0.985) C.k = 1 / RADIUS;
   if (curl > 0) { const k = Math.min(1, dt * (ptr.on ? 9 : 2)), x = ptr.on ? clamp(ptr.cx, W * 0.4, W * 0.6) : W / 2, y = ptr.on ? clamp(ptr.cy, HH * 0.34, HH * 0.74) : HH * 0.52; spot.x += (x - spot.x) * k; spot.y += (y - spot.y) * k; }
-  const c = rotate(C.Q, [0, RADIUS, 0]), sway = curl ? 0 : Math.sin(time * 0.7) * 0.6 * U; C.x = mix(W / 2, spot.x - c[0] * C.size, e); C.y = mix(HH * mix(0.415, 0.53, low) + sway, spot.y + c[1] * C.size, e); C.z = -c[2] * C.size * e;
+  const c = rotate(C.Q, [0, RADIUS, 0]), sway = curl ? 0 : Math.sin(time * 0.7) * 0.6 * U; C.x = mix(W / 2, spot.x - c[0] * C.size, e); C.y = mix(base - 1.36 * (Z - full) + sway, spot.y + c[1] * C.size, e); C.z = -c[2] * C.size * e;
 }
 /** The robot's arm: a spring from above, and it is never quite still. */
 function reaches(dt) {
@@ -191,7 +200,7 @@ function showing(dt) {
 }
 const LIST = [];
 function picture(now, dt) {
-  const ring = C.k > 0 && curl > 0.3, all = LIST, sides = []; all.length = 0; begin(now); room(ring ? 0.36 : 0.44, [[W / 2, C.y - 0.9 * C.size, 280 * U, 0xffeccc, 0.75], [me.x, me.y, 190 * U, 0xfff0da, 0.75 * me.a]]);
+  const ring = C.k > 0 && curl > 0.3, all = LIST, sides = []; all.length = 0; begin(now); const back = () => under(() => room(ring ? 0.36 : 0.44, [[W / 2, C.y - 0.9 * C.size, 280 * U, 0xffeccc, 0.75], [me.x, me.y, 190 * U, 0xfff0da, 0.75 * me.a]]));         // the room comes last, behind it all
   if (ghost.a > 0.02 && S) { const r = S["g" + ghost.n]; draw(r, ghost.x, ghost.y, ghost.box[2], ghost.box[3], 0, ghost.a * 0.96); }
   drawSmoke(false); const edge = W / 2 / C.size + 1.5, open = C.k ? Math.min(12.6, PI / C.k + 1e-3) : edge, first = Math.ceil((cam - open - off) / PIECE), lastP = Math.floor((cam + open - off) / PIECE - 1e-6), bend = C.k ? [0, 0, 0, C.k] : null;
   for (let i = first; i <= lastP; i++) all.push(bit(on(i * PIECE + off - cam), "track", [0, 0, 0], train.dye, { casts: false, bend }));
@@ -201,19 +210,20 @@ function picture(now, dt) {
     const mine = i === at && phase === "ask" && !c.wait, beat = mine && !hold ? 1 + 0.1 * Math.max(0, Math.sin(time * 5)) ** 3 : 1, sign = bit(b, "n" + c.n, [0, -0.535, 0.59], plate); sign.size *= beat; if (ring) all.push(sign); else sides.push({ ...sign, far: true });
     if (!ring && c.lit && Math.abs(r) < edge) for (let k = 0; k < c.n; k++) { const [x, y] = place(c.n, k), full = c.load.some((q) => q.k === k), over_ = up.some((f) => f.k === k && f.state === "up" && f.t > 0.25), p = i === at && phase === "ask" && !full ? 0.5 + 0.5 * Math.sin(time * 4.4 - k * 0.9) : 0; all.push(bit(b, "cup", [x, y, BED], { lamp: full ? GREEN : AMBER }, { glow: { lamp: full ? 0.7 : 0.45 + p * 0.8 + (over_ ? 0.6 : 0) }, casts: false })); }
   });
-  if (!ring) straight(all, sides, now); else around(all, now);
+  if (!ring) straight(all, sides, now, back); else around(all, now, back);
   if (phase === "sum") sum(now); for (const p of pops) { const e = over(p.t / 0.22); number(p.n, p.x, p.y - ease(p.t) * 46 * U, 54 * U * e, clamp((1 - p.t) * 3, 0, 1), 0, p.rgb); } fingersUp(dt); drawSmoke(true); drawParts(); end();
 }
 /** The wagon stands before the player: first the train, then the fruit in it, then the front side of the wagons. */
-function straight(all, sides, now) {
+function straight(all, sides, now, room) {
   if (H && arm.y > -1.5) H.list(all); models(all, now); const lie = [];
   train.cars.forEach((c, i) => { if (Math.abs(reach(i)) > W / 2 / C.size + 1.2) return; if (c.lit) for (let k = 0; k < c.n; k++) if (!c.load.some((q) => q.k === k) && i === at && phase === "ask") { const [x, y, s] = above(i, k, 0.03); glow(x, y, 34 * U * s, AMBER, 0.2 + 0.14 * Math.sin(time * 4.4 - k * 0.9)); } for (const q of [...c.load].sort((a, b) => a.k - b.k)) { const sq = Math.exp(-q.t * 9) * Math.cos(q.t * 30) * 0.12, [x, y, s] = above(i, q.k, 0.135 - sq * 0.3); lie.push({ x, y, s, R: q.R, good: c.good, red: 0 }); } });
   solids(F.set); for (const f of [...lie, ...up.filter((f) => f.state === "drop")]) fruit(f); solidsEnd(); if (sides.length) models(sides, now);
+  if (ptr.on && !pilot && handTop() < C.y + 0.4 * C.size) cutOut(whole(!quality.fingers)); room();                                    // the hand is nearer than the train
   const air = [...gone, ...up.filter((f) => f.state !== "drop")]; if (air.length) { for (const f of air) if (f.state === "up") glow(f.x, f.y, 40 * U * f.s, 0xfff2c8, 0.16 + 0.3 * hold); solids(F.set); for (const f of air) fruit(f); solidsEnd(); }
 }
 const fruit = (f) => { const g = FRUIT[f.good]; if (f.s > 0.02) solid(F.things[f.good], 0, f.x, f.y, big(f.good) * f.s, f.R, g.gloss, 1, f.red ? [1, 0.12, 0.08, f.red] : null); };
 /** The train runs around the hand: what is behind it, the hand out of the camera's picture, what is before it. */
-function around(all, now) { const back = [], front = []; for (const q of all) { const m = rotate(q.Q, T.parts[q.part].mid); (q.z + m[2] * q.size < 0 ? back : front).push(q); } models(back, now); if (ptr.on) fingers(whole()); models(front, now); }
+function around(all, now, room) { const back = [], front = []; for (const q of all) { const m = rotate(q.Q, T.parts[q.part].mid); (q.z + m[2] * q.size < 0 ? back : front).push(q); } models(back, now); if (ptr.on) cutOut(whole(!quality.fingers)); room(); models(front, now); }
 /** 2 + 3 = 5, over the wagon and beside the buttons. */
 function sum(now) {
   const c = car(), b = need(), list = [["n" + c.bot, 0xffc21c], ["plus", 0xffffff], ["n" + b, 0x27c46a], ["equal", 0xffffff], ["n" + c.n, 0xf0323c]], gap = Math.min(64 * U, (W - 96 * U) / 4.9), out = 1 - ease((t - 2.55) / 0.3), y = Math.max(108 * U, above(at, 0, 1.02)[1]);
@@ -221,8 +231,8 @@ function sum(now) {
 }
 /** A number at every raised finger. They go on from what the robot has brought: 3, 4, 5. */
 function fingersUp(dt) {
-  const c = train.cars[at], m = phase === "ask" && !c.wait ? up.length : phase === "drop" ? need() : 0;
-  for (let k = 0; k < 5; k++) { const q = (marks[k] ||= { a: 0, x: 0, y: 0 }), onIt = k < m && (pilot || ptr.on) && up.some((f) => f.k === c.bot + k && f.state === "up"); q.a += ((onIt ? 1 : 0) - q.a) * Math.min(1, dt * (onIt ? 12 : 16)); if (onIt) { const [x, y] = tip(k, m); if (q.a < 0.2) { q.x = x; q.y = y; } q.x += (x - q.x) * Math.min(1, dt * 26); q.y += (y - q.y) * Math.min(1, dt * 26); q.n = c.bot + k + 1; q.red = q.n > c.n; } if (q.a > 0.03) { const s = 30 * U * over(q.a); const y = q.y - 22 * U, w = 50 * U * over(q.a); draw(plates[q.red ? 1 : 0], q.x, y, w, w, 0, Math.min(1, q.a * 1.5)); number(q.n, q.x, y + 1 * U, s, q.a); } }
+  const c = train.cars[at], m = phase === "ask" && !c.wait ? up.length : phase === "drop" ? need() : phase === "party" && ptr.on ? count.n : 0;
+  for (let k = 0; k < 5; k++) { const q = (marks[k] ||= { a: 0, x: 0, y: 0 }), onIt = k < m && (pilot || ptr.on) && (phase === "party" || up.some((f) => f.k === c.bot + k && f.state === "up")); q.a += ((onIt ? 1 : 0) - q.a) * Math.min(1, dt * (onIt ? 12 : 16)); if (onIt) { const [x, y] = tip(k, m); if (q.a < 0.2) { q.x = x; q.y = y; } q.x += (x - q.x) * Math.min(1, dt * 26); q.y += (y - q.y) * Math.min(1, dt * 26); q.n = phase === "party" ? k + 1 : c.bot + k + 1; q.red = phase !== "party" && q.n > c.n; } if (q.a > 0.03) { const s = 30 * U * over(q.a); const y = q.y - 22 * U, w = 50 * U * over(q.a); draw(plates[q.red ? 1 : 0], q.x, y, w, w, 0, Math.min(1, q.a * 1.5)); number(q.n, q.x, y + 1 * U, s, q.a); } }
 }
 /** Small round plates of enamel, blue and red, for the numbers at the fingertips. */
 function enamel() {
@@ -235,7 +245,7 @@ const tips = (n) => (S?.tips || [])[n - 1] || [];
 
 /* ---------- open and close ---------- */
 export async function open() {
-  alive = true; T = F = H = S = train = null; time = way = v = cam = off = curl = low = 0; phase = ""; t = 0; at = trains = 0; up = []; gone = []; pops = []; later = []; marks = []; hold = stuck = wrong = 0; spoken = 0; helped = pilot = false; here = 0; away = 0; ghost.a = me.a = 0; plans = null; arm.y = -1.6; arm.vy = 0; clearParts(); clearSmoke(); openCount(); layout(); me.x = W / 2; me.y = HH * 0.75;
+  alive = true; T = F = H = S = train = null; time = way = v = cam = off = curl = low = 0; phase = ""; t = 0; at = trains = 0; up = []; gone = []; pops = []; later = []; marks = []; hold = stuck = wrong = 0; spoken = 0; helped = pilot = false; here = 0; away = 0; ghost.a = me.a = crowd = 0; plans = null; arm.y = -1.6; arm.vy = 0; clearParts(); clearSmoke(); openCount(); layout(); me.x = W / 2; me.y = HH * 0.75;
   mode = "ginti"; stages = { ginti: 0, jod: 0 }; knows = false; try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (s.m === "jod") mode = "jod"; for (const k in stages) stages[k] = Math.max(0, (s.s?.[k] | 0) - 1); knows = !!s.k; } catch {}
   const box = el("div.sets"); buttons = {}; for (const [k, face] of [["ginti", "1"], ["jod", "+"]]) buttons[k] = el("button.round" + (k === mode ? ".on" : ""), { air: () => choose(k), text: face, label: k === "ginti" ? "Ginti" : "Jod", point: true }, box);
   loadVoice("rail"); readySmoke(); openScore(); const side = view.facing === "user" ? "palm" : "back";
@@ -249,6 +259,6 @@ const ENDS = {
 export function close() { alive = false; hush(); dropModel(T); fell(F); H?.drop(); if (S) drop(S.all); if (plates) drop(plates.all); T = F = H = S = plates = train = null; closeModels(); closeScore(); dropSmoke(); clearParts(); up = []; gone = []; buttons = {}; phase = ""; }
 export function resize() { layout(); }
 export const look = { dim: 0 };
-export const debug = () => ({ ready: !!train && !!phase, phase, mode, stages: { ...stages }, trains, t: +t.toFixed(2), at, n: train?.cars[at]?.n, need: train ? need() : 0, bot: train?.cars[at]?.bot, wait: !!train?.cars[at]?.wait, up: up.length, hold: +hold.toFixed(2), sees: count.n, load: train?.cars.map((c) => c.load.length), pilot, helped, pos: +pos.toFixed(2), curl: +curl.toFixed(2), ghost: +ghost.a.toFixed(2) });
+export const debug = () => ({ ready: !!train && !!phase, on: ptr.on, phase, mode, stages: { ...stages }, trains, t: +t.toFixed(2), at, n: train?.cars[at]?.n, need: train ? need() : 0, bot: train?.cars[at]?.bot, wait: !!train?.cars[at]?.wait, up: up.length, hold: +hold.toFixed(2), sees: count.n, load: train?.cars.map((c) => c.load.length), pilot, helped, pos: +pos.toFixed(2), curl: +curl.toFixed(2), ghost: +ghost.a.toFixed(2), crowd: +crowd.toFixed(2), gear, v: +v.toFixed(1) });
 /** For the tests and the pictures. */
 export const test = { plan: (list, m = mode) => { plans = list; set(m); hush(); later = []; go = null; curl = v = 0; pilot = false; knows = true; arrive(true); }, stand: () => { go = null; pos = at; later = []; asked(); }, pilot: () => { pilot = true; pt = 0; }, fill: () => { for (const c of train.cars) if (!c.load.length) for (let k = 0; k < c.n; k++) c.load.push({ k, R: upright(), t: 9 }); at = train.cars.length - 1; pos = at; go = null; up = []; pilot = false; }, party: () => { test.fill(); away = 0; finish(); }, choose, get C() { return C; }, get H() { return H; }, at: (n) => { at = n; pos = n; go = null; }, speed: (q) => { v = q; }, set: (o) => { if ("curl" in o) curl = o.curl; if ("cam" in o) cam = o.cam; if ("pos" in o) pos = o.pos; if ("phase" in o) { phase = o.phase; t = o.t || 0; } } };

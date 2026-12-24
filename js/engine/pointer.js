@@ -105,8 +105,8 @@ export function holding() {
   asked = performance.now(); all.tone = tone; all.skin = skinAt(); all.a = Math.max(0, Math.min(1, 1.7 - Math.hypot(ptr.vx, ptr.vy) / (view.W * 2.4))); return all;    // a hand that rushes by is not where it was seen
 }
 /** The whole hand, to show it in front of a picture that covers the room. */
-export function whole() {
-  const all = []; for (const [a, b] of BONES) all.push(a === 0 || (a >= 5 && b >= 9 && b - a === 4) ? bone(a, b, 2.5, 2.3) : bone(a, b, 1.35, 1.25));
+export function whole(plain = false) {
+  const all = []; for (const [a, b] of BONES) all.push(a === 0 || (a >= 5 && b >= 9 && b - a === 4) ? plain ? bone(a, b, 1.4, 1.35) : bone(a, b, 2.5, 2.3) : plain ? bone(a, b, 1.04, 0.96) : bone(a, b, 1.35, 1.25));
   const x = P[0][0] - P[9][0], y = P[0][1] - P[9][1]; all.push([P[0][0], P[0][1], P[0][0] + x * 0.5, P[0][1] + y * 0.5, W * ptr.size * 2.4, W * ptr.size * 2.3]); const v = Math.hypot(ptr.cvx, ptr.cvy) / view.W; asked = performance.now(); all.tone = tone; all.skin = skinAt(); all.core = Math.max(0, 1 - v * 2); all.a = Math.max(0, Math.min(1, 1.7 - v / 2.4)); return all;
 }
 /** Where the middle of a held thing of this height belongs: beyond the fingertips, so that they cover only its edge. */

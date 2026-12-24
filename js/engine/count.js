@@ -16,7 +16,7 @@ export function counting(dt) {
   for (let i = 0; i < 5; i++) { const v = last.map((l) => l[i]).sort((a, b) => a - b), m = v.length; count.up[i] = m % 2 ? v[m >> 1] : (v[m / 2 - 1] + v[m / 2]) / 2; if (count.up[i] > 0) n++; }          // the middle one of the last sightings: a single wrong one changes nothing
   if (n !== count.n) { count.n = n; count.steady = 0; } return count;
 }
-/** Is it this number? 2: yes, 1: it may be, 0: no. */
-export function shows(n) { if (!count.on) return 0; let r = span(SMALL); if (n >= r[0] && n <= r[1]) return 2; r = span(BIG); return n >= r[0] && n <= r[1] ? 1 : 0; }
+/** Is it this number? 2: yes, 1: it may be, 0: no. A fist is never a number, however doubtful one of its fingers is. */
+export function shows(n) { if (!count.on || (!count.n && n)) return 0; let r = span(SMALL); if (n >= r[0] && n <= r[1]) return 2; r = span(BIG); return n >= r[0] && n <= r[1] ? 1 : 0; }
 /** The fingers that are up, surest first, as many as n: first 1, middle 2, ring 3, little 4, thumb 0. */
 export const which = (n) => [1, 2, 3, 4, 0].sort((a, b) => (count.up[b] > 1.5 ? 1.5 : count.up[b]) - (count.up[a] > 1.5 ? 1.5 : count.up[a])).slice(0, n);
