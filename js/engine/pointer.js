@@ -76,10 +76,11 @@ export function track(now, dt) {
   measure(now);
   // a throw: the hand opens a little after its fastest moment, so the fastest moment is remembered for a while
   if (ptr.fresh) pace();
-  const fade = Math.exp(-dt / 0.16); ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
+  const fade = Math.exp(-Math.min(0.5, (now - paced) / 1000) / 0.16); paced = now; ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
   let top = 0; for (const [v, t] of quick) if (now - t < 260 && v > top) top = v; const f = Math.hypot(ptr.fx, ptr.fy); if (f > top * 1.2) { ptr.fx *= top * 1.2 / f; ptr.fy *= top * 1.2 / f; }
   return ptr;
 }
+let paced = 0;                                        // dt is cut off when a phone stutters, but a rested hand must not throw then either
 // Between two sightings the hand is guessed ahead, and when it starts to move that guess runs up to three times as fast as the hand.
 // Nothing may fly off faster than the hand was really seen to move: the way between two sightings at least 45 ms apart.
 function pace() {
