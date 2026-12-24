@@ -152,7 +152,7 @@ async function pinchKey(app, key, hold = 130) {
 test("keyboard types, deletes and changes skin", "kb", async (app) => {
   for (const k of ["h", "i", "space", "o", "k"]) await pinchKey(app, k);
   check(await typed(app) === "Hi ok", `typed "${await typed(app)}" instead of "Hi ok"`); await app.shot("typed");
-  await pinchKey(app, "⌫"); check(await typed(app) === "Hi o", "⌫ did not delete one letter");
+  await pinchKey(app, "⌫"); check(await typed(app) === "Hi o", `⌫ did not delete one letter: "${await typed(app)}"`);
   await pinchKey(app, "⌫", 1300); check((await typed(app)).length < 3, "holding ⌫ does not repeat");
   await pinchKey(app, "◈"); check(await app.page.evaluate(() => document.getElementById("kbMode").classList.contains("skin-clean")), "◈ did not change the skin");
   await app.wait(400); await app.shot("clean-skin");

@@ -7,7 +7,7 @@ import { quality } from "../engine/quality.js";
 import { view } from "../core.js";
 import { loadDesign, dropDesign } from "./mehndi.js";
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 /* ---------- the looks ---------- */
 // form: [share of the length that is curved at the cuticle, where the tip begins to get narrow, how wide the end is, how square it is (2.4 round, 16 straight)]; long: how far it sticks out beyond the finger, in finger radii
 const ALMOND = [0.3, 0.42, 0.66, 2.3], COFFIN = [0.27, 0.4, 0.56, 14], ROUND = [0.36, 0.62, 0.96, 2.6], CLAW = [0.26, 0.2, 0.2, 2.2];
@@ -77,11 +77,11 @@ function gpu() {
 }
 
 /* ---------- how every fingertip lies in space ---------- */
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, x, b, y) => [a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y];
-const FING = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [1, 2, 3, 4]], TURN = [0.08, 0, -0.07, -0.19];       // the outer fingers are turned away from the middle one a little
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, x, b, y) => [a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y];
+export const FING = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [1, 2, 3, 4]], TURN = [0.08, 0, -0.07, -0.19];       // the outer fingers are turned away from the middle one a little
 const REST = unit([0.8, 0.55, -0.25]), E1 = unit([0.55, -0.8, 0]), E2 = [0.205, 0.141, 0.969];                                        // the thumb of an open hand in the frame of the palm (thumb side, fingers, back), and two ways its nail can look
 /** The way out of the nail: for a finger straight from the row of knuckles. The thumb takes its nail along when it swings over the palm, and turns it a little. */
-function nailOf(f, ax, h, al, back, s) {
+export function nailOf(f, ax, h, al, back, s) {
   if (f < 4) { const n = unit(cross(h, ax)).map((v) => v * -s), side = unit(mix(h, 1, ax, -dot(h, ax))); return mix(n, Math.cos(TURN[f]), side, Math.sin(TURN[f])); }
   const a = [dot(ax, h), dot(ax, al), dot(ax, back)], b = 0.7 - 0.8 * ease(0.55, -0.45, a[0]), n0 = mix(E1, Math.cos(b), E2, Math.sin(b)), q = dot(a, n0) / Math.max(0.15, 1 + dot(REST, a)), n = unit([0, 1, 2].map((i) => n0[i] - q * (REST[i] + a[i])));
   return unit([0, 1, 2].map((i) => h[i] * n[0] + al[i] * n[1] + back[i] * n[2]));

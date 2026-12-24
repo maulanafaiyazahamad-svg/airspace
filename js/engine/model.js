@@ -14,6 +14,8 @@ const MATS = {
   chrome: [[0.86, 0.87, 0.9], 1, 0.06, 0], steel: [[0.42, 0.43, 0.45], 1, 0.36, 0], glass: [[0.012, 0.018, 0.02], 0, 0.02, 1], lamp: [[0.75, 0.77, 0.8], 0.55, 0.12, 1],
   tail: [[0.5, 0.006, 0.008], 0.1, 0.25, 1], amber: [[0.85, 0.24, 0.01], 0.1, 0.25, 1], seat: [[0.24, 0.115, 0.05], 0, 0.6, 0], white: [[0.74, 0.74, 0.72], 0, 0.45, 1],
   black: [[0.008, 0.008, 0.01], 0, 0.3, 1], gold: [[0.95, 0.6, 0.2], 1, 0.2, 0], fire: [[1, 0.3, 0.03], 0, 0.5, 0], dark: [[0.035, 0.036, 0.04], 0.5, 0.45, 0],
+  // for rings: the finger under it (hides what is behind it and carries its shadow, is not seen itself), pearls, tiny cut stones, the metals of jewellery (brighter than chrome, whatever stands around it)
+  skin: [[0, 0, 0], -1, 0, 0], pearl: [[0.90, 0.83, 0.76], 0, 0.3, 3], gem: [[0.93, 0.95, 1], 1, 0.03, 2], silver: [[0.9, 0.9, 0.92], 1, 0.13, 4], gilt: [[1, 0.64, 0.21], 1, 0.15, 4],
 };
 const NAMES = Object.keys(MATS);
 
@@ -22,25 +24,29 @@ const NAMES = Object.keys(MATS);
 const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; uniform float half_; uniform mat3 sun; uniform vec4 around_; uniform vec4 bend;
 vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; if(bend.w!=0.){ float t=a.x*bend.w, r=1./bend.w-a.y; a.xy=vec2(r*sin(t),1./bend.w-r*cos(t)); } return a; }
 vec3 place(){ vec3 q=Q*bent()*at.w; return vec3(at.x+q.x,at.y-q.y,at.z+q.z); } vec3 shadowAt(vec3 w){ return sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w; }`;
-const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform vec4 A[16], B[16]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
+const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
 void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_, e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=Q*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
   E=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;
 const NONE = HEAD + `void main(){}`;
 // One look into the surroundings per pixel. ghost: only the rim, as light. room = how much of the camera's picture is mirrored, dark = how strong shadows are
-const FS = HEAD + `centroid in vec3 N, E, S; in vec4 C, K; centroid in float ao; uniform samplerCube sky; uniform sampler2D cam; uniform highp sampler2DShadow sh; uniform vec4 ghost, tint; uniform vec3 sweep; uniform float room, al, dark, px; out vec4 o;
+const FS = HEAD + `centroid in vec3 N, E, S; in vec4 C, K; centroid in float ao; uniform samplerCube sky, lamps; uniform sampler2D cam; uniform highp sampler2DShadow sh; uniform vec4 ghost, tint; uniform vec3 sweep; uniform float room, al, dark, px; out vec4 o;
 const vec3 L=vec3(-.449,.719,.530);
 vec3 around(vec3 d, float l){ vec3 c=textureLod(sky,d,l).rgb; return c*c*8.; }
 void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; float nv=clamp(dot(n,v),.0,1.), f=1.-nv; f=f*f*f*f*f;
   if(ghost.a>0.){ float g=(.10+.90*pow(1.-nv,1.7))*ghost.a; o=vec4(ghost.rgb*g,g*.35); return; }
   vec3 r=reflect(-v,n), c=C.rgb; float metal=C.a, rough=K.x, coat=K.y, open=ao*ao, so=clamp(ao*1.7-.35+.25*nv,0.,1.), nl=dot(n,L), sun=1., thin=length(fwidth(n));
   if(dark>0. && nl>0.){ vec3 q=vec3(S.xy+n.xy*0.,S.z-.0035-.004*(1.-nl)); sun=texture(sh,q+vec3(px,px*.4,0.))+texture(sh,q+vec3(-px*.4,px,0.))+texture(sh,q+vec3(-px,-px*.4,0.))+texture(sh,q+vec3(px*.4,-px,0.)); sun=mix(1.,sun*.25,dark*smoothstep(.0,.22,nl)); }
+  if(metal<0.){ float s=clamp((1.-ao)*1.35,0.,.72); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.34))*al); return; }
   float key=max(nl,0.)*sun, fill=max(dot(n,vec3(.80,.18,.57)),0.), back=max(dot(n,vec3(.25,.45,-.86)),0.);
   vec3 lit=mix(vec3(.10,.088,.08),vec3(.30,.345,.42),n.y*.5+.5)*mix(.25,1.,ao)+vec3(2.25,2.12,1.92)*key*mix(open,1.,.4)+(vec3(.42,.47,.55)*fill+vec3(.5,.55,.62)*back)*open;
   float lod=coat>.5 ? .4 : rough*5.5; lod=max(lod,min(5.,thin*7.)); vec3 m=around(r,lod); if(room>0.){ vec2 u=r.xy*vec2(.38,-.38)+.5; vec3 h=textureLod(cam,u,1.5+rough*3.).rgb; h*=h; m=m*(1.-.35*room)+h*room*(.35+.4*max(-r.z,0.)); }
   so*=mix(.45,1.,max(sun,step(r.y,0.)));
   vec3 F0=mix(vec3(.04),c,metal), F=F0+(max(vec3(1.-rough),F0)-F0)*f, x;
-  if(coat>.5){ float w=.06+.74*f, a=max(dot(r,L),0.); a*=a; a*=a; a*=a; x=c*lit*(1.-metal*.3)+c*metal*(a*3.4*sun+.4*key); x=x*(1.-w)+m*w*so; }
+  if(coat>3.5) x=c*(m*so*.80+lit*mix(.30,.46,ao))+m*so*f*.4;
+  else if(coat>2.5){ vec3 t=mix(vec3(1.,.84,.88),vec3(.93,1.,.95),smoothstep(.25,.95,nv)); float w=smoothstep(.0,.9,nv); x=c*t*(lit*.66+.30*ao)*mix(.72,1.12,w)+around(r,3.2)*t*(.10+.30*f)*so+around(r,.8)*(.055+.40*f)*so; }
+  else if(coat>1.5){ vec3 a=textureLod(lamps,r,1.).rgb, b=textureLod(lamps,reflect(-v,normalize(n*.62+v*.38+.30*sin(n.zxy*23.))),1.).rgb; x=c*(a*a*24.*.42+b*b*24.*.55+m*.16+.05)*mix(.35,1.,ao); }
+  else if(coat>.5){ float w=.06+.74*f, a=max(dot(r,L),0.); a*=a; a*=a; a*=a; x=c*lit*(1.-metal*.3)+c*metal*(a*3.4*sun+.4*key); x=x*(1.-w)+m*w*so; }
   else x=c*(1.-metal)*lit+m*F*so*mix(1.,.5,rough*(1.-metal));
   float a=K.w>0. ? clamp(K.w+f*.8,0.,1.) : 1.; x+=C.rgb*K.z; if(sweep.z>0.){ float b=1.-smoothstep(0.,sweep.y,abs(E.y*.42-E.x*.91-sweep.x)); x+=(c*1.5+.2+F*.9)*vec3(1.,.96,.88)*b*b*sweep.z; } x=mix(x,tint.rgb,tint.a); x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); a*=al; o=vec4(x*a,a); }`;
 // The floor: nothing but the shadow that falls on it. A disc: blades that turn too fast to be seen one by one.
@@ -56,7 +62,7 @@ void main(){ vec3 d=normalize(F*vec3(uv*2.-1.,1.)); float y=d.y; vec3 c=mix(vec3
   c+=vec3(5.2,5.1,4.9)*box(d,vec3(-.10,1.,.22),vec3(1.,0.,0.),vec2(1.05,.20),.035); c+=vec3(3.4,3.3,3.1)*box(d,vec3(-.86,.42,.50),vec3(0.,1.,0.),vec2(.40,.34),.03)*(.75+.25*step(.02,abs(fract(d.y*3.1)-.5)));
   c+=vec3(1.7,1.9,2.2)*box(d,vec3(.95,.25,.25),vec3(0.,1.,0.),vec2(.62,.10),.03); c+=vec3(1.1,1.2,1.35)*box(d,vec3(.3,.35,-1.),vec3(1.,0.,0.),vec2(.9,.12),.08); o=vec4(sqrt(c/8.),1.); }`;
 
-let P = null, D_ = null, sky = null, buf = null, roomT = null, roomAt = -1e9, skyP = null, shadow = null, floorP = null, discP = null, none = null, most = 0;
+let P = null, D_ = null, sky = null, buf = null, roomT = null, roomAt = -1e9, skyP = null, shadow = null, floorP = null, discP = null, none = null, most = 0, gems = null, lamps = null;
 const FACES = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]];
 function surroundings() {
   const gl = stage.gl, n = 128, t = gl.createTexture(), f = gl.createFramebuffer(); skyP = program(FULL, SKY); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
@@ -74,7 +80,7 @@ export async function loadModel(name) {
   const n = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))), gl = stage.gl, m = { ...head, name, parts: {}, vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer() };
   flush(); gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(raw, 4 + n, head.n * 12), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw, 4 + n + head.n * 12, head.i * 2), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, true, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.INT_2_10_10_10_REV, true, 12, 8); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 1, gl.SHORT, 12, 6);
-  gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; warmUp(); return m;
+  gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; if (head.gems && !gems) gems = await import("./gems.js"); warmUp(); if (gems) lamps ||= gems.gemLight(FACES); return m;
 }
 export function dropModel(m) { if (!m || !m.vao) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); m.vao = null; }
 function warmUp() { P ||= program(VS, FS); D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
@@ -112,12 +118,13 @@ export const lens = { fixed: 0, get far() { return this.fixed || stage.H * 1.5; 
 export function seen(x, y, z) { const D = lens.far, k = D / Math.max(D * 0.06, D - z), cx = stage.W / 2, cy = stage.H / 2; return [cx + (x - cx) * k, cy + (y - cy) * k, k]; }
 // the lamp's own axes: right, up, and away from it (columns of a matrix that turns the room into its view)
 const SUN = (() => { const L = [-0.449, 0.719, 0.53], n = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = n(L), r = n(x([0, 1, 0], l)), u = x(l, r); return new Float32Array([r[0], u[0], -l[0], r[1], u[1], -l[1], r[2], u[2], -l[2]]); })();
-const FLAT = new Float32Array(4), CURVE = new Float32Array(4), curve = (b) => { if (!b) return FLAT; CURVE[0] = b[0]; CURVE[1] = b[1]; CURVE[2] = b[2]; CURVE[3] = b[3] || 0; return CURVE; }, mat = new Float32Array(9), A = new Float32Array(64), B = new Float32Array(64), linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+const FLAT = new Float32Array(4), CURVE = new Float32Array(4), curve = (b) => { if (!b) return FLAT; CURVE[0] = b[0]; CURVE[1] = b[1]; CURVE[2] = b[2]; CURVE[3] = b[3] || 0; return CURVE; }, mat = new Float32Array(9), A = new Float32Array(NAMES.length * 4), B = new Float32Array(NAMES.length * 4), linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 function dyed(dye, glow, clear) {
   NAMES.forEach((k, i) => { const [c, metal, rough, coat] = MATS[k], d = dye?.[k], q = d === undefined ? c : [linear((d >> 16) & 255), linear((d >> 8) & 255), linear(d & 255)]; A.set([q[0], q[1], q[2], metal], i * 4); B.set([rough, coat, glow?.[k] || 0, k === "glass" ? clear : 0], i * 4); });
 }
 /** Draws all of them into one picture and lays it over the screen.
  *  things = [{ m: model, part, x, y, z, size, Q, dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows, casts: false = gets shadows but throws none (long things like rails, they would make the shadows of the others coarse),
+ *              skin: true = the finger under a ring, it hides what is behind it and only its shadow is seen. Parts that are cut stones (m.gems) are drawn by gems.js, drink: [r, g, b] = how much of each colour they swallow
  *              bend: [a, b, c, k] = a flat thing like paper is curved: y grows by a·x² + b·z² + c·x·z; k: a long thing like a rail follows a circle of radius 1/k, its middle at y = 1/k }, …]
  *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
  *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
@@ -130,7 +137,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   const flat = (f) => { for (const i of [-1, 1]) for (const j of [-1, 1]) { const q = seen(f.x + f.u[0] * i + f.v[0] * j, f.y - f.u[1] * i - f.v[1] * j, f.z + f.u[2] * i + f.v[2] * j); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } }; if (floor) flat(floor); discs?.forEach(flat);
   const s = b.w / W, X0 = Math.max(0, Math.floor(x0 * s)), Y0 = Math.max(0, Math.floor(y0 * s)), X1 = Math.min(b.w, Math.ceil(x1 * s)), Y1 = Math.min(b.h, Math.ceil(y1 * s)); if (X1 <= X0 || Y1 <= Y0) return;
   // first from the lamp, only the depth
-  const solid = things.filter((t) => !t.ghost && !t.far && t.casts !== false), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
+  const solid = things.filter((t) => !t.ghost && !t.far && !t.skin && t.casts !== false), dark = quality.level > 1 && solid.length; let all = [0, 0, 0, 1];
   if (dark) {
     const L = lampView(); let c = [0, 0, 0], n = 0, r = 1; const at = solid.map((t) => { const p = t.m.parts[t.part], q = rotate(t.Q, p.mid); return [t.x + q[0] * t.size, -(t.y - q[1] * t.size), t.z + q[2] * t.size, p.r * t.size]; });
     for (const q of at) { const w = q[3]; c[0] += q[0] * w; c[1] += q[1] * w; c[2] += q[2] * w; n += w; } c = c.map((v) => v / n); for (const q of at) r = Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) + q[3]); all = [...c, r * 1.02];
@@ -140,7 +147,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.BLEND);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(P.p); gl.uniform4f(P.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(P.u.deep, a, 1 - a / wf); gl.uniform1i(P.u.sky, 0); gl.uniform1i(P.u.cam, 1); gl.uniform1i(P.u.sh, 2); gl.uniformMatrix3fv(P.u.sun, false, SUN); gl.uniform4fv(P.u.around_, all); gl.uniform1f(P.u.px, dark ? 1.1 / shadow.n : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dark ? shadow.t : null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, roomT ? roomT.t : null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, sky); gl.uniform1f(P.u.room, roomT && quality.level > 1 ? 0.8 : 0); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
+  gl.useProgram(P.p); gl.uniform4f(P.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(P.u.deep, a, 1 - a / wf); gl.uniform1i(P.u.sky, 0); gl.uniform1i(P.u.cam, 1); gl.uniform1i(P.u.sh, 2); gl.uniform1i(P.u.lamps, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, lamps || sky); gl.uniformMatrix3fv(P.u.sun, false, SUN); gl.uniform4fv(P.u.around_, all); gl.uniform1f(P.u.px, dark ? 1.1 / shadow.n : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dark ? shadow.t : null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, roomT ? roomT.t : null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, sky); gl.uniform1f(P.u.room, roomT && quality.level > 1 ? 0.8 : 0); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
   const plane = (p, f, x) => { gl.useProgram(p.p); gl.bindVertexArray(none); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform4f(p.u.at, f.x, f.y, f.z, 0); gl.uniform3f(p.u.U_, f.u[0], -f.u[1], f.u[2]); gl.uniform3f(p.u.V_, f.v[0], -f.v[1], f.v[2]); gl.uniform1f(p.u.a, f.a); x(p.u); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); };
   if (floor && dark) { gl.disable(gl.DEPTH_TEST); plane(floorP, floor, (u) => { gl.uniform1i(u.sh, 2); gl.uniform1f(u.px, 9 / 1024); gl.uniformMatrix3fv(u.sun, false, SUN); gl.uniform4fv(u.around_, all); }); gl.enable(gl.DEPTH_TEST); gl.useProgram(P.p); }
   if (sweep) gl.uniform3fv(P.u.sweep, sweep); else gl.uniform3f(P.u.sweep, 0, 1, 0);
@@ -149,7 +156,9 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
     if (t.glow || look !== (t.dye || 0)) { look = t.glow ? null : t.dye || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
     gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
-  for (const t of things) if (!t.ghost) { set(t); run(t.m.parts[t.part].solid); }
+  for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
+  let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
+  if (cut) { gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); gl.useProgram(P.p); vao = look = null; }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show
@@ -157,7 +166,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   if (discs) { gl.depthMask(false); for (const d of discs) plane(discP, d, (u) => { gl.uniform4f(u.c, d.c[0], d.c[1], d.c[2], 1); gl.uniform1f(u.turn, d.turn); gl.uniform1f(u.n, d.n); }); }
   gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.bindVertexArray(null);
   if (b.many) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, b.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.plain); gl.blitFramebuffer(X0, Y0, X1, Y1, X0, Y0, X1, Y1, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); } else gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
-  gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, b.w, b.h); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); forget();
+  gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, b.w, b.h); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); forget();
   // one pixel less on every side: next to the wiped part still lies the last picture
   const e0 = X0 + (X0 > 0), f0 = Y0 + (Y0 > 0), e1 = X1 - (X1 < b.w), f1 = Y1 - (Y1 < b.h); draw({ t: b.t, u0: e0 / b.w, v0: f0 / b.h, u1: e1 / b.w, v1: f1 / b.h, w: e1 - e0, h: f1 - f0 }, (e0 + e1) / 2 / s, (f0 + f1) / 2 / s, (e1 - e0) / s, (f1 - f0) / s, 0, alpha); flush();
 }

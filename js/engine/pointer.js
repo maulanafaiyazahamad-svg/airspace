@@ -4,7 +4,7 @@
 import { hand, view, video } from "../core.js";
 
 const N = 21, P = Array.from({ length: N }, () => [0, 0]), err = Array.from({ length: N }, () => [0, 0]), prev = Array.from({ length: N }, () => [0, 0]), q = [0, 0];
-let palmAt = null, lastV = 0, det = 0, was = false, grabN = 0, trail = [], lastDet = 0;
+let spots = [], quick = [], palmAt = null, lastV = 0, det = 0, was = false, grabN = 0, trail = [], lastDet = 0;
 export const ptr = {
   on: false, pts: P, seen: 0,              // seen: seconds since the hand came
   x: 0, y: 0,                              // tip of the first finger
@@ -27,12 +27,12 @@ const PALM = [0, 5, 9, 13, 17];
 export const tips = [];
 /** Where the tracker last saw point i, without any guessing ahead. */
 export const sighted = (i) => hand.pts[i];
-export function resetPointer() { tone = null; ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; }
+export function resetPointer() { tone = null; ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
 
 export function track(now, dt) {
   ptr.down = ptr.up = false;
   if (!hand.present) {
-    if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; ptr.slap = 0; palmAt = null; trail = []; tips.length = 0; }
+    if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; ptr.slap = 0; palmAt = null; trail = []; spots = []; quick = []; tips.length = 0; }
     was = false; return ptr;
   }
   const fresh = !was, moved = hand.detT !== det, k = Math.exp(-dt / 0.042), max = hand.palm * 1.1;
@@ -75,8 +75,16 @@ export function track(now, dt) {
   const span = (now - trail[0]) / 1000; if (span > 0.02) { ptr.vx = (ptr.gx - trail[1]) / span; ptr.vy = (ptr.gy - trail[2]) / span; } else ptr.vx = ptr.vy = 0;
   measure(now);
   // a throw: the hand opens a little after its fastest moment, so the fastest moment is remembered for a while
+  if (ptr.fresh) pace();
   const fade = Math.exp(-dt / 0.16); ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
+  let top = 0; for (const [v, t] of quick) if (now - t < 260 && v > top) top = v; const f = Math.hypot(ptr.fx, ptr.fy); if (f > top * 1.2) { ptr.fx *= top * 1.2 / f; ptr.fy *= top * 1.2 / f; }
   return ptr;
+}
+// Between two sightings the hand is guessed ahead, and when it starts to move that guess runs up to three times as fast as the hand.
+// Nothing may fly off faster than the hand was really seen to move: the way between two sightings at least 45 ms apart.
+function pace() {
+  const H = hand.pts; spots.push([(H[4][0] + H[8][0]) / 2, (H[4][1] + H[8][1]) / 2, (H[5][0] + H[9][0] + H[13][0] + H[17][0]) / 4, (H[5][1] + H[9][1] + H[13][1] + H[17][1]) / 4, hand.detT]); if (spots.length > 12) spots.shift();
+  const n = spots[spots.length - 1]; for (let i = spots.length - 2; i >= 0; i--) { const o = spots[i], g = (n[4] - o[4]) / 1000; if (g < 0.045 && i) continue; if (g > 0) quick.push([Math.max(Math.hypot(n[0] - o[0], n[1] - o[1]), Math.hypot(n[2] - o[2], n[3] - o[3])) / g, hand.detT]); break; } if (quick.length > 12) quick.shift();
 }
 
 /* ---------- shapes of the hand, for touching and hiding things ---------- */

@@ -84,7 +84,7 @@ function letGo() {
   m.vrot = clamp(vx * 0.006, -9, 9); free(m, vx, vy);
   if (bk.mode === "stay" && m.y < bk.y) {            // a good throw is helped the last bit of the way
     const t = (Math.sqrt(vy * vy + 2 * G * (bk.y - m.y)) - vy) / G, off = m.x + vx * t - bk.x;
-    if (Math.abs(off) < bk.half * (v < 260 * U ? 1.12 : 1.5) && t > 0) m.vx += (clamp(off, -bk.half * 0.3, bk.half * 0.3) - off) / t;
+    if (Math.abs(off) < bk.half * (v < 260 * U ? 1.12 : 2.5) && t > 0) m.vx += (clamp(off, -bk.half * 0.3, bk.half * 0.3) - off) / t;
   }
 }
 // where the ten lie in the basket: across, down (parts of its width), turn
