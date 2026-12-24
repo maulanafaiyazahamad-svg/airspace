@@ -23,6 +23,17 @@ export function demoPoint(x, y, a = 0.96) { if (!handReady() || a <= 0.01) retur
 /** An open hand, seen from inside or from its back, its middle at x, y. */
 export function demoOpen(x, y, a = 0.96, back = false) { if (!handReady() || a <= 0.01) return null; const h = mine(back ? "back" : "open", "open"); turned(h, back ? 0 : Math.PI, 0, 0); show(h, x, y, 0, 9, a); return h; }
 export const demoBack = (x, y, a) => demoOpen(x, y, a, true);
+/** What nails, rings and bangles are laid on: the points of a hand on the screen, in space the way the tracker says it, k = px per unit of the template hand, the arm; and draw(), which draws the hand itself. */
+export function wearer(h, a = 1) {
+  const J = h.J.map((q, i) => (i && i % 4 === 0 ? tip(h.J[i - 1], q, h.K * 0.15) : q)), w = J[0], m = 0.0916 / h.K, o = seen(...h.at([0, 0, -0.03])), e = seen(...h.at([-h.arm[0], -h.arm[1], -h.arm[2] - 0.03])), l = Math.hypot(e[0] - o[0], e[1] - o[1]) || 1;
+  return { h, pts: J.map((q) => seen(...q)), world: J.map((q) => [(q[0] - w[0]) * m, (q[1] - w[1]) * m, (w[2] - q[2]) * m]), k: h.K / 305, wide: 0.86, arm: { x: o[0], y: o[1], dx: (e[0] - o[0]) / l, dy: (e[1] - o[1]) / l }, draw: () => drawHands([h], stage.t, { alpha: a }) };
+}
+/** The tracker's point at the end of a finger lies under the nail, not at the very end. */
+const tip = (a, b, d) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1; return b.map((v, i) => v + ((a[i] - v) * d) / l); };
+/** An open hand that wears things, its middle at x, y. yaw 0: its back, half a turn: its inside. ink: henna, see loadInk() in hand3d.js. bare: how much of the arm is seen. Gives the same as wearer(). */
+export function demoWorn(x, y, yaw, { a = 1, ink = null, dye = null, bare = 0 } = {}) {
+  if (!handReady() || a <= 0.01) return null; const h = mine("worn", "open"); Object.assign(h, { ink, dye, bare, K: Math.min(stage.H * 0.18, stage.W * 0.36, 170), x, y, z: 0 }); turned(h, yaw, -0.05, 0.03 * Math.sin(stage.t / 900)); settle(h, 9); reach(h, x + stage.W * 0.10, stage.H * 1.4, stage.H * 0.1, 9); return wearer(h, a);
+}
 const FINGERS = ["fist", "point", "v", "three", "four", "open"], sign = new Float32Array(25);
 /** A right hand that shows a sign, or a number from 0 to 5, its middle at x, y. big: from the wrist to the first joint of the middle finger, in pixels. mirror: as the player sees it in a mirror, from inside; else from its back.
  *  The fingers move from one sign to the next. Gives the hand: h.J are its 21 points on the screen. */

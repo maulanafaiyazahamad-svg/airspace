@@ -1,23 +1,24 @@
-// Cricket: a ground at night, seen from behind the batsman. The bat is in the player's hand, a machine bowls, and a swing
+// Cricket: a ground at night, seen from behind the batsman. The bat is in the hand (in 3D, with a batting glove) that goes where the player's goes, a machine bowls, and a swing
 // sends the ball along the ground or into the stands. Every level asks for so many runs from so many balls, with three wickets.
 // Everything flies in metres (X to the right, Y up, Z away from the player); sx and sy lay it on the screen.
 import { stage, begin, end, room, draw, quad, strip, glow, shade, drop, pic, region, paint } from "../engine/gl.js";
 import { openScore, closeScore, number, wide, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { levels } from "../engine/levels.js";
 import { ptr, near } from "../engine/pointer.js";
-import { openOwn, closeOwn, ownHand, drawOwn, own } from "../engine/own.js";
+import { newHand, loadGlove, handReady, holding, reach, hands, POSES, STICK } from "../engine/hand3d.js";
+import { openMine, sideNow } from "../engine/myhand.js";
+import { loadModel, dropModel, models, closeModels } from "../engine/model.js";
 import { round, workshop, skins, dropSkins, dropSolids, solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
 import { burst, moveParts, drawParts, clearParts, SHRED, DUST } from "../engine/parts.js";
 import { picture, sheet } from "../engine/assets.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
-import { demoHand, loadDemo, dropDemo } from "../engine/demo.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 const HY = 0.3, LENS = 0.8, EYE = 1.55;                               // the view: the same numbers as in tools/art/maidan.py
 const FROM = 17.6, MEET = 2.35, LINE = 1.93, BALL = 0.095, FALL = 9.8, TALL = 0.52, ROPE = 49.6, STAND = 57;      // metres
-const HOLD = 0.16, ASPECT = 150 / 851;                                // the bat: where it is held, as part of its length from the end of the handle
+const HOLD = 0.16, ASPECT = 0.176;                                    // the bat: where it is held, as part of its length from the end of the handle
 const GOLD = 0xffd24a, BLUE = 0x62d2ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KNOWS = "shahzad.knows.cricket";
 let A = null, alive = false, W = 0, H = 0, U = 1, time = 0, real = 0;
 let ball = null, phase = "wait", gap = 0, total = 0, shown = 0, lost = 0, over = [], job = null, call = null, slow = 0, seen = 1, away = 9, idle = 0, shows = true, pilot = false, later = [], red = 0, wall = null, blink = [], pulse = 0, rings = [];
@@ -135,7 +136,7 @@ function meets(b) {
 /** Without a hand the app shows once what to do: a hand takes the bat and hits. */
 function pilotPose() {
   const b = ball, left = b && b.hit == null ? (b.t < b.T1 ? 9 : (b.T1 + b.T2 - b.t) / b.k) : b ? -b.age - 0.01 : 9, k = ease((0.24 - left) / 0.34), back = b && b.hit != null ? ease((b.age - 0.7) / 0.6) : 0, s = k * (1 - back);
-  return { x: W * mix(0.68, 0.5, s), y: H * mix(0.8, 0.72, s) + Math.sin(time * 1.7) * 3 * U, a: mix(-0.95, -2.15, s), L: 290 * U, held: true };
+  return { x: W * mix(0.70, 0.55, s), y: H * mix(0.82, 0.74, s) + Math.sin(time * 1.7) * 3 * U, a: mix(-1.38, -2.6, s), L: 290 * U, held: true };
 }
 
 /* ---------- one frame ---------- */
@@ -155,7 +156,7 @@ export function frame(t, dt) {
   for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const id = later[i][1]; later.splice(i, 1); say(id); }
   red = Math.max(0, red - real * 1.1); lights.length = 0; lights.push([W / 2, H * 0.1, H * 0.6, 0xdfeaff, 0.4]); if (red) lights.push([W / 2, H * 0.85, H * 0.5, 0xff2a1a, 0.9 * red]); room(0.44, lights);
   ground(); if (lv.up === 1) board(); const b = ball; if (b && b.z >= LINE) ballAt(b); if (b && b.hit == null && !b.passed) aim(b); wicket(); if (b && b.z < LINE) ballAt(b);
-  ownHand(real); const back = ptr.palm < -0.15, mine = !pilot && own.on && !own.off; if (mine && !back) drawOwn(); theBat(mine && !back); if (mine && back) drawOwn(); sparks(); drawParts(); shout(); if (lv.up < 1) board(); if (pilot || (own.off && ptr.on)) { const q = along(bat, HOLD); demoHand(q[0] - 4 * U, q[1], true, 0.95); } lv.frame(d); end();
+  theBat(t); sparks(); drawParts(); shout(); if (lv.up < 1) board(); lv.frame(d); end();
 }
 /** The ground, the stands, the lights and the machine that bowls. */
 function ground() {
@@ -182,9 +183,22 @@ function wicket() {
   for (const q of post) { const f = flown >= 0; draw(A.pics.stump, W / 2 + q.i * g + (f ? q.x : 0), y - (h / 2) * up + (f ? q.y : 0), w, h * up, f ? q.a : 0, f ? clamp((1.7 - flown) * 3, 0, 1) : 1); }
   for (const q of bail) { const f = flown >= 0; draw(A.pics.gilli, W / 2 + q.i * g + (f ? q.x : 0), y - h * up - 2 * U + (f ? q.y : 0), g * 0.98, null, f ? q.a : 0, f ? clamp((1.7 - flown) * 3, 0, 1) : 1); }
 }
-function theBat(front) {
-  const o = bat.old, L = bat.L; if (o.length > 3) { const v = speedAt(1), fast = clamp((Math.hypot(v[0], v[1]) / U - 500) / 1400, 0, 1); if (fast > 0) for (let i = 1; i < o.length; i++) { const a = along(o[i - 1], 1.12), b = along(o[i], 1.12), c = along(o[i - 1], 0.3), d = along(o[i], 0.3), k = i / (o.length - 1), j = (i - 1) / (o.length - 1); strip(pic.dot, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], 0.3 * j * j * fast, 0.3 * k * k * fast, 0xe4f1ff, 1, 0.5, 0.02, 0.5, 0.98); } }
-  const m = along(bat, 0.5); if (bat.have < 0.5 && !ptr.on) shade(sx(0.27, LINE), sy(0, LINE), 26 * U, 7 * U, 0.45); draw(A.pics.balla, m[0], m[1], L * ASPECT, L, bat.a - Math.PI / 2); if (front && bat.have > 0.8) drawOwn([1, 1, 1], 1, [bat.x, bat.y, L * 0.2]);
+const mine = newHand(1), LOOK = { paint: 0x12235e, paint2: 0xf2551f, rubber: 0x1746c8 }, GLOVE = [[0.93, 0.93, 0.9], [0.1, 0.3, 0.78], [0.98, 0.55, 0.12], [0.87, 0.85, 0.79]], SHIRT = [0.09, 0.28, 0.74], still = { twist: 0, lean: 0 };
+mine.pose = POSES.grip; mine.glove = GLOVE; mine.dye = SHIRT;
+/** Bat and hand for the picture on the home screen: held at x, y, L long, pointing to a. */
+export async function stillBat() { const [m] = await Promise.all([loadModel("balla"), loadGlove()]); return (x, y, L, a, way, t) => { const b = { m, part: "bat", dye: LOOK }; laid(b, x, y, L, a, 0.05, 0); mine.side = 1; Object.assign(mine, { x, y, z: 0, K: L / 4.4, a: 1 }); holding(mine, b.dir, 0.12); reach(mine, ...way, STICK.at, 1.05); models([b], t, { among: hands([mine]) }); }; }
+/** Lays the bat: held at x, y, L long, pointing to the angle a on the screen, lean: into the depth, twist: around itself. */
+function laid(b, x, y, L, a, lean, twist) {
+  const c = Math.cos(a), s = Math.sin(a), e = Math.cos(lean), dir = (b.dir = [c * e, -s * e, -Math.sin(lean)]), z = dir.map((q) => -q), l = Math.hypot(z[0], z[1]) || 1, x0 = [-z[1] / l, z[0] / l, 0], y0 = [z[1] * x0[2] - z[2] * x0[1], z[2] * x0[0] - z[0] * x0[2], z[0] * x0[1] - z[1] * x0[0]], C = Math.cos(twist), S = Math.sin(twist), f = (0.5 - HOLD) * L;
+  b.Q = [...x0.map((q, i) => q * C + y0[i] * S), ...y0.map((q, i) => q * C - x0[i] * S), ...z]; b.x = x + dir[0] * f; b.y = y - dir[1] * f; b.z = dir[2] * f; b.size = L; return dir;
+}
+function theBat(t) {
+  const o = bat.old, L = bat.L, v = speedAt(1), fast = clamp((Math.hypot(v[0], v[1]) / U - 500) / 1400, 0, 1); if (o.length > 3 && fast > 0) for (let i = 1; i < o.length; i++) { const a = along(o[i - 1], 1.12), b = along(o[i], 1.12), c = along(o[i - 1], 0.3), d = along(o[i], 0.3), k = i / (o.length - 1), j = (i - 1) / (o.length - 1); strip(pic.dot, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], 0.3 * j * j * fast, 0.3 * k * k * fast, 0xe4f1ff, 1, 0.5, 0.02, 0.5, 0.98); }
+  if (bat.have < 0.5 && !ptr.on) shade(sx(0.27, LINE), sy(0, LINE), 26 * U, 7 * U, 0.45);
+  // a swing takes the end of the bat a little into the depth, and turns its face the way it goes
+  const c = Math.cos(bat.a), s = Math.sin(bat.a), across = (v[0] * -s + v[1] * c) / (1600 * U), k = 1 - Math.exp(-real / 0.05); still.twist += (clamp(across, -1, 1) * 0.5 * bat.have - still.twist) * k; still.lean += (0.05 + 0.22 * fast * bat.have - still.lean) * k;
+  const dir = laid(A.bat, bat.x, bat.y, L, bat.a, still.lean, still.twist), held = bat.have > 0.02 && handReady(); if (held) { mine.side = pilot ? 1 : sideNow(); Object.assign(mine, { x: bat.x, y: bat.y, z: 0, K: L / 4.4, a: bat.have }); holding(mine, dir, 0.12 + still.twist * 0.6); reach(mine, W * (0.5 + 0.34 * mine.side), H * 1.3, H * 0.16, STICK.at, 1.05); }
+  models([A.bat], t, held ? { among: hands([mine]) } : {});
 }
 function sparks() {
   for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.26; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.4 + 1.1 * (1 - (1 - q.t) ** 2)); draw(A.ring, q.x, q.y, s * 2, s * 2, 0, 0.8 * (1 - q.t), 0xffffff, 1); }
@@ -205,7 +219,7 @@ function shout() {
 const orb = round((x, y, z) => [x, y, z], { nu: 40, nv: 22 });
 export async function loadBall() { const s = await skins("khel/cric3d"), shop = workshop(s.at, s.w, s.h), thing = shop.add(orb, "safed", null); return { skins: s, thing, set: shop.done(s) }; }
 async function load() {
-  const [ground, pics, b] = await Promise.all([picture("khel/maidan2.webp"), sheet("khel/cric"), loadBall()]), o = { ground, pics, ...b }; if (alive) return o; drop(ground); drop(pics.all); dropSkins(b.skins); dropSolids(b.set); return null;
+  const [ground, pics, b, m] = await Promise.all([picture("khel/maidan2.webp"), sheet("khel/cric"), loadBall(), loadModel("balla"), loadGlove()]), o = { ground, pics, ...b, bat: { m, part: "bat", x: 0, y: 0, z: 0, size: 100, Q: null, dye: LOOK } }; if (alive) return o; drop(ground); drop(pics.all); dropSkins(b.skins); dropSolids(b.set); dropModel(m); return null;
 }
 function pictures(o) {
   o.ring = region(paint(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 48, 64, 64, 63); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.55, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }), { mip: true });
@@ -218,10 +232,10 @@ function pictures(o) {
 }
 export async function open() {
   alive = true; time = slow = red = pulse = idle = 0; later = []; blink = []; rings = []; wall = null; ball = null; flown = -1; risen = 1; away = 9; seen = 1; pilot = false; job = null; clearParts(); shows = true; phase = "wait"; gap = 1; Object.assign(bat, { have: 0, old: [], a: 1.46 });
-  try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("cricket");
-  const o = await load(); if (!o) return; pictures(o); layout(); openScore(); openOwn(); const q = wanted() || { x: W * 0.7, y: H * 0.7, a: 1.46, L: 268 * U }; Object.assign(bat, { x: q.x, y: q.y, a: q.a, L: q.L }); A = o; await lv.open();
+  try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadVoice("cricket");
+  const o = await load(); if (!o) return; pictures(o); layout(); openScore(); openMine(); const q = wanted() || { x: W * 0.7, y: H * 0.7, a: 1.46, L: 268 * U }; Object.assign(bat, { x: q.x, y: q.y, a: q.a, L: q.L }); A = o; await lv.open();
 }
-export function close() { alive = false; lv.close(); hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four]) drop(r); job = null; dropSkins(A.skins); dropSolids(A.set); closeScore(); closeOwn(); A = null; } dropDemo(); later = []; blink = []; rings = []; ball = null; }
+export function close() { alive = false; lv.close(); hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four]) drop(r); job = null; dropSkins(A.skins); dropSolids(A.set); dropModel(A.bat.m); closeModels(); closeScore(); A = null; } later = []; blink = []; rings = []; ball = null; }
 export function resize() { if (A) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!A, phase, total, lost, over: over.join(""), lv: lv.debug(), pilot, gap: +gap.toFixed(2), ball: ball && { x: Math.round(sx(ball.x, ball.z)), y: Math.round(sy(ball.y, ball.z)), z: +ball.z.toFixed(2), at: [Math.round(sx(ball.xa, MEET)), Math.round(sy(ball.ya, MEET))], hit: ball.hit, left: +((ball.T1 + ball.T2 - ball.t)).toFixed(2) }, bat: [Math.round(bat.x), Math.round(bat.y), +bat.a.toFixed(2), +bat.have.toFixed(2)] });

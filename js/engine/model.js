@@ -16,9 +16,9 @@ const MATS = {
   black: [[0.008, 0.008, 0.01], 0, 0.3, 1], gold: [[0.95, 0.6, 0.2], 1, 0.2, 0], fire: [[1, 0.3, 0.03], 0, 0.5, 0], dark: [[0.035, 0.036, 0.04], 0.5, 0.45, 0],
   // for rings: the finger under it (hides what is behind it and carries its shadow, is not seen itself), pearls, tiny cut stones, the metals of jewellery (brighter than chrome, whatever stands around it), a round stone that lets some light through
   skin: [[0, 0, 0], -1, 0, 0], pearl: [[0.90, 0.83, 0.76], 0, 0.3, 3], gem: [[0.93, 0.95, 1], 1, 0.03, 2], silver: [[0.9, 0.9, 0.92], 1, 0.13, 4], gilt: [[1, 0.655, 0.155], 1, 0.15, 4], agate: [[0.42, 0.035, 0.008], 0, 0.1, 5],
-  // for models whose file says "grain": their look is worked out for every pixel, see GRAIN: a rock, a brick, burnt clay, coal, the hair of a coconut, a melon from outside and inside, a coconut inside, the rings of an agate, ice
+  // for models whose file says "grain": their look is worked out for every pixel, see GRAIN: a rock, a brick, burnt clay, coal, the hair of a coconut, a melon from outside and inside, a coconut inside, the rings of an agate, ice, the wood of a cricket bat
   stone: [[0.20, 0.19, 0.18], 0, 0.9, 6], brick: [[0.27, 0.058, 0.030], 0, 0.95, 7], clay: [[0.47, 0.165, 0.07], 0, 0.8, 8], coal: [[0.016, 0.016, 0.019], 0, 0.3, 9], husk: [[0.17, 0.088, 0.04], 0, 0.95, 10],
-  melon: [[0.17, 0.36, 0.07], 0, 0.35, 11], flesh: [[0.72, 0.035, 0.04], 0, 0.3, 12], coco: [[0.84, 0.81, 0.74], 0, 0.5, 13], band: [[0.40, 0.18, 0.62], 0, 0.25, 14], ice: [[0.03, 0.035, 0.04], 0, 0.06, 15],
+  melon: [[0.17, 0.36, 0.07], 0, 0.35, 11], flesh: [[0.72, 0.035, 0.04], 0, 0.3, 12], coco: [[0.84, 0.81, 0.74], 0, 0.5, 13], band: [[0.40, 0.18, 0.62], 0, 0.25, 14], ice: [[0.03, 0.035, 0.04], 0, 0.06, 15], willow: [[0.78, 0.56, 0.31], 0, 0.42, 16],
 };
 const NAMES = Object.keys(MATS);
 
@@ -35,7 +35,7 @@ const NOISE = `centroid in vec3 O; uniform mat3 R; uniform vec4 heat;
 float h3(ivec3 p){ uint n=uint(p.x)*1597334673u^uint(p.y)*3812015801u^uint(p.z)*2798796415u; n=(n^(n>>15u))*2447445413u; return float((n^(n>>13u))>>8u)/16777216.; }
 vec4 nd(vec3 x){ vec3 p=floor(x), w=x-p, u=w*w*w*(w*(w*6.-15.)+10.), d=30.*w*w*(w*(w-2.)+1.); ivec3 i=ivec3(p); vec2 e=vec2(0.,1.); float a=h3(i), b=h3(i+ivec3(1,0,0)), c=h3(i+ivec3(0,1,0)), k=h3(i+ivec3(1,1,0)), l=h3(i+ivec3(0,0,1)), f=h3(i+ivec3(1,0,1)), g=h3(i+ivec3(0,1,1)), h=h3(i+ivec3(1,1,1));
   float k1=b-a, k2=c-a, k3=l-a, k4=a-b-c+k, k5=a-c-l+g, k6=a-b-l+f, k7=b-a+c-k+l-f-g+h; return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,d*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y)); }`;
-const GRAIN = `vec3 hot=vec3(0.); if(coat>5.5){ int k=int(coat+.5); vec3 q=O, G=vec3(0.); float s=length(q); vec4 a=nd(q*(k==9 ? 4.2 : 3.3)), b=nd(k==10 ? q*vec3(17.,17.,2.6) : k==7 ? q*24. : k==15 ? q*7. : q*16.); coat=0.;
+const GRAIN = `vec3 hot=vec3(0.); if(coat>5.5){ int k=int(coat+.5); vec3 q=O, G=vec3(0.); float s=length(q); vec4 a=nd(q*(k==9 ? 4.2 : 3.3)), b=nd(k==10 ? q*vec3(17.,17.,2.6) : k==7 ? q*24. : k==15 ? q*7. : k==16 ? q*vec3(150.,150.,7.) : q*16.); coat=0.;
   if(k==6){ vec4 e=nd(q*37.); c*=(.45+.95*a.x)*(.55+.55*b.x+.5*e.x); c=mix(c,vec3(.34,.31,.26),smoothstep(.72,.9,b.x)*.35); G=floor(a.yzw*2.+.5)*.13+b.yzw*.20+e.yzw*.16; }
   else if(k==7){ vec4 e=nd(q*9.); c*=(.70+.55*a.x)*(.55+.5*b.x+.4*e.x); c=mix(c,vec3(.40,.25,.18),smoothstep(.82,.95,b.x)*.6); c*=1.-.6*smoothstep(.22,.08,b.x); G=e.yzw*.07+b.yzw*.26; }
   else if(k==8){ float t=q.z*62.+a.x*5.; c*=(.84+.26*a.x)*(.95+.07*sin(t)); G=vec3(0.,0.,cos(t)*.07)+b.yzw*.07; }
@@ -45,6 +45,7 @@ const GRAIN = `vec3 hot=vec3(0.); if(coat>5.5){ int k=int(coat+.5); vec3 q=O, G=
   else if(k==12){ float e=s/.95+(a.x-.5)*.02; c*=.72+.5*b.x; c=mix(c,vec3(.80,.40,.32),smoothstep(.80,.88,e)); c=mix(c,vec3(.66,.74,.44),smoothstep(.875,.91,e)); c=mix(c,vec3(.03,.10,.02),smoothstep(.965,.985,e)); G=b.yzw*.14; coat=1.; }
   else if(k==13){ float e=s/.85; c*=.93+.12*b.x; c=mix(c,vec3(.13,.065,.03)*(.6+.8*b.x),smoothstep(.915,.935,e)); G=b.yzw*.05; }
   else if(k==15){ G=a.yzw*.035+floor(b.yzw+.5)*.03; vec3 m=normalize(n-R*G*2.), g=refract(-v,m,.75), y=around(g,1.2); if(room>0.){ vec3 h=textureLod(cam,g.xy*vec2(.5,-.5)+.5,.8).rgb; y=mix(y*.5,h*h*1.25,room); } float w=smoothstep(.62,.92,a.x*.6+b.x*.5); hot=mix(y*vec3(.66,.86,.96)+vec3(.012,.03,.045),vec3(.62,.72,.80),w*.55+.10); hot+=vec3(.5,.62,.7)*pow(1.-nv,3.)*.8; coat=1.; }
+  else if(k==16){ float t=q.x*74.+(a.x-.5)*2.6, g=fract(t), l=smoothstep(0.,.22,g)*(1.-smoothstep(.40,1.,g)*.75); c*=mix(vec3(.86,.77,.67),vec3(1.03,1.01,.98),l); c*=.88+.24*b.x*(.5+a.x); c=mix(c,vec3(.62,.36,.16),smoothstep(.80,.97,b.x)*.35); G=b.yzw*vec3(.05,.05,.004); }
   else { float e=s+(a.x-.5)*.17, t=.5+.5*sin(e*74.); vec3 y=mix(c,vec3(.78,.74,.86),t*t); y=mix(y,vec3(.10,.03,.22),smoothstep(.62,.54,e)); y=mix(y,vec3(.24,.225,.21)*(.6+.8*b.x),smoothstep(.79,.82,e)); c=y; G=b.yzw*.05; coat=smoothstep(.82,.79,e); }
   G=R*G; n=normalize(n-(G-n*dot(G,n))); nv=clamp(dot(n,v),0.,1.); f=1.-nv; f=f*f*f*f*f; hot+=heat.rgb*heat.a*smoothstep(.35,.95,a.x+.25*b.x); }`;
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;

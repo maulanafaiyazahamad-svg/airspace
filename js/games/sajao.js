@@ -6,12 +6,13 @@ import { stage, begin, end } from "../engine/gl.js";
 import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
 import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs, openHenna, openSkin } from "./mehndi.js";
-import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing, openBangles } from "./chudi.js";
+import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing, openBangles, banglesOn } from "./chudi.js";
 import { LOOKS, openNails, loadLook, putOn, ageNails, paintNails, closeNails, nails, nailTime, nailsOn } from "./nakhun.js";
 import { part, moveParts, drawParts, clearParts, DUST, RAG } from "../engine/parts.js";
 import { el } from "../engine/ui.js";
 import { ptr } from "../engine/pointer.js";
-import { loadOpen, demoOpen, loadBack, demoBack, dropDemo } from "../engine/demo.js";
+import { demoWorn, dropDemo } from "../engine/demo.js";
+import { loadInk } from "../engine/hand3d.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
 
@@ -34,7 +35,7 @@ const fresh = () => ({ t: -0.25, drawn: 0, dry: 0, gone: 0, deep: 0 });
 export const look = { dim: 0 };
 export async function open(opt) {
   alive = true; ready = false; at = set = nail = ring = whole = -1; plan = []; paint = 0; away = 0; tried = false; clearParts(); openMirror(); let last = {}; try { last = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-  if (["nail", "rings", "all"].includes(opt.start)) loadBack(); else loadOpen(); net = await loadNet(); if (!alive) return; openOutline(net); openNails(net); R?.openRings(net);
+  net = await loadNet(); if (!alive) return; loadInk(net).catch(() => {}); openOutline(net); openNails(net); R?.openRings(net);
   const box = el("div.sets"); buttons = { henna: el("button.round", { label: "Mehndi", html: ICON.henna, point: true, air: () => { hurry(); nextHenna(); } }, box), colour: el("button.round.drop", { label: "Rang", html: "<i></i>", point: true, air: nextPaint }, box), chudi: el("button.round", { label: "Chudi", html: ICON.chudi, point: true, air: () => { hurry(); nextSet(); } }, box), nails: el("button.round", { label: "Nail", html: ICON.nails, point: true, air: () => { hurry(); nextNails(); } }, box), rings: el("button.round", { label: "Anguthi", html: ICON.rings, point: true, air: () => { hurry(); nextRings(); } }, box), whole: el("button.round", { label: "Dulhan", html: ICON.whole, point: true, air: () => nextWhole() }, box) };
   if (opt.start === "chudi") nextSet(last.set || 0); else if (opt.start === "nail") await nextNails(last.nail || 0); else if (opt.start === "rings") await nextRings(last.ring || 0); else if (opt.start === "all") await nextWhole(last.whole || 0); else await nextHenna(last.at || 0); if (!alive) return; ready = true; show();
 }
@@ -52,6 +53,8 @@ async function nextWhole(i = (whole + 1) % WHOLE.length) {
   const [h, c, b, n, g] = WHOLE[i], turn = ++dressing; hurry(); const [look] = await Promise.all([loadLook(n), bring(h), bringRings()]); if (!alive || turn !== dressing || !designs[h]) return dropDesign(look.art); openBangles(); openSkin();
   whole = i; at = h; paint = c; state = fresh(); dusty = 0; set = b; nail = n; painting++; waited = 0; plan = [[0.3, (on) => on && wear(b)], [2.7, (on) => (on ? putOn(look) : dropDesign(look.art))]]; await nextRings(g, 1.3);
 }
+/** The first real hand after the drawn one: everything comes once more, on this hand. */
+function again() { if (whole >= 0 && at >= 0 && set >= 0) nextWhole(whole); else if (set >= 0) nextSet(set); else if (ring >= 0) nextRings(ring); }
 /** What was still to come comes now (or never). */
 function hurry(on = true) { for (const [, f] of plan.splice(0)) f(on); }
 export function age(dt) {
@@ -68,12 +71,19 @@ export function frame(now, dt) {
   begin(now); const pic = mirror(now, dt);
   if (ready && pic) {
     outline(worn, now, dt);
-    if (worn.on) { if (at >= 0 || set >= 0) follow(fit); away = 0; tried = true; age(dt); slide(worn, dt); waited += dt; while (plan.length && waited > plan[0][0]) plan.shift()[1](true); } else away += dt;
+    if (worn.on) { if (at >= 0 || set >= 0) follow(fit); away = 0; if (!tried) { tried = true; if (demo) again(); } age(dt); slide(worn, dt); waited += dt; while (plan.length && waited > plan[0][0]) plan.shift()[1](true); } else away += dt;
     if (worn.a > 0.01 && fit.k) { if (bangleBack(worn)) paintSkin(worn.a); if (at >= 0) paintHenna(designs[at][0], designs[at][1], state, PAINTS[paint].paint, worn.a); bangleFront(); if (nail >= 0) { if (worn.on) ageNails(dt); paintNails(worn); } if (ring >= 0) R.drawRings(worn, now, dt); }
     moveParts(dt); drawParts();
-    demo = !tried && away > 1.6 && !ptr.on; if (demo) { const t = (away - 1.6) % 5, a = Math.min(1, t * 2, (4.4 - t) * 2); if (a > 0) { const x = stage.W * 0.52, y = stage.H * (0.6 - 0.05 * Math.min(1, t)); demoOpen(x, y, a * 0.9); const b = demoBack(x, y, a * 0.9); if (b && nail >= 0) { ageNails(dt); nailsOn(b, a * 0.9); } if (b && ring >= 0) R.ringsOn(b, now, dt, a * 0.9); } }
+    demo = !tried && away > 1.6 && !ptr.on; if (demo) shows(now, dt);
   }
   end(); window.__measure?.();
+}
+/** Nobody is there: a hand shows what can be worn. Henna grows on its inside, then it turns around; everything else is seen on its back. */
+function shows(now, dt) {
+  const t = (away - 1.6) % 7.5, a = Math.min(1, t * 2.4, (7.2 - t) * 2.4); if (a <= 0) return; const x = stage.W * 0.5, y = stage.H * (0.55 - 0.03 * Math.min(1, t)), back = at < 0 || set >= 0 || nail >= 0 || ring >= 0, u = Math.max(0, Math.min(1, (t - 3.4) / 0.9)), yaw = back ? 0 : Math.PI * (1 - u * u * (3 - 2 * u));
+  waited += dt; while (plan.length && waited > plan[0][0]) plan.shift()[1](true);
+  const h = demoWorn(x, y, yaw, { a, ink: at >= 0 && designs[at] ? { inside: designs[at][0], back: designs[at][1], drawn: Math.min(1.05, t / 2.6), paint: PAINTS[paint].paint } : null, dye: [0.62, 0.07, 0.13], bare: set >= 0 ? 0.34 : 0 }); if (!h) return;
+  const all = () => { h.draw(); if (back && nail >= 0) { ageNails(dt); nailsOn(h, a); } if (back && ring >= 0) R.ringsOn(h, now, dt, a); }; if (set >= 0) banglesOn(h, dt, a, all); else all();
 }
 export const test = { set: (s) => Object.assign(state, s), henna: (i) => nextHenna(i), wear: (i) => nextSet(i), nails: (i) => nextNails(i), nailTime, rings: (i) => nextRings(i), all: (i) => nextWhole(i), ringTime: (t) => R.ringTime(t), wake: (o) => R.wake(o), LOOKS, paint: (i) => { paint = i; show(); }, off: () => { at = -1; show(); }, worn, fit };
 export const debug = () => ({ ready, at, set, nail, paint, state, demo, on: worn.on, late: late(), bangles: bangles(), wearing: wearing(), nails: nails(), ring, whole, plan: plan.length, rings: R ? R.rings() : null, fit: outlineDebug(), k: fit.k, face: [...fit.face].map((v) => +v.toFixed(2)) });

@@ -198,8 +198,11 @@ export function silhouette() {
   }
   const g = fit.arm; put([g.x, g.y], [g.x + g.dx * 280 * k, g.y + g.dy * 280 * k], 87 * armWide(0), 106 * armWide(280), 1); return all;
 }
+let given = 0;
+/** For a hand that is drawn and not seen: how wide its arm is, 0: look at the camera again. */
+export const giveArm = (w) => { given = w; };
 /** How wide the arm is at d units below the wrist, next to the template. */
-export function armWide(d) { let a = arms[0]; if (!a) return 1; for (const b of arms) { if (d <= b.d) { const u = b === a ? 0 : Math.max(0, (d - a.d) / (b.d - a.d)); return known(a) * (1 - u) + known(b) * u; } a = b; } return known(a); }
+export function armWide(d) { let a = arms[0]; if (given || !a) return given || 1; for (const b of arms) { if (d <= b.d) { const u = b === a ? 0 : Math.max(0, (d - a.d) / (b.d - a.d)); return known(a) * (1 - u) + known(b) * u; } a = b; } return known(a); }
 const known = (s) => arm.h + (s.h / s.h0 - arm.h) * Math.min(1, s.sure * 1.2);
 /** For tests: what was found. */
 export const outlineDebug = () => ({ fingers: fings.map((f) => [...f.d.map((v) => +v.toFixed(1)), +f.w.toFixed(2), +f.sure.toFixed(2)]), tips: tips.map((s, j) => [+(s.e - s.e0 * fings[j].w).toFixed(1), +s.sure.toFixed(2)]), arm: { a: +arm.a.toFixed(3), c: +arm.c.toFixed(1), h: +arm.h.toFixed(2), sure: +fit.arm.sure.toFixed(2) }, arms: arms.map((s) => [+(s.got || 0).toFixed(1), +(s.h / s.h0).toFixed(2), +s.sure.toFixed(2), +(s.like || 0).toFixed(2)]) });

@@ -9,6 +9,7 @@ const { unit, cross, add, times, dot } = V, clamp = (v, a, b) => (v < a ? a : v 
 export const me = newHand(1);
 const goal = { pose: Float32Array.from(POSES.relax), R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, sum = new Float32Array(25); let at = 0, which = 0, W = null, off = 0;
 export function openMine() { me.on = false; at = which = 0; me.K = 0; }
+
 /** Is it a right hand? The tracker's word counts, but a hand whose fingers seem to bend backwards is the other one. */
 function sideOf(P) {
   let bent = 0; const y = unit(V.sub(P[9], P[0])), z = unit(cross(V.sub(P[17], P[5]), y)); for (let f = 5; f < 20; f += 4) { const a = unit(V.sub(P[f + 1], P[f])), b = unit(V.sub(P[f + 3], P[f + 1])); bent += dot(a, z) - dot(b, z) + 0.6 * -dot(b, z); }
@@ -30,6 +31,11 @@ export function followMine(dt, { pinch = 0, least = 70, most = 130 } = {}) {
   const big = clamp(ptr.size * 1.08, least, most); me.K = me.K && !first ? me.K + (big - me.K) * Math.min(1, dt * 2.5) : big;
   me.x = ptr.cx; me.y = ptr.cy; me.z = 0; settle(me, MIDDLE); reach(me, stage.W * (0.5 + 0.3 * me.side), stage.H * 1.34, stage.H * 0.16, MIDDLE);
   return held();
+}
+/** Only which hand it is, 1: right, -1: left. For games where the hand on the screen does something else than the player's fingers, like holding a bat. */
+export function sideNow() {
+  if (!hand.world) return (me.side = hand.side === "Left" ? -1 : 1); if (hand.detT === at) return me.side;
+  at = hand.detT; const w = hand.world, mx = view.facing === "user" ? -1 : 1; W ||= Array.from({ length: 21 }, () => [0, 0, 0]); for (let i = 0; i < 21; i++) { W[i][0] = mx * w[i][0]; W[i][1] = -w[i][1]; W[i][2] = -mx * w[i][2]; } return (me.side = sideOf(W));
 }
 const MIDDLE = [0.06, 0.74, -0.04], spot = [0, 0];                   // the place in the hand that lies where the tracker's middle of the palm is
 function held() { const a = me.J[4], b = me.J[8], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, z = (a[2] + b[2]) / 2, D = stage.H * 1.5, k = D / Math.max(D * 0.06, D - z); spot[0] = stage.W / 2 + (x - stage.W / 2) * k; spot[1] = stage.H / 2 + (y - stage.H / 2) * k; return spot; }

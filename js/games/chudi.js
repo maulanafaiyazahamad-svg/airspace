@@ -2,7 +2,7 @@
 // near side. They slide along the arm with its slope and with every jerk, push each other, and jingle when they meet.
 // All lengths are in units of the template hand (the wrist is about 176 wide), so they fit a child's arm as well.
 import { stage, program, HEAD, flush, forget, viewUniform, tryOut } from "../engine/gl.js";
-import { fit, armWide } from "../engine/outline.js";
+import { fit, armWide, giveArm } from "../engine/outline.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
 
@@ -129,4 +129,8 @@ let count = 0;
 /** The far side. Then the arm has to be drawn over it. */
 export function bangleBack(hand) { if (!list.length) return 0; gpu(); count = fill(hand); if (!count) return 0; const gl = stage.gl; flush(); gl.bindBuffer(gl.ARRAY_BUFFER, live); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mem, 0, count * WORDS); pass(1, count); return count; }
 export function bangleFront() { if (!count) return; const k = fit.k; pass(0, count, [0.36, 1.8 * k, 1.2 * k, 4.6 * k]); pass(0, count); count = 0; }
+/** On a drawn hand (demoWorn in engine/demo.js): draw = draws the hand and all it wears, between the far side and the near side of the bangles. */
+export function banglesOn(h, dt, a, draw) {
+  h.pts.forEach((p, i) => { fit.pts[i][0] = p[0]; fit.pts[i][1] = p[1]; }); Object.assign(fit.arm, h.arm); fit.k = h.k; fit.m = -1; fit.lamp = 1; giveArm(h.wide); const hand = { pts: h.pts, world: h.world, a }; slide(hand, dt); bangleBack(hand); draw(); fit.k = h.k; bangleFront(); giveArm(0);
+}
 export const bangles = () => ({ n: list.length, on: list.filter((b) => b.on).length, p: list.map((b) => Math.round(b.p)), slope: +slope.toFixed(2), floor: Math.round(floor), shook: +shook.toFixed(2) });

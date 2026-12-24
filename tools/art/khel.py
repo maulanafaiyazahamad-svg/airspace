@@ -87,31 +87,6 @@ def tokri():
     return None
 
 # ---------- cricket ----------
-def strip(pts,mat,y=-.0345,t=.0012):                 # a flat sticker in front of the bat's face: pts = corners (x, z)
-    o=mesh([(x,y,z) for x,z in pts],[tuple(range(len(pts)))],mat,smooth=False); s=o.modifiers.new('k','SOLIDIFY'); s.thickness=t; return o
-@obj
-def balla():
-    """the bat, handle up, its face towards us"""
-    wood=M(0xecd0a0,.42,coat=.25,mix=(0xd3a767,7,1.3,(16,1,.55)),bump=(60,.05)); n,m=46,14; vs=[]; fs=[]; L=.63; z0=-.5
-    for i in range(n+1):
-        t=i/n; z=z0+L*t; w=.088*(1-.05*t)
-        if t<.05: w*=.72+.28*math.sin(pi/2*t/.05)
-        if t>.86: k=(t-.86)/.14; w=w*(1-k**1.7)+.030*k**1.7
-        for j in range(m): 
-            a=2*pi*j/m; c,s=math.cos(a),math.sin(a); x=w*math.copysign(abs(c)**.45,c); sp=.030+.030*math.exp(-((t-.32)/.24)**2)*(1-min(1,abs(x)/.088))        # a thick back, thickest where the ball is hit
-            y=-.032*abs(s)**.35 if s<0 else sp*abs(s)**.5; 
-            if t>.86: k=(t-.86)/.14; y*=1-.25*k
-            if t<.04: y*=.7+.3*t/.04
-            vs.append((x,y,z))
-    for i in range(n):
-        for j in range(m): fs.append((i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j))
-    fs+=[tuple(reversed(range(m))),tuple(n*m+j for j in range(m))]; blade=mesh(vs,fs,wood,sub=1)
-    grip=M(0x1746c8,.62,bump=(18,.3)); band=M(0xffffff,.5); top=M(0x0d1b45,.5)
-    h=lathe([(.001,.10),(.0265,.10),(.0265,.12)]+[(.0275+.0022*math.sin(i*1.9),.12+i*.0062) for i in range(58)]+[(.029,.484),(.024,.498),(.001,.5)],grip,n=40); h2=lathe([(.0285,.118),(.0300,.122),(.0300,.136),(.0285,.140)],band,n=40); h3=lathe([(.0300,.455),(.0325,.462),(.0325,.488),(.026,.500),(.001,.502)],top,n=40)
-    red=M(0xf2391f,.35,coat=.5); org=M(0xffa012,.35,coat=.5); navy=M(0x12235e,.35,coat=.5); y=-.0345; P=[blade,h,h2,h3]
-    for k,(c,z) in enumerate(((navy,-.035),(red,-.085),(org,-.119))): d=(.034,.022,.012)[k]; P.append(strip([(-.0835,z-.062),(.0835,z+.012),(.0835,z+.012+d),(-.0835,z-.062+d)],c))
-    P.append(strip([(-.083,-.462),(.083,-.462),(.083,-.448),(-.083,-.448)],navy)); P.append(strip([(-.083,-.442),(.083,-.442),(.083,-.437),(-.083,-.437)],red))
-    e=join(P); e.rotation_euler=(0,0,.30); return .02
 @obj
 def stump():
     w=M(0xe9b872,.32,coat=.5,mix=(0xcf9550,9,1.4,(9,9,.7))); b=M(0xe5261f,.35,coat=.5); s=M(0xf6f6f6,.35,coat=.5); r=.052

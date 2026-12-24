@@ -242,7 +242,7 @@ export function resize() { layout(); if (sign) { const { on, y, big } = sign; li
 export const look = { dim: 0 };
 /** Balloons that stand still, for the picture on the home screen: [letter, x, y, size, colour, tilt] each. */
 export function still(list) {
-  U = 1; W = stage.W; H = stage.H; if (!S) sheetOpen(); const l = list.map(([g, x, y, size, dye, tilt]) => { const o = make(g, x, y, size); o.dye = dye; o.slot = slotFor(g); aim(o, tilt, 0, 0.16); for (let i = 0; i < 90; i++) sway(o, size, 1, i / 60 + x, 1 / 60); return o; });
+  U = 1; W = stage.W; H = stage.H; if (!S) { flush(); sheetOpen(); } const l = list.map(([g, x, y, size, dye, tilt]) => { const o = make(g, x, y, size); o.dye = dye; o.slot = slotFor(g); aim(o, tilt, 0, 0.16); for (let i = 0; i < 90; i++) sway(o, size, 1, i / 60 + x, 1 / 60); return o; });
   for (const o of l) thread(o.string, 1.3); solids(S.set); for (const o of l) solid(S.things[o.slot], 0, o.x, o.y, o.size, o.R, GLOSS, 1, null, o.dye, LAMP); solidsEnd();
 }
 /** For the tests. */
