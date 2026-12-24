@@ -28,7 +28,7 @@ export { HEAD, FULL };
 /* ---------- start ---------- */
 const MAX = 3000, WORDS = 5;                       // quads per batch; x y u v colour
 const mem = new ArrayBuffer(MAX * 4 * WORDS * 4), F = new Float32Array(mem), U = new Uint32Array(mem);
-let vao, vbo, spr, blurP, camP, layP, holeP, n = 0, tex = null, white, dot, noTex, bound = null, target = null;
+let vao, vbo, spr, blurP, camP, layP, holeP, n = 0, tex = null, white, thread, dot, noTex, bound = null, target = null;
 export function openStage() {
   if (gl) return gl;
   gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", desynchronized: false });
@@ -65,6 +65,7 @@ export function openStage() {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   white = region(paint(4, 4, (c) => { c.fillStyle = "#fff"; c.fillRect(0, 0, 4, 4); }));
   dot = region(paint(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 10; i++) { const x = i / 10; g.addColorStop(x, `rgba(255,255,255,${Math.pow(1 - x, 2.4)})`); } c.fillStyle = g; c.fillRect(0, 0, 64, 64); }));
+  thread = region(paint(2, 32, (c) => { for (let i = 0; i < 32; i++) { const e = Math.max(0, Math.min(1, (Math.min(i, 31 - i) - 0.5) / 7)); c.fillStyle = `rgba(255,255,255,${e * e * (3 - 2 * e)})`; c.fillRect(0, i, 2, 1); } }));
   quality.listeners.add(fit); addEventListener("resize", fit); fit();
   return gl;
 }
@@ -151,6 +152,8 @@ export function line(x0, y0, x1, y1, w, a = 1, rgb = 0xffffff, light = 0, r = wh
   const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = (-dy / L) * w * 0.5, ny = (dx / L) * w * 0.5;
   quad(r, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, a, rgb, light);
 }
+/** A line with smooth edges on every phone, for strings and thin things. It never gets thinner than a pixel, only paler. */
+export function cord(x0, y0, x1, y1, w, a = 1, rgb = 0xffffff, light = 0) { const least = 1.2 / S; if (w < least) { a *= w / least; w = least; } line(x0, y0, x1, y1, w * 1.33, a, rgb, light, thread); }
 export function box(x, y, w, h, a = 1, rgb = 0) { draw(white, x + w / 2, y + h / 2, w, h, 0, a, rgb); }
 
 /** Darkens the camera picture, except where there is light. lights = [[x, y, radius, colour, strength], ...] */
@@ -255,10 +258,11 @@ export function fingers(bones, clip = null, soft = 5) {
   forget();
 }
 /** Takes the hand out of everything drawn so far, so that the camera's picture shows there: the hand is in front of it. What still belongs behind goes under(). Unlike fingers() it needs no light
- *  of the room worked out, and phones that are too weak to look at the colours take the bones alone: for them bones = whole(true). */
+ *  of the room worked out, and phones that are too weak to look at the colours take the bones alone: for them bones = whole(true).
+ *  Best of all are the measured ones, silhouette() in outline.js, for games that show the camera a moment late. */
 export function cutOut(bones, soft = 5) {
   if (!bones.length || bones.a === 0) return; flush(); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
-  if (quality.fingers) fingers(bones, null, soft); else {
+  if (quality.fingers && !bones.plain) fingers(bones, null, soft); else {
     holeP ||= program(HEAD + `uniform vec4 view, a; uniform vec3 r; out vec2 q; void main(){ vec2 d=a.zw-a.xy; d/=max(length(d),.001); float R=max(r.x,r.y)+r.z; vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); q=mix(a.xy-d*R,a.zw+d*R,k.x)+vec2(-d.y,d.x)*R*(k.y*2.-1.); gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`,
       HEAD + `in vec2 q; uniform vec4 a; uniform vec3 r; uniform float al; out vec4 o; void main(){ vec2 p=q-a.xy, d=a.zw-a.xy; float h=clamp(dot(p,d)/max(dot(d,d),.001),0.,1.); o=vec4(0.,0.,0.,(1.-smoothstep(-r.z*.5,r.z*.5,length(p-d*h)-mix(r.x,r.y,h)))*al); }`);
     gl.useProgram(holeP.p); gl.bindVertexArray(noTex); viewUniform(holeP.u.view); gl.uniform1f(holeP.u.al, bones.a ?? 1); for (const b of bones) { gl.uniform4f(holeP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(holeP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } forget();

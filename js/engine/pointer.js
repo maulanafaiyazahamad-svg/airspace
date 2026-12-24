@@ -90,9 +90,9 @@ function pace() {
 
 /* ---------- shapes of the hand, for touching and hiding things ---------- */
 const W = 0.105;                                      // half a finger's width, as part of ptr.size
-const bone = (a, b, r0 = 1, r1 = 1) => [P[a][0], P[a][1], P[b][0], P[b][1], W * ptr.size * r0, W * ptr.size * r1];
+const bone = (a, b, r0 = 1, r1 = 1, h = ptr) => [h.pts[a][0], h.pts[a][1], h.pts[b][0], h.pts[b][1], W * h.size * r0, W * h.size * r1];
 const skin = new Float32Array(10);                    // five places in the middle of the hand, where its colour is taken from
-function skinAt() { const c = [ptr.cx, ptr.cy], to = (n, i, k) => { skin[n] = c[0] + (P[i][0] - c[0]) * k; skin[n + 1] = c[1] + (P[i][1] - c[1]) * k; }; to(0, 0, 0); to(2, 9, 0.5); to(4, 5, 0.45); to(6, 17, 0.45); to(8, 0, 0.4); return skin; }
+function skinAt(h = ptr) { const c = [h.cx, h.cy], to = (n, i, k) => { skin[n] = c[0] + (h.pts[i][0] - c[0]) * k; skin[n + 1] = c[1] + (h.pts[i][1] - c[1]) * k; }; to(0, 0, 0); to(2, 9, 0.5); to(4, 5, 0.45); to(6, 17, 0.45); to(8, 0, 0.4); return skin; }
 // The colour of the player's hand, measured while it is still. A fast hand is never exactly where it was seen, and then the
 // five places lie on the wall behind it. Only measured while a game shows the hand in front of something.
 const pad = document.createElement("canvas"), PW = 36, PH = 64; pad.width = PW; pad.height = PH; let ink = null, tone = null, toneT = 0, asked = 0;
@@ -113,10 +113,11 @@ export function holding() {
     : [bone(6, 7, 1.4, 1.4), over(7, 8, 0.32), bone(2, 3, 1.5, 1.4), over(3, 4, 0.3)];
   asked = performance.now(); all.tone = tone; all.skin = skinAt(); all.a = Math.max(0, Math.min(1, 1.7 - Math.hypot(ptr.vx, ptr.vy) / (view.W * 2.4))); return all;    // a hand that rushes by is not where it was seen
 }
-/** The whole hand, to show it in front of a picture that covers the room. */
-export function whole(plain = false) {
-  const all = []; for (const [a, b] of BONES) all.push(a === 0 || (a >= 5 && b >= 9 && b - a === 4) ? plain ? bone(a, b, 1.4, 1.35) : bone(a, b, 2.5, 2.3) : plain ? bone(a, b, 1.04, 0.96) : bone(a, b, 1.35, 1.25));
-  const x = P[0][0] - P[9][0], y = P[0][1] - P[9][1]; all.push([P[0][0], P[0][1], P[0][0] + x * 0.5, P[0][1] + y * 0.5, W * ptr.size * 2.4, W * ptr.size * 2.3]); const v = Math.hypot(ptr.cvx, ptr.cvy) / view.W; asked = performance.now(); all.tone = tone; all.skin = skinAt(); all.core = Math.max(0, 1 - v * 2); all.a = Math.max(0, Math.min(1, 1.7 - v / 2.4)); return all;
+/** The whole hand, to show it in front of a picture that covers the room. h = another hand than ptr: lag of mirror.js, whose places are exact. */
+export function whole(plain = false, h = ptr) {
+  const P = h.pts, all = [], b1 = (a, b, r0, r1) => all.push(bone(a, b, r0, r1, h)); for (const [a, b] of BONES) a === 0 || (a >= 5 && b >= 9 && b - a === 4) ? (plain ? b1(a, b, 1.4, 1.35) : b1(a, b, 2.5, 2.3)) : plain ? b1(a, b, 1.04, 0.96) : b1(a, b, 1.35, 1.25);
+  if (plain) b1(1, 5, 1.3, 1.1); const x = P[0][0] - P[9][0], y = P[0][1] - P[9][1]; all.push([P[0][0], P[0][1], P[0][0] + x * 0.5, P[0][1] + y * 0.5, W * h.size * 2.4, W * h.size * 2.3]);
+  const v = Math.hypot(h.cvx, h.cvy) / view.W; asked = performance.now(); all.tone = tone; all.skin = skinAt(h); all.core = h.exact ? 1 : Math.max(0, 1 - v * 2); all.a = h.exact ? 1 : Math.max(0, Math.min(1, 1.7 - v / 2.4)); return all;
 }
 /** Where the middle of a held thing of this height belongs: beyond the fingertips, so that they cover only its edge. */
 export function grip(h, out = [0, 0]) { const dx = ptr.gx - ptr.cx, dy = ptr.gy - ptr.cy, d = Math.hypot(dx, dy) || 1, k = (h * (0.21 + 0.2 * (ptr._f || 0))) / d; out[0] = ptr.gx + dx * k; out[1] = ptr.gy + dy * k; return out; }

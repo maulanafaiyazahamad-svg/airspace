@@ -2,12 +2,14 @@
 // slingshot and let go, or really flicked: a finger that springs off the thumb lets go too. A thin line shows where the shot goes.
 // Everybody may pocket everything: black counts 1, white 2, the queen 5, and who has more than half of all points wins.
 // Against the robot's hand, which gets better with every board it loses, or two people in turns.
-import { stage, begin, end, room, draw, drop, glow, shade, cutOut, under, line, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, shade, cutOut, under, cord, part as cut } from "../engine/gl.js";
 import { models, closeModels, rotate } from "../engine/model.js";
 import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
-import { ptr, whole, near } from "../engine/pointer.js";
+import { ptr } from "../engine/pointer.js";
+import { openMirror, closeMirror, mirror, worn, lag, late } from "../engine/mirror.js";
+import { openOutline, closeOutline, outline, silhouette } from "../engine/outline.js";
 import { burst, moveParts, drawParts, clearParts, SHRED, DUST } from "../engine/parts.js";
-import { picture as load, sheet } from "../engine/assets.js";
+import { picture as load, sheet, json } from "../engine/assets.js";
 import { demoHand, loadDemo, dropDemo } from "../engine/demo.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import { el, ui } from "../engine/ui.js";
@@ -19,15 +21,15 @@ import * as T from "./takhta.js";
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), over = (t) => { t = clamp(t, 0, 1) - 1; return 1 + 2.3 * t * t * t + 1.3 * t * t; }, any = (l) => l[(Math.random() * l.length) | 0], { seat, eye, below, LINE, HALF } = T;
 const HALFWAY = 17, REST = 58, FULL = 150, STEP = 1 / 600, KEY = "shahzad.carrom", SKIN = ["striker", "kaali", "safed", "rani"], MINE = 0xffc93c, YOURS = 0x6cc0ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff];
-//             how well the robot chooses, how exactly it shoots (radians)
-const LEVELS = [[0, 0.06], [0.1, 0.044], [0.25, 0.032], [0.4, 0.023], [0.6, 0.016], [0.8, 0.011], [1, 0.007]];
+// how well the robot chooses, how exactly it shoots (radians). It pockets something in 30 to 70 of 100 shots, tried out in thousands of them
+const LEVELS = [[0, 0.12], [0, 0.085], [0.1, 0.062], [0.25, 0.044], [0.4, 0.032], [0.6, 0.022], [1, 0.015]];
 const PAINTS = [[0xe5262c, 0x24272e], [0xffbd12, 0x17181c], [0xf1f4f8, 0x1664ff], [0x16a656, 0xf4ead2], [0x17191f, 0xe0aa35], [0xff6a13, 0xf4f6fa], [0x2b63f0, 0xffd21c], [0x7b2fd6, 0xc8f03c]];
 // the first finger bent behind the thumb, and sprung off it
 const READY = [[38, 98, 58, 2], [82, 92, 50, -1], [84, 94, 52, -3], [84, 92, 52, -6], [50, 12, 76, 26, 30]], GONE = [[2, 6, 5, 2], [78, 90, 50, -1], [82, 92, 52, -3], [82, 90, 52, -6], [30, 44, 50, 12, 14]];
 
-let alive = false, P = null, edge = null, G = null, H = null, box = null, W = 0, HH = 0, U = 1, time = 0;
+let alive = false, pic = null, P = null, edge = null, G = null, H = null, box = null, W = 0, HH = 0, U = 1, time = 0;
 let L = [], s = null, phase = "set", t = 0, turn = 0, duo = false, level = 0, wins = 0, points = [0, 0], trays = [[], []], falls = [], home = [], gains = [], foul = false, shots = 0, result = null, later = [];
-let hold = null, pilot = false, here = 0, away = 9, idle = 0, grabbed = 0, glide = null, trail = [], knock = 0, brain = null, plan = null, left = 0, hop = 0, lit = 0, fall = 0;
+let hold = null, pilot = false, here = 0, away = 9, idle = 0, grabbed = 0, glide = null, trail = [], knock = 0, brain = null, plan = null, left = 0, hop = 0, lit = 0, fall = 0, streak = 0, last = null;
 const arm = { y: 1, x: 0, tx: 0, ty: 0, lean: 0, on: 0, gone: 0 }, fake = { on: true, grab: false, gx: 0, gy: 0, vx: 0, vy: 0, every: 0.03, a: 0, t: 0 };
 
 function layout() { W = stage.W; HH = stage.H; U = Math.min(W / 412, HH / 760); seat.w = Math.min(W, HH * 0.575); seat.x = (W - seat.w) / 2; seat.y = Math.max(HH * 0.172, 126); if (H) { H.at.size = seat.w * 0.42; H.floor = HH * 2; } }
@@ -38,7 +40,7 @@ function deal() { L = T.rack(); s = null; trays = [[], []]; falls = []; home = [
 function dress() { const [a, b] = PAINTS[level % PAINTS.length]; H.dye = { paint: a, paint2: b, amber: 0xffb21c, tail: 0xffb21c, lamp: 0xffb21c }; H.glow = { amber: 1.6, tail: 1.6, lamp: 1.6 }; }
 /** Whose turn it is. The striker goes to that side, always to a free place. Two people both play from the near side. */
 function next(who, same = false) {
-  turn = who; const far = who === 1 && !duo, y = far ? LINE : -LINE, from = s ? [s.x, s.y, 0] : [0, y * 1.7, 14]; s = T.piece(T.GOTI, T.spot(L, 0, y), y); glide = { from, t: 0 }; hold = null; idle = 0; grabbed = 0; phase = far ? "robot" : "mine"; t = 0; brain = plan = null; left = 0; trail = [];
+  streak = same ? streak + 1 : 0; turn = who; const far = who === 1 && !duo, y = far ? LINE : -LINE, from = s ? [s.x, s.y, 0] : [0, y * 1.7, 14]; s = T.piece(T.GOTI, T.spot(L, 0, y), y); glide = { from, t: 0 }; hold = null; idle = 0; grabbed = 0; phase = far ? "robot" : "mine"; t = 0; brain = plan = null; left = 0; trail = [];
   if (pilot) { fake.t = 0; return; } if (duo && !same && shots) tell(who ? "c_doosra" : "c_pehla", 0.1); else if (!far && !same && shots && Math.random() < 0.4) tell(any(["c_baari", "c_khelo"]), 0.1);
 }
 
@@ -46,7 +48,7 @@ function next(who, same = false) {
 /** Pinching near the line takes the striker. Beside the line it slides, further down it is pulled back and aims. */
 function takes(p, dt) {
   const base = foot(); grabbed = p.grab ? grabbed + dt : 0;
-  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === ptr ? clamp(near(), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, raw: PI / 2, ang: PI / 2, pow: 0, log: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
+  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, raw: PI / 2, ang: PI / 2, pow: 0, log: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
   hold.t += dt; if (!p.on) { hold.lost += dt; if (hold.lost > 0.7) hold = null; return; } hold.lost = 0; if (!p.grab) return lets(p);
   const rest = REST * U * hold.n, full = Math.min(FULL * U * hold.n, HH - base - rest - 50 * U), dy = p.gy - base, want = clamp(below(p.gx, base)[0], -T.SIDE, T.SIDE);
   if (hold.place) { s.x += (want - s.x) * Math.min(1, dt * 15); if (dy > rest && (Math.abs(want - s.x) < 1.2 || hold.t > 0.45)) { hold.place = false; s.x = T.spot(L, s.x, -LINE); hold.fresh = true; } } else if (dy < rest * 0.55) { hold.place = true; hold.pow = 0; }
@@ -59,7 +61,7 @@ function takes(p, dt) {
 }
 /** The fingers open. What counts is where they held it a moment before, because opening them moves the hand. */
 function lets(p) { const log = hold.log, at = time - 0.06 - 0.8 * Math.min(0.15, p.every); let q = log[0]; for (const e of log) if (e[0] <= at) q = e; hold = null; if (!q || q[1] === null || q[2] < 0.04) { sfx.soft(); return; } shoot(q[1], 115 + 420 * q[2] ** 1.3); }
-function shoot(a, v) { s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v; L.push(s); phase = "roll"; t = 0; fall = 0; gains = []; foul = false; knock = 0; trail = []; if (!pilot) shots++; sfx.flick(0.5 + v / 900); buzz(v > 330 ? 28 : 14); }
+function shoot(a, v) { last = { x: +s.x.toFixed(1), a: +((a * 180) / PI).toFixed(1), v: Math.round(v) }; s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v; L.push(s); phase = "roll"; t = 0; fall = 0; gains = []; foul = false; knock = 0; trail = []; if (!pilot) shots++; sfx.flick(0.5 + v / 900); buzz(v > 330 ? 28 : 14); }
 
 /* ---------- everything rolls ---------- */
 function ear(what, v, a, b) {
@@ -94,7 +96,7 @@ function finish() {
 /* ---------- the robot's turn ---------- */
 const bell = () => { let q = 0; for (let i = 0; i < 6; i++) q += Math.random(); return (q - 3) * 1.41; };
 function robots(dt) {
-  const [skill, err] = LEVELS[level]; if (!plan) { brain ||= T.thinks(L, LINE, skill); for (let i = 0; i < 2 && !plan; i++) { const r = brain.next(); if (r.done) { plan = r.value || { x: 0, a: -PI / 2, v: 300 }; plan.step = 0; plan.t = 0; plan.from = s.x; const lead = points[1] - points[0]; plan.aim = plan.a + bell() * err * (lead > 4 ? 1.4 : lead < -6 ? 0.7 : 1); } } return; }
+  const [skill, err] = LEVELS[level]; if (!plan) { brain ||= T.thinks(L, LINE, skill); for (let i = 0; i < 2 && !plan; i++) { const r = brain.next(); if (r.done) { plan = r.value || { x: 0, a: -PI / 2, v: 300 }; plan.step = 0; plan.t = 0; plan.from = s.x; const lead = points[1] - points[0]; plan.aim = plan.a + bell() * err * (1 + 0.5 * streak) * (lead > 4 ? 1.4 : lead < -6 ? 0.7 : 1); } } return; }
   plan.t += dt; const p = plan;
   if (p.step === 0) { if (t < 0.75) { p.t = 0; return; } const long = 0.25 + Math.abs(p.x - p.from) / 60; s.x = mix(p.from, p.x, ease(p.t / long)); if (p.t > long) { p.step = 1; p.t = 0; sfx.servo(0.35, 1.3, 0.12); } }
   else if (p.step === 1) { if (p.t > 0.62) { p.step = 2; p.t = 0; H?.wants(GONE, 5200); sfx.servo(0.5, 1.7, 0.05); } }
@@ -125,9 +127,9 @@ function shows(dt) {
 
 /* ---------- one frame ---------- */
 export function frame(now, real) {
-  if (!alive || !P || !G) { begin(now); room(0.3, []); end(); return; } const dt = Math.min(real, 0.05); layout(); time += dt; t += dt; players(dt); shows(dt); if (glide) glide.t += dt;
+  begin(now); pic = mirror(now, real, true); if (!alive || !P || !G) { under(() => { room(0.3, []); behind(); }); end(); return; } const dt = Math.min(real, 0.05); outline(worn, now, real); layout(); time += dt; t += dt; players(dt); shows(dt); if (glide) glide.t += dt;
   if (phase === "set") { const n = Math.floor((t - 0.25) / 0.032); if (n > hop && hop < 19) { hop = Math.min(19, n); sfx.tick(0.3); } if (t > 1.15) next(0); }
-  else if (phase === "mine") takes(pilot ? fake : ptr, dt); else if (phase === "robot") robots(dt); else if (phase === "roll") rolls(dt); else if (phase === "after") afters(); else if (phase === "end" && t > 4.6) deal();
+  else if (phase === "mine") takes(pilot ? fake : lag, dt); else if (phase === "robot") robots(dt); else if (phase === "roll") rolls(dt); else if (phase === "after") afters(); else if (phase === "end" && t > 4.6) deal();
   if (phase === "roll") for (const b of L) if (b.k && (b.vx || b.vy)) b.hot = true; if (phase === "mine" || phase === "robot") for (const b of L) b.hot = false;
   reaches(dt); moves(dt); moveParts(dt); knock = Math.max(0, knock - dt * 1.8); for (const l of [...later]) if ((l[0] -= dt) <= 0) { later.splice(later.indexOf(l), 1); say(l[1]); }
   picture(now, dt);
@@ -145,7 +147,7 @@ const grey = (v) => { const c = Math.round(255 * clamp(v, 0, 1)); return (c << 1
 function disc(k, x, y, z = 0, a = 1, dark = 1, size = 1) { const r = G[SKIN[k]], [X, Y, q] = eye(x, y, z + (k ? 0.45 : 0.5)), w = 2 * (k ? T.COIN : T.STRIKER) * q * size; draw(r, X, Y, w, (w * r.h) / r.w, 0, a, grey(dark)); }
 function shadow(k, x, y, z = 0, on = 0, a = 1) { const h = z - on, [X, Y, q] = eye(x + 0.5 + h * 0.6, y - 0.3 - h * 0.35, on), w = 2.26 * (k ? T.COIN : T.STRIKER) * q * (1 + h * 0.03); draw(G.chhaya, X, Y, w, (w * G.chhaya.h) / G.chhaya.w, 0, (0.55 * a) / (1 + h * 0.16)); }
 /** A line on the board, bright with a dark rim. */
-function ray(x0, y0, x1, y1, w, a, rgb) { const p = eye(x0, y0), q = eye(x1, y1); line(p[0], p[1], q[0], q[1], w + 2.2 * U, a * 0.3, 0); line(p[0], p[1], q[0], q[1], w, a, rgb); }
+function ray(x0, y0, x1, y1, w, a, rgb) { const p = eye(x0, y0), q = eye(x1, y1); cord(p[0], p[1], q[0], q[1], w + 2.4 * U, a * 0.32, 0); cord(p[0], p[1], q[0], q[1], w, a, rgb); }
 function guide(a, rgb, k = 1) {
   const R = T.trace(L, s.x, s.y, a), p = R.path; for (let i = 1; i < p.length; i++) { let [x0, y0] = p[i - 1]; const [x1, y1] = p[i]; if (i === 1) { const l = Math.hypot(x1 - x0, y1 - y0) || 1, q = Math.min(1, (T.STRIKER + 0.4) / l); x0 += (x1 - x0) * q; y0 += (y1 - y0) * q; } ray(x0, y0, x1, y1, 2 * U, 0.95 * k, rgb); }
   if (!R.hit) return; const [X, Y, q] = eye(R.x, R.y), w = 2.36 * T.STRIKER * q; draw(G.chakra, X, Y, w * 1.04, (w * 1.04 * G.chakra.h) / G.chakra.w, 0, 0.3 * k, 0); draw(G.chakra, X, Y, w, (w * G.chakra.h) / G.chakra.w, 0, 0.95 * k, rgb);
@@ -153,12 +155,14 @@ function guide(a, rgb, k = 1) {
   const c = R.hit; let far = 6 + 9 * R.power, into = -1; for (let i = 0; i < 4; i++) { const ex = (i & 1 ? 1 : -1) * T.CORNER - c.x, ey = (i & 2 ? 1 : -1) * T.CORNER - c.y, al = ex * R.nx + ey * R.ny, off = Math.abs(ex * R.ny - ey * R.nx); if (al > 0 && off < T.POCKET * 0.8) { const w2 = T.trace(L.filter((b) => b !== c), c.x, c.y, Math.atan2(R.ny, R.nx), 0); if (!w2.hit || Math.hypot(w2.x - c.x, w2.y - c.y) > al - 1) { into = i; far = al; } } }
   ray(c.x + R.nx * (T.COIN + 0.2), c.y + R.ny * (T.COIN + 0.2), c.x + R.nx * far, c.y + R.ny * far, 2.4 * U, 0.95 * k, into >= 0 ? 0xffd21c : 0xffffff); if (into >= 0) { const [x, y, z] = eye((into & 1 ? 1 : -1) * T.CORNER, (into & 2 ? 1 : -1) * T.CORNER), w3 = T.POCKET * 2.5 * z * (1 + 0.05 * Math.sin(time * 9)); draw(G.chakra, x, y, w3, (w3 * G.chakra.h) / G.chakra.w, 0, 0.95 * k, 0xffd21c); }
 }
-function handTop() { let y = HH; for (const i of [4, 8, 12, 16, 20]) y = Math.min(y, ptr.pts[i][1]); return y; }
+function handTop() { let y = HH; for (const i of [4, 8, 12, 16, 20]) y = Math.min(y, lag.pts[i][1]); return y; }
+/** The camera's picture, a moment late: then the hand in it is exactly where it is known to be, and nothing slips. */
+const behind = () => { if (pic) draw(pic, stage.W / 2, stage.H / 2, stage.W, stage.H); };
 function picture(now, dt) {
-  begin(now); const w = seat.w, h = w * seat.tall, cx = W / 2, bottom = seat.y + h; shade(cx, seat.y + h * 0.54, w * 0.64, h * 0.68, 0.55); draw(P, cx, seat.y + h / 2, w, h);
+  const w = seat.w, h = w * seat.tall, cx = W / 2, bottom = seat.y + h; shade(cx, seat.y + h * 0.54, w * 0.64, h * 0.68, 0.55); draw(P, cx, seat.y + h / 2, w, h);
   const act = hold && !hold.place && hold.pow > 0.02, far = phase === "robot" && plan?.step >= 1; if (act) guide(hold.ang, 0xffffff, clamp(hold.pow * 6, 0, 1)); if (far) guide(plan.a, 0xffffff, 0.55 * ease(plan.t / 0.2));
   // the striker's trace, then all shadows, then all pieces from far to near
-  for (let i = 2; i < trail.length; i += 2) { const p = eye(trail[i - 2], trail[i - 1], 0.3), q = eye(trail[i], trail[i + 1], 0.3), k = i / trail.length; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5 * U) line(p[0], p[1], q[0], q[1], 13 * U * k, 0.3 * k * k, 0xffffff); }
+  for (let i = 2; i < trail.length; i += 2) { const p = eye(trail[i - 2], trail[i - 1], 0.3), q = eye(trail[i], trail[i + 1], 0.3), k = i / trail.length; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5 * U) cord(p[0], p[1], q[0], q[1], 13 * U * k, 0.3 * k * k, 0xffffff); }
   const set = phase === "set", all = []; L.forEach((b, i) => { if (!b.on) return; if (set) { const e = (t - 0.12 - i * 0.032) / 0.3; if (e <= 0) return; const z = (1 - Math.min(1, e)) ** 2 * 26; all.push([b.k, b.x, b.y, z, Math.min(1, e * 2.5)]); } else all.push([b.k, b.x, b.y, 0, 1]); });
   if (s && phase !== "roll" && !(phase === "after" && foul)) { const e = glide ? ease(glide.t / 0.34) : 1, f = glide?.from, x = e < 1 ? mix(f[0], s.x, e) : s.x, y = e < 1 ? mix(f[1], s.y, e) : s.y, z = e < 1 ? mix(f[2], 0, e) + Math.sin(e * PI) * 4 : 0; all.push([0, x, y, hold ? 0.25 : z, 1]); }
   for (const c of home) all.push([c.k, c.x, c.y, c.z, 1]); for (const c of trays[1]) if (c.t >= 0) all.push([c.k, c.x, c.y, c.z, 1, c.t < 0.5 ? 0 : 2.15]); all.sort((p, q) => q[2] - p[2]); for (const [k, x, y, z, a, on = 0] of all) shadow(k, x, y, z, on, a);
@@ -167,13 +171,13 @@ function picture(now, dt) {
   for (const [k, x, y, z, a] of all) disc(k, x, y, z, a); draw(edge, cx, seat.y + (h * (739 + 39)) / 817, w, (h * 78) / 817);                        // the near side of the frame hides what lies behind it
   for (const c of trays[0]) if (c.t >= 0) { shadow(c.k, c.x, c.y, c.z, c.t < 0.5 ? 0 : 2.15, 0.8); } for (const c of trays[0]) if (c.t >= 0) disc(c.k, c.x, c.y, c.z);
   if (H && !(duo && arm.y < -100 * U)) { const p = H.point(3, [0, 0, 0.3]); if (!arm.gone && p[1] > -40 * U) shade(p[0] + 16 * U, p[1] + 34 * U, 74 * U, 62 * U, 0.34); if (!H.apart || H.flying) models(H.list([]), now); }
-  drawParts(); if (ptr.on && !pilot && handTop() < bottom + 24 * U) cutOut(whole(!quality.fingers)); under(() => room(0.42, [[ptr.on ? ptr.cx : cx, ptr.on ? ptr.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]));
-  if (hold && s) band(pilot ? fake : ptr); counts(bottom); if (fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); end();
+  drawParts(); if (lag.on && !pilot && handTop() < bottom + 24 * U) cutOut(silhouette()); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
+  if (hold && s) band(pilot ? fake : lag); counts(bottom); if (fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); end();
 }
 /** The rubber between the fingers and the striker: the further, the hotter. */
 function band(p) {
   if (hold.lost > 0.2) return; const [x, y, q] = eye(s.x, s.y, 0.5), k = hold.place ? 0 : hold.pow, rgb = k < 0.5 ? blend(0xffffff, 0xffd21c, k * 2) : blend(0xffd21c, 0xff3b1c, k * 2 - 1), dx = p.gx - x, dy = p.gy - y, d = Math.hypot(dx, dy) || 1, r = T.STRIKER * q, nx = (-dy / d) * r * 0.92, ny = (dx / d) * r * 0.8;
-  for (const e of [1, -1]) { line(x + nx * e, y + ny * e, p.gx, p.gy, 4.6 * U, 0.4, 0); line(x + nx * e, y + ny * e, p.gx, p.gy, 2.8 * U, 0.95, rgb); } glow(p.gx, p.gy, (14 + 16 * k) * U, rgb, 0.7); glow(x, y, r * (1.5 + k), rgb, 0.35 * k);
+  const thin = 1 - 0.3 * k; for (const e of [1, -1]) { cord(x + nx * e, y + ny * e, p.gx, p.gy, 5 * U * thin, 0.4, 0x100800); cord(x + nx * e, y + ny * e, p.gx, p.gy, 3.3 * U * thin, 1, blend(rgb, 0, 0.22)); cord(x + nx * e - 0.5 * U, y + ny * e, p.gx - 0.5 * U, p.gy, 1.3 * U * thin, 0.9, blend(rgb, 0xffffff, 0.45)); } glow(p.gx, p.gy, (14 + 16 * k) * U, rgb, 0.7); glow(x, y, r * (1.5 + k), rgb, 0.35 * k);
 }
 const blend = (a, b, t) => { let o = 0; for (const h of [16, 8, 0]) o |= Math.round(mix((a >> h) & 255, (b >> h) & 255, clamp(t, 0, 1))) << h; return o; };
 /** The points: the player's below the board, the other one's above it. The one whose turn it is stands out. */
@@ -188,9 +192,9 @@ function against(two) { if (duo === two) return; duo = two; [...box.children].fo
 export async function open() {
   alive = true; time = 0; duo = false; later = []; pilot = false; here = 0; away = 9; idle = 0; hold = null; s = null; Object.assign(arm, { x: stage.W * 0.6, y: -300, lean: 0, gone: 0 }); try { const k = JSON.parse(localStorage.getItem(KEY) || "{}"); level = clamp(k.level | 0, 0, LEVELS.length - 1); wins = k.wins | 0; } catch { level = wins = 0; }
   box = el("div.sets"); box.style.flexDirection = "row"; el("button.round.on", { label: "Robot ke saath", html: ROBOT, point: true, air: () => against(false) }, box); el("button.round", { label: "Do log", html: TWO, point: true, air: () => against(true) }, box);
-  openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand()]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); layout(); deal();
+  openMirror(); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json")]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); layout(); deal();
 }
-export function close() { alive = false; hush(); H?.drop(); closeModels(); drop(P); drop(G?.all); drop(result?.r); P = G = H = result = null; box = null; closeScore(); dropDemo(); clearParts(); }
-export const debug = () => ({ ready: !!(P && G && H), phase, turn, duo, pilot, t: +t.toFixed(2), points: [...points], left: lot(), trays: trays.map((q) => q.length), s: s && { x: +s.x.toFixed(2), y: +s.y.toFixed(2), at: eye(s.x, s.y).map((v) => Math.round(v)) }, hold: hold && { place: hold.place, pow: +hold.pow.toFixed(2), ang: +hold.ang.toFixed(3) }, level, wins, shots, help: +fake.a.toFixed(2), base: Math.round(foot()) });
+export function close() { alive = false; pic = null; closeMirror(); closeOutline(); hush(); H?.drop(); closeModels(); drop(P); drop(G?.all); drop(result?.r); P = G = H = result = null; box = null; closeScore(); dropDemo(); clearParts(); }
+export const debug = () => ({ ready: !!(P && G && H), phase, turn, duo, pilot, t: +t.toFixed(2), points: [...points], left: lot(), trays: trays.map((q) => q.length), s: s && { x: +s.x.toFixed(2), y: +s.y.toFixed(2), at: eye(s.x, s.y).map((v) => Math.round(v)) }, last, hold: hold && { place: hold.place, raw: +((hold.raw * 180) / PI).toFixed(1), pow: +hold.pow.toFixed(2), ang: +hold.ang.toFixed(3) }, level, wins, shots, help: +fake.a.toFixed(2), base: Math.round(foot()), late: late() });
 /** For the tests: lay the pieces as wanted, shoot, and look at everything. */
 export const test = { get L() { return L; }, set(list) { L = list.map((q) => T.piece(...q)); }, shoot: (a, v) => shoot(a, v), next, deal, points: (a, b) => { points = [a, b]; }, against, T, plan: () => plan, still(f) { alive = !f; }, H: () => H };

@@ -50,8 +50,15 @@ function estimate(t) {
   worn.vx = (b.p[9][0] - a.p[9][0]) / gap; worn.vy = (b.p[9][1] - a.p[9][1]) / gap;
   return sights[near];
 }
-/** Shows the picture that belongs to the known hand and works out where the hand is in it. Call it first in every frame. Returns false while there is no picture yet. */
-export function mirror(now, dt) {
+/** The hand of the shown picture, to play with: like ptr, but it lies exactly on the hand that is seen, and it is very steady. For games that have time (it is as late as the picture). */
+export const lag = { on: false, pts: worn.pts, gx: 0, gy: 0, vx: 0, vy: 0, cx: 0, cy: 0, cvx: 0, cvy: 0, size: 100, grab: false, down: false, up: false, every: 0.05, exact: true };
+function follow(dt) {
+  lag.down = lag.up = false; const was = lag.on; lag.on = worn.on; if (!worn.on) { lag.up = lag.grab; lag.grab = false; return; } const P = worn.pts, f = ptr._f || 0, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4, px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, x = px + (kx - px) * f, y = py + (ky - py) * f, k = was ? Math.min(1, dt * 14) : 0;
+  if (was && dt > 0) { lag.vx += ((x - lag.gx) / dt - lag.vx) * k; lag.vy += ((y - lag.gy) / dt - lag.vy) * k; } else lag.vx = lag.vy = 0; lag.gx = x; lag.gy = y; lag.cx = (P[0][0] + kx * 4) / 5; lag.cy = (P[0][1] + ky * 4) / 5; lag.cvx = worn.vx; lag.cvy = worn.vy; lag.every = ptr.every;
+  const size = Math.hypot(P[9][0] - P[0][0], P[9][1] - P[0][1]) || 1; lag.size = was ? lag.size + (size - lag.size) * Math.min(1, dt * 10) : size; const g = ptr.on && ptr.grab; if (g !== lag.grab) { lag.grab = g; lag[g ? "down" : "up"] = true; }
+}
+/** Shows the picture that belongs to the known hand and works out where the hand is in it. Call it first in every frame. Returns false while there is no picture yet, or the picture. With quiet = true it isn't drawn: then draw what it returns over the whole stage in under(), behind everything. */
+export function mirror(now, dt, quiet = false) {
   if (now - lastTake > 200 && video.currentTime !== lastVideo) take(now);              // nobody asks for pictures (the scripted hand of the tests)
   const want = Math.max(0.03, Math.min(0.24, latency + every * 0.55)), step = dt * 0.15; delay += Math.max(-step, Math.min(step, want - delay));
   const T = now - delay * 1000; let s = null; for (const q of shots) if (q.at && (q.at <= T || !s)) s = q;
@@ -60,8 +67,8 @@ export function mirror(now, dt) {
     if (!worn.on) { worn.on = true; worn.seen = 0; worn.world = null; } worn.at = s.at; worn.right = seen.side !== "Left";
     if (seen.w) { const k = worn.world ? 1 - Math.exp(-dt / 0.05) : 1; worn.world ||= seen.w.map((q) => q.slice()); for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) worn.world[i][j] += (seen.w[i][j] - worn.world[i][j]) * k; } else worn.world = null;
   } else worn.on = false;
-  worn.seen += worn.on ? dt : 0; worn.a += ((worn.on ? 1 : 0) - worn.a) * Math.min(1, dt * (worn.on ? 12 : 16));
+  worn.seen += worn.on ? dt : 0; worn.a += ((worn.on ? 1 : 0) - worn.a) * Math.min(1, dt * (worn.on ? 12 : 16)); follow(dt);
   const c = s && cameraPicture(); if (!c) return false;
-  draw({ t: c.t, u0: c.ox, v0: c.oy, u1: c.ox + stage.W * c.sx, v1: c.oy + stage.H * c.sy, w: 1, h: 1 }, stage.W / 2, stage.H / 2, stage.W, stage.H); return true;
+  const pic = { t: c.t, u0: c.ox, v0: c.oy, u1: c.ox + stage.W * c.sx, v1: c.oy + stage.H * c.sy, w: 1, h: 1 }; if (!quiet) draw(pic, stage.W / 2, stage.H / 2, stage.W, stage.H); return pic;
 }
 export const late = () => ({ delay: Math.round(delay * 1000), latency: Math.round(latency * 1000), every: Math.round(every * 1000), shots: shots.length });

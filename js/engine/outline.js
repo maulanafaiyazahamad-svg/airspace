@@ -161,6 +161,29 @@ export function outline(hand, now, dt) {
   g.dx = dx; g.dy = dy; g.x = P[0][0] + fit.m * dy * arm.c * k; g.y = P[0][1] - fit.m * dx * arm.c * k; g.wide = arm.h;
   if (!sync && !todo && (age < 0.6 || now - lastAsk >= PAUSE[quality.level])) { ask(P, now); lastAsk = now; } return fit;
 }
+/* ---------- the hand cut out ---------- */
+// On the template: how far the skin goes beside the middle of every finger, at its joints and its tip (the last one is the thumb), and the palm as six thick lines [from, to, how wide there]
+const FAT = [[31, 26.8, 24.2, 22.4], [30, 27.4, 25, 23.4], [28, 25.2, 22.6, 21.6], [27, 22.4, 20.4, 18.8], [40, 33, 26.5, 23.6]], BALLS = [[494, 640, 560, 392, 90, 39], [480, 610, 500, 344, 90, 34], [462, 590, 436, 368, 86, 32], [440, 560, 379, 408, 81, 31], [446, 520, 390, 440, 90, 50], [612, 470, 585, 372, 36, 30]], FIVE = [0, 5, 9, 13, 17];
+let laid = null;
+/** The hand as thick lines [x0, y0, x1, y1, how wide at the one end, at the other], exactly where the skin ends, for cutOut(). Needs mirror() and outline() in every frame. */
+export function silhouette() {
+  const Q = fit.pts, k = fit.k, all = [], put = (a, b, r, s) => all.push([a[0], a[1], b[0] + (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 0.1 ? 0.1 : 0), b[1], r * k, s * k]); all.plain = true; if (!fit.on) return all;
+  if (!laid) {                                                                         // how much every one of the five points of the palm counts for a place on the template: least squares, worked out once
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], t = FIVE.map((i) => [T.p[i][0] / 500 - 1, T.p[i][1] / 500 - 1, 1]); for (const p of t) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A[i][j] += p[i] * p[j];
+    const c = (i, j) => { const a = [0, 1, 2].filter((v) => v !== i), b = [0, 1, 2].filter((v) => v !== j); return ((i + j) & 1 ? -1 : 1) * (A[a[0]][b[0]] * A[a[1]][b[1]] - A[a[0]][b[1]] * A[a[1]][b[0]]); }, det = A[0][0] * c(0, 0) + A[0][1] * c(0, 1) + A[0][2] * c(0, 2);
+    const w = (x, y, one) => t.map((p) => { let v = 0; const q = [x, y, one]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) v += (q[i] * c(j, i) * p[j]) / det; return v; }); laid = { balls: BALLS.map((b) => [w(b[0] / 500 - 1, b[1] / 500 - 1, 1), w(b[2] / 500 - 1, b[3] / 500 - 1, 1), b[4], b[5]]), side: w(1 / 500, 0, 0) };
+  }
+  const at = (w) => { let x = 0, y = 0; for (let i = 0; i < 5; i++) { x += w[i] * Q[FIVE[i]][0]; y += w[i] * Q[FIVE[i]][1]; } return [x, y]; }, sx = at(laid.side), flat = 0.62 + 0.38 * Math.min(1, Math.hypot(sx[0], sx[1]) / k);        // a palm seen from the side is narrower
+  for (const [a, b, r, s] of laid.balls) put(at(a), at(b), r * flat, s * flat);
+  for (let f = 0; f < 5; f++) {
+    const [a, b, c, d] = FING[f], w = fings[f].w, r = FAT[f], l = Math.hypot(Q[d][0] - Q[c][0], Q[d][1] - Q[c][1]) || 1, e = Math.max(0, tips[f].e0 - r[3]) * w * k, end = [Q[d][0] + ((Q[d][0] - Q[c][0]) / l) * e, Q[d][1] + ((Q[d][1] - Q[c][1]) / l) * e];
+    if (f < 4) { put(Q[a], Q[b], r[0] * w, r[1] * w); put(Q[b], Q[c], r[1] * w, r[2] * w); put(Q[c], end, r[2] * w, r[3] * w); continue; }
+    const off = (p, q, i, by) => { const m = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, o = (by * w * k * fit.m) / m; return [i[0] - (q[1] - p[1]) * o, i[1] + (q[0] - p[0]) * o]; };       // the tracker's points lie beside the middle of the thumb
+    put(Q[a], off(Q[b], Q[c], Q[b], -10), r[0] * flat, r[1] * w); put(off(Q[b], Q[c], Q[b], -10), off(Q[c], Q[d], Q[c], -6), r[1] * w, r[2] * w); put(off(Q[c], Q[d], Q[c], -6), off(Q[c], Q[d], end, -5), r[2] * w, r[3] * w);
+  }
+  const way = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; for (let f = 0; f < 3; f++) { const [a, b] = FING[f], [c, d] = FING[f + 1], p = way(Q[a], Q[b], 0.24), q = way(Q[c], Q[d], 0.29); put(way(Q[a], Q[c], 0.5), way(p, q, 0.5), 25 * flat, Math.max(2, Math.min((Math.hypot(p[0] - q[0], p[1] - q[1]) * 0.5) / k - 20, 18))); }      // the skin between two fingers
+  const g = fit.arm; put([g.x, g.y], [g.x + g.dx * 280 * k, g.y + g.dy * 280 * k], 87 * armWide(0), 106 * armWide(280)); return all;
+}
 /** How wide the arm is at d units below the wrist, next to the template. */
 export function armWide(d) { let a = arms[0]; if (!a) return 1; for (const b of arms) { if (d <= b.d) { const u = b === a ? 0 : Math.max(0, (d - a.d) / (b.d - a.d)); return known(a) * (1 - u) + known(b) * u; } a = b; } return known(a); }
 const known = (s) => arm.h + (s.h / s.h0 - arm.h) * Math.min(1, s.sure * 1.2);
