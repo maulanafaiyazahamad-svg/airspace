@@ -41,6 +41,9 @@ body.at-home #cam { opacity: 0; }
 #cover .card { position: absolute; left: 5%; right: 5%; top: 50%; aspect-ratio: 1.9; transform: translateY(-58%); border-radius: 28px; overflow: hidden; box-shadow: 0 26px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.16); }
 #cover .card img { width: 100%; height: 100%; object-fit: cover; }
 #cover b { position: absolute; left: 0; right: 0; top: calc(50% + 24vw); text-align: center; font: 700 clamp(36px, 11vw, 56px)/1.1 "Baloo", var(--font); color: #fff; text-shadow: 0 4px 22px rgba(0,0,0,.7); }
+#cover i { position: absolute; left: 50%; top: calc(50% + 46vw); width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; border: 4px solid rgba(255,255,255,.2); border-top-color: #fff; opacity: 0; }
+#cover.up i { animation: turn .8s linear infinite, coverIn .3s 1.1s both; }
+@keyframes coverIn { to { opacity: 1; } }
 #cover.up { animation: coverUp .2s ease-out both; }
 #cover.up .card, #cover.up b { animation: cardUp .34s cubic-bezier(.2,1.3,.4,1) both; }
 #cover.gone { opacity: 0; transition: opacity .32s ease-out; }

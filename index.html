@@ -56,7 +56,7 @@ body:not(.styled) .sp-name { opacity: 0; }
 
 <div id="loading" hidden><i></i></div>
 
-<div id="cover" hidden><img class="far" alt=""><div class="card"><img alt=""></div><b></b></div>
+<div id="cover" hidden><img class="far" alt=""><div class="card"><img alt=""></div><b></b><i></i></div>
 
 <section id="home">
   <header><div class="brand">SHAHZAD</div>
@@ -77,19 +77,20 @@ body:not(.styled) .sp-name { opacity: 0; }
 // The finished app is one file (dist/, made by tools/build.mjs) that stays on the phone, so only this page has to come from the internet when the app starts. While somebody works on the code, and
 // if anything goes wrong with the finished file, the app is put together from its many files in js/ and css/.
 (() => {
-  const APP = "app-807a9d86a3.js";
+  const APP = "app-19510bed1f.js";
   const styled = () => document.body.classList.add("styled");
   const loose = () => { for (const f of ["vendor/fonts/fonts.css", "css/app.css", "css/home.css", "css/hud.css"]) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = f; document.head.append(l); if (f.endsWith("app.css")) l.onload = styled; } const s = document.createElement("script"); s.type = "module"; s.src = "js/main.js"; document.head.append(s); };
   if (!APP || (/^(localhost|127\.)/.test(location.hostname) && !/[?&]built/.test(location.search))) return loose();
   const STORE = "shahzad-app", END = "/*shahzad*/", at = (n) => new URL("dist/" + n, document.baseURI).href, good = (t) => (t && t.trimEnd().endsWith(END) ? t : null);
-  const store = () => caches.open(STORE).catch(() => null);
+  const store = async () => { try { return await caches.open(STORE); } catch { return null; } };
   async function get(name) {
-    const box = await store(); try { const r = box && await box.match(at(name)), t = r && good(await r.text()); if (t) return t; } catch {}
-    for (let i = 0; i < 3; i++) try { const r = await fetch(at(name)), t = r.ok && good(await r.text()); if (t) { try { for (const k of await box.keys()) if (k.url !== at(name)) await box.delete(k); await box.put(at(name), new Response(t)); } catch {} return t; } } catch {}
+    const box = await store(), others = async () => { for (const k of await box.keys()) if (k.url !== at(name)) await box.delete(k); };
+    try { const r = box && await box.match(at(name)), t = r && good(await r.text()); if (t) { others().catch(() => {}); return t; } } catch {}
+    for (let i = 0; i < 3; i++) try { const r = await fetch(at(name)), t = r.ok && good(await r.text()); if (t) { try { await box.put(at(name), new Response(t)); await others(); } catch {} return t; } } catch {}
     try { for (const k of await box.keys()) { const t = good(await (await box.match(k)).text()); if (t) return t; } } catch {} return null;       // no internet: the last one
   }
   // the running app calls this when there is a new version, so that it is on the phone before the page starts again
-  window.__bring = async () => { const t = await (await fetch("index.html?t=" + Date.now(), { cache: "no-store" })).text(), n = (t.match(/const APP = "([^"]+)"/) || [])[1]; if (n && n !== APP) { const r = await fetch(at(n)), a = r.ok && good(await r.text()), box = a && await store(); if (box) await box.put(at(n), new Response(a)); } };
+  window.__bring = async () => { const t = await (await fetch("index.html?t=" + Date.now(), { cache: "no-store" })).text(), n = (t.match(/const APP = "([^"]+)"/) || [])[1]; if (n && n !== APP) { const r = await fetch(at(n)), a = r.ok && good(await r.text()); if (!a) throw new Error("not whole"); const box = await store(); if (box) await box.put(at(n), new Response(a)); } };
   get(APP).then((t) => { if (!t) return loose(); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vendor/fonts/fonts.css"; document.head.append(l); const u = URL.createObjectURL(new Blob([t], { type: "text/javascript" })); return import(u).then(styled, (e) => { if (window.shahzad) throw e; loose(); }); });
 })();
 </script>

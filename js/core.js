@@ -122,7 +122,11 @@ function blackHere() { try { const c = document.createElement("canvas"); c.width
 /** The newest camera picture goes to the worker. It costs this thread next to nothing. */
 function send(t) {
   const m = { t, size: SEE, lift: light.boost ? Math.min(2.6, 0.45 / Math.max(0.05, light.level)) : 1, light: t - lightT > 1300 }; if (m.light) lightT = t;
-  if (frames) try { m.frame = new VideoFrame(video, { timestamp: Math.round(t * 1000) }); worker.postMessage(m, [m.frame]); return; } catch { frames = false; }
+  if (frames) try {
+    const f = new VideoFrame(video, { timestamp: Math.round(t * 1000) });
+    if (f.displayWidth > f.displayHeight === video.videoWidth > video.videoHeight) { m.frame = f; worker.postMessage(m, [f]); return; }
+    f.close(); frames = false; remember("shahzad.frames", "0");        // it lies on its side, as the camera gave it: the old way turns it
+  } catch { frames = false; }
   const k = Math.min(1, SEE / Math.max(video.videoWidth, video.videoHeight)); createImageBitmap(video, { resizeWidth: Math.round(video.videoWidth * k), resizeHeight: Math.round(video.videoHeight * k), resizeQuality: "low" }).then((f) => { m.frame = f; worker ? worker.postMessage(m, [f]) : f.close(); }).catch(() => { busyAt = 0; errRun++; });
 }
 // The worker stopped answering: put the tracker on this thread, and start there next time.

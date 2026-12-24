@@ -7,7 +7,7 @@ import { bytes, link, bringAll } from "./engine/assets.js";
 import { openStage, stage, canvas } from "./engine/gl.js";
 import { ptr, track, resetPointer } from "./engine/pointer.js";
 import { airTouch, clearHud } from "./engine/ui.js";
-import { quality, startQuality, setLevel, enter as qualityFor, leave as learned, tick as watchSpeed, rest, watchScreen } from "./engine/quality.js";
+import { quality, startQuality, setLevel, enter as qualityFor, leave as learned, tick as watchSpeed, rest, watchScreen, twice } from "./engine/quality.js";
 import { log, opening as logOpening, ready as logReady, frame as logFrame, closed as logClosed, showCheck } from "./check.js";
 
 if (TEXTS.css) { const e = document.createElement("style"); e.textContent = TEXTS.css; document.head.append(e); }        // the finished app brings its own looks
@@ -69,7 +69,8 @@ paintCam();
 const cover = $("#cover"); let coverT = 0;
 function lift(entry) { clearTimeout(coverT); const img = document.querySelector(`[data-go="${entry.id}"] img`), src = img?.src || ""; cover.querySelectorAll("img").forEach((i) => { i.src = src; }); cover.querySelector("b").textContent = entry.name; cover.hidden = false; cover.className = ""; void cover.offsetWidth; cover.className = "up"; }
 function uncover() { if (cover.hidden) return; cover.className = "gone"; coverT = setTimeout(() => { cover.hidden = true; }, 340); }
-const pictures = () => new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k)));
+/** The first pictures of a game take longer. Behind the cover nobody sees that: it goes when four of them came in time, one after the other. */
+const settled = () => new Promise((k) => { const t0 = performance.now(); let last = 0, n = 0; const f = (t) => { n = last && t - last < 45 ? n + 1 : 0; last = t; n >= 4 || t - t0 > 1200 ? k() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
 
 const FAIL = { NotAllowedError: "Camera ki permission nahi mili. Phone ki Settings → Apps → Shahzad → Permissions mein Camera ko Allow karo.", camera: "Camera start nahi hua. Koi aur app camera use kar raha ho to use band karke dobara try karo.",
   net: "Ye abhi khula nahi. Internet dekho aur dobara dabao.", NoGL: "Is phone mein ye nahi chal payega. Baaki cheezein dabake dekho." };
@@ -87,7 +88,7 @@ async function go(id) {
   try { await active.enter(); } catch (e) {
     setTimeout(() => { throw e; }); if (active !== next) return; home(); return fail(FAIL[e.name] || FAIL.net);
   }
-  if (active !== next) return; logReady(); await pictures(); setTimeout(uncover, Math.max(0, 420 - (performance.now() - t0)));
+  if (active !== next) return; await settled(); if (active !== next) return; setTimeout(() => { if (active !== next) return; logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
 }
 let pendingUpdate = false;
 function home() {
@@ -112,7 +113,7 @@ setInterval(async () => {
   try {
     const r = await fetch("js/version.js?t=" + Date.now(), { cache: "no-store" });
     const m = (await r.text()).match(/VERSION = "([^"]+)"/);
-    if (m && m[1] !== VERSION) { if (window.__bring) await window.__bring().catch(() => {}); if (active) pendingUpdate = true; else location.replace(location.pathname + "?u=" + Date.now()); }
+    if (m && m[1] !== VERSION) { await window.__bring?.(); if (active) pendingUpdate = true; else location.replace(location.pathname + "?u=" + Date.now()); }
   } catch {} fetching = false;
 }, 30000);
 
@@ -140,7 +141,7 @@ torchBtn.addEventListener("click", async () => { light.userTorch = !light.torch;
 const ring = $("#loading"); let told = 0, turns = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  if (quality.refresh < 9.5 && turns++ & 1) return;      // a screen with 120 pictures a second: every second one is enough, and the phone stays cool
+  if (twice() && turns++ & 1) return;
   // one bad frame must not stop the app: report it and carry on
   if (active) { const t0 = performance.now(); try { active.frame(now); } catch (e) { if (told++ < 3) setTimeout(() => { throw e; }); } logFrame(now, performance.now() - t0, hand.present); }
   const wait = !!active && !tracker.ready && !window.__demo; if (ring.hidden === wait) ring.hidden = !wait;

@@ -3,20 +3,21 @@
 import { region, part } from "./gl.js";
 import { FILES } from "../files.js";
 const STORE = "shahzad-packs", BASE = document.baseURI, packs = new Map(), waiting = new Map(), links = new Map();
-const names = FILES ? [...new Set(Object.values(FILES).map((f) => f[0]))] : [];
+const sizes = new Map(); if (FILES) for (const [n, at, long] of Object.values(FILES)) sizes.set(n, Math.max(sizes.get(n) || 0, at + long)); const names = [...sizes.keys()];
 const place = (name) => new URL("dist/" + name, BASE).href;
 /** What is on the phone already, and what comes from the internet (for js/check.js). */
 export const kept = { had: 0, came: 0, failed: 0, all: names.length };
-let box = null; const store = () => (box ||= caches.open(STORE).catch(() => null));
+let box = null; const store = () => (box ||= (async () => { try { return await caches.open(STORE); } catch { return null; } })());
 
-async function fetched(url) {
-  for (let i = 0; ; i++) try { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return await r.blob(); } catch (e) { if (i > 1) { kept.failed++; throw e; } await new Promise((k) => setTimeout(k, 500 * (i + 1))); }
+/** size: a file that came only in part is not taken. */
+async function fetched(url, size = 0) {
+  for (let i = 0; ; i++) try { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); const b = await r.blob(); if (size && b.size !== size) throw new Error(url + " is cut off"); return b; } catch (e) { if (i > 1) { kept.failed++; throw e; } await new Promise((k) => setTimeout(k, 500 * (i + 1))); }
 }
 function pack(name) {
   let p = packs.get(name); if (p) return p;
   p = (async () => {
-    const url = place(name), b = await store(); if (b) try { const r = await b.match(url); if (r) { kept.had++; return await r.blob(); } } catch {}
-    const blob = await fetched(url); kept.came++; if (b) try { await b.put(url, new Response(blob)); } catch {} return blob;
+    const url = place(name), b = await store(); if (b) try { const r = await b.match(url); if (r) { const q = await r.blob(); if (q.size === sizes.get(name)) { kept.had++; return q; } } } catch {}
+    const blob = await fetched(url, sizes.get(name)); kept.came++; if (b) try { await b.put(url, new Response(blob)); } catch {} return blob;
   })(); p.catch(() => packs.delete(name)); packs.set(name, p); return p;
 }
 async function piece(path, type = "") { const at = FILES?.[path]; return at ? (await pack(at[0])).slice(at[1], at[1] + at[2], type) : fetched(new URL("assets/" + path, BASE).href); }
@@ -46,7 +47,7 @@ export async function bringAll(calm, skip = () => false) {
     caches.keys().then((all) => all.forEach((k) => { if (k.startsWith("shahzad-pack-")) caches.delete(k); }));       // the way it was kept up to v43
     for (const n of names) {
       if (skip(n) || here.has(place(n)) || packs.has(n)) continue; while (!calm()) await new Promise((k) => setTimeout(k, 700));
-      try { const blob = await fetched(place(n)); await b.put(place(n), new Response(blob)); kept.came++; } catch { await new Promise((k) => setTimeout(k, 8000)); } await new Promise((k) => setTimeout(k, 120));
+      try { const blob = await fetched(place(n), sizes.get(n)); await b.put(place(n), new Response(blob)); kept.came++; } catch { await new Promise((k) => setTimeout(k, 8000)); } await new Promise((k) => setTimeout(k, 120));
     }
   } catch {} going = false;
 }

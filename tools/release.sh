@@ -4,12 +4,13 @@
 #   tools/release.sh           test, push to main, refresh jsDelivr, wait for GitHub Pages
 #   tools/release.sh --check   change nothing, only compare the live site with this copy
 #
-# Phones reload only when js/version.js changes, so bump it in the same commit as any change to the app.
+# Phones reload only when js/version.js changes, so bump it in the same commit as any change to the app, and run tools/build.mjs before it:
+# phones get the finished app in dist/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SITE=https://maulanafaiyazahamad-svg.github.io/airspace
 PURGE=https://purge.jsdelivr.net/gh/maulanafaiyazahamad-svg/airspace@main
-APP=(index.html manifest.webmanifest hand_landmarker.task css js assets vendor icons)
+APP=(index.html manifest.webmanifest hand_landmarker.task dist css js assets vendor icons)
 
 version() { sed -n 's/.*VERSION = "\(.*\)".*/\1/p'; }
 export SITE
@@ -33,6 +34,8 @@ mapfile -t files < <(git diff --name-only --diff-filter=d origin/main HEAD -- "$
 mapfile -t changed < <(git diff --name-only --diff-filter=M origin/main HEAD -- "${APP[@]}")
 if [ ${#files[@]} -gt 0 ]; then
   printf '%s\n' "${files[@]}" | grep -qx js/version.js || { echo "The app changed but js/version.js did not, so phones would not load it. Bump the version."; exit 1; }
+  node tools/build.mjs --check || { echo "Not released."; exit 1; }
+  node tools/built.js || { echo "Not released."; exit 1; }
   node tools/test.js || { echo "Not released."; exit 1; }
 fi
 git push -q origin HEAD:main

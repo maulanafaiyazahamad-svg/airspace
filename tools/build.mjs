@@ -20,7 +20,11 @@ const files = walk("").filter((f) => !/\.txt$/.test(f)).sort(), packs = new Map(
 for (const f of files) { const m = f.match(/^jodo\/(.+?)(_s)?\.bin$/), p = m ? (m[2] ? "m1-" : "m2-") + m[1] : PACKS.find(([, r]) => r.test(f))?.[0]; if (!p) lost.push(f); else { if (!packs.has(p)) packs.set(p, []); packs.get(p).push(f); } }
 if (lost.length) { console.error("No pack for: " + lost.join(", ") + ". Add a line to PACKS."); process.exit(1); }
 const order = [...packs.keys()].sort((a, b) => { const k = (n) => { const i = PACKS.findIndex(([m]) => m === n); return i < 0 ? 4.5 : i; }; return k(a) - k(b); }), FILES = {}, want = new Map();
-for (const n of order) { let at = 0; const parts = packs.get(n).map((f) => { const b = read("assets/" + f); FILES[f] = [n, at, b.length]; at += b.length; return b; }), all = Buffer.concat(parts), name = `${n}-${hash(all)}.pack`; want.set(name, all); for (const f of packs.get(n)) FILES[f][0] = name; }
+// A big pack comes in several parts: a game that somebody opens meanwhile has to wait until the part is there that is on its way.
+for (const n of order) {
+  const parts = [[]]; let full = 0; for (const f of packs.get(n)) { const b = read("assets/" + f); if (full && full + b.length > 600e3 && n !== "home") { parts.push([]); full = 0; } parts.at(-1).push([f, b]); full += b.length; }
+  parts.forEach((list, i) => { const all = Buffer.concat(list.map((q) => q[1])), name = `${n}${i ? "." + (i + 1) : ""}-${hash(all)}.pack`; let at = 0; want.set(name, all); for (const [f, b] of list) { FILES[f] = [name, at, b.length]; at += b.length; } });
+}
 
 const css = ["app", "home", "hud"].map((n) => read(`css/${n}.css`).toString()).join("\n"), small = (await esbuild.transform(css, { loader: "css", minify: true, target: "chrome89" })).code, worker = (await esbuild.transform(read("js/track-worker.js").toString(), { minify: true, target: "chrome89", format: "esm" })).code;
 const out = await esbuild.build({ entryPoints: [path.join(ROOT, "js/main.js")], bundle: true, format: "esm", minify: true, target: "chrome89", write: false, legalComments: "none", charset: "utf8", logLevel: "error", plugins: [{ name: "app", setup(b) {

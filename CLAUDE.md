@@ -1,8 +1,8 @@
 # Shahzad
 
 A camera app for Android. The camera sees the user's hand, and people write, draw and play in the air. It is for
-everyone: children first, grown-ups too. The code is plain HTML, CSS and JavaScript modules, with no build step and no
-server. The name will change later.
+everyone: children first, grown-ups too. The code is plain HTML, CSS and JavaScript modules, no framework and no
+server. While you work, the app runs straight from `js/`, `css/` and `assets/`. Phones get the finished app from `dist/`. The name will change later.
 
 **`main` is live.** The app on the phone loads its code from this repo and reloads itself within minutes of a push.
 Unfinished work goes on a branch named `wip`.
@@ -29,10 +29,28 @@ file.
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
     node tools/stutter.js abc 6 0    where does the picture stop for a moment while somebody plays? FIRST=1 lists every graphics program the chip had to get ready, and when
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
+    node tools/built.js           opens every game of the finished app (`dist/`), about 40 seconds
+    node tools/phone.js film.mjpeg carrom    how long does somebody wait? Imitates the app's slow file server and says when the home screen, the game and the hand are there. LOOSE=1 for the many files
+    node tools/update.js <folder>    does a phone get a new version by itself, and what if the file is broken? About a minute
+    node tools/build.mjs          makes the finished app: `dist/app-<name>.js` and the packs, and writes the name into `index.html`
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
 
-To release a change: edit, bump `js/version.js` ("v28"), commit, run `tools/release.sh`.
+To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`, commit everything with `dist/`, run `tools/release.sh`. On `wip` leave `dist/` out of the commits: every build adds up to 2 MB to the repo for good.
+
+## How the app gets onto the phone, and why it is built
+
+The Android app fetches every file that isn't inside the APK from GitHub, at **every** start and **one after the other**, about 0.2 seconds each. Up to v43 that were 28 files for the home screen and 14 to 27 for a game, and
+camera and hand tracker began only after the tap: 8 seconds until the hand was seen. The owner turned that down (24 December 2026). Since v44:
+
+- `tools/build.mjs` puts all code and looks into one file and the pictures, sounds and models into packs. Their names come from what is in them. The small script in `index.html` takes that one file from the phone's
+  Cache Storage (`shahzad-app`) and only fetches it when it is new, `js/engine/assets.js` does the same with the packs (`shahzad-packs`). So a start needs one file from the internet, `index.html`. If the finished file is
+  missing or broken, the page loads the many files as before. On localhost it always does, except with `?built`.
+- A new picture or sound needs a pack: `PACKS` in `tools/build.mjs`. The build stops when a file fits nowhere. Load everything through `assets.js` (`bitmap`, `picture`, `sheet`, `json`, `bytes`, `link` for `<img>`), never with a path of your own: it doesn't exist in the finished app.
+- Camera and tracker start with the app, before anybody has chosen a game. The camera goes off after 90 seconds without a touch on the home screen.
+- While a game loads, its picture from the home screen fills the screen (`#cover`). It goes when the game has drawn four pictures in time.
+- The button "Jaanch" on the home screen (`js/check.js`) shows how long everything took on this phone, how often the picture stopped in every game and what the tracker needs. Ask the owner for a screenshot of that page
+  when they say that something is slow. Columns: opened after, hand after, seconds played, ms per picture (middle/slow), our own work, long stops (ours), the longest and when, quality levels, tracker ms/late/per second, hand seen, long tasks.
 
 The tests save a picture after every step and print where. **Look at the pictures.** They show whether something looks
 good, which no test can. They don't cover a real hand in front of a real camera, speed on a phone, or sound, so say
@@ -136,8 +154,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   (`tools/tiles.js`). Games load only when they are opened.
 - `js/main.js`: opens and closes games, the drawing loop, the update check every 30 s. `window.shahzad` holds the running
   game and the hand for the tests.
-- `js/core.js`: camera, light meter and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
-  watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly.
+- `js/core.js`: camera and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
+  watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly. The tracker runs on the processor, so that the graphics chip belongs to the game, and with a quick model for the points
+  (`assets/model/hand_points_lite.tflite`, made by `tools/hands/`): half the time, the same quality. A very strong phone gets the full model, one that is too slow tries the graphics chip at its next start (`measured()`).
+  The worker also measures the light and brightens a dark picture for the tracker.
 - `js/engine/`: what the games share.
   - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `fx`, `fy` is the speed of something let go, never faster than the hand was really seen to move (`pace()`). `grip()` says where a held
     thing belongs, `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
@@ -173,7 +193,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     hands that lean over, so both have to agree. Try changes on `tools/fingers.js` and `tools/signs.js`.
   - `count.js`: how many fingers are up (`count.n`, `shows(n)` is 2 when it is sure, 1 when it may be, `which(n)` which fingers). A fist is never a number, only the absence of one.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
-  - `quality.js`: five levels. It guesses from the phone and then follows the real frame times.
+  - `quality.js`: five levels. It guesses from the phone and follows the real frame times. While somebody plays it only goes down, never up, because the change can be seen. What fits is remembered for every game. `shahzad.fixed` in localStorage pins one level (tools and tests).
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
 - `js/games/likho.js` with `words.js` (which letters, words and pictures), `js/games/drawing.js`, `js/games/aam.js`,
   `js/games/phal.js` with `fruit.js` (shape, juice and size of every fruit), `js/games/ball.js` with `balls.js` (shape, weight and bounce of every ball),

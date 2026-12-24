@@ -7,7 +7,9 @@ import { quality } from "./quality.js";
 
 export const canvas = document.getElementById("stage");
 let gl = null, W = 0, H = 0, S = 1;
-export const stage = { get W() { return W; }, get H() { return H; }, get S() { return S; }, get gl() { return gl; }, dim: 0, t: 0 };
+export const stage = { get W() { return W; }, get H() { return H; }, get S() { return S; }, get gl() { return gl; }, dim: 0, t: 0, camera: false };       // camera: the stage shows the camera's picture itself (mirror.js), so it must not be small
+/** Pixels of the stage for one of the screen. */
+const wish = () => (stage.camera ? Math.max(quality.scale, Math.min(devicePixelRatio || 1, quality.level ? 1.25 : 1)) : quality.scale);
 
 /* ---------- programs ---------- */
 const HEAD = "#version 300 es\nprecision highp float;\n";
@@ -71,7 +73,7 @@ export function openStage() {
 }
 export const pic = { get white() { return white; }, get dot() { return dot; } };
 export function fit() {
-  if (!gl) return; W = view.W; H = view.H; S = quality.scale;
+  if (!gl) return; W = view.W; H = view.H; S = wish();
   const w = Math.round(W * S), h = Math.round(H * S);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; glowBuf = null; stage.version = (stage.version || 0) + 1; }
 }

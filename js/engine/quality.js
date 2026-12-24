@@ -10,7 +10,7 @@ const LEVELS = [
   { name: "tez", scale: 1.7, parts: 1.2, bloom: 2, fingers: true, gap: 16 },
   { name: "sabse tez", scale: 2.3, parts: 1.8, bloom: 2, fingers: true, gap: 0 },
 ];
-const FIXED = "shahzad.fixed", KEY = "shahzad.levels", TOP = LEVELS.length - 1;
+const FIXED = "shahzad.fixed", KEY = "shahzad.sharp", TOP = LEVELS.length - 1;
 export const quality = { level: 2, fixed: false, scale: 1, parts: 1, bloom: 2, fingers: true, frame: 16.7, refresh: 16.7, listeners: new Set() };       // refresh: ms from one picture of the screen to the next
 
 function guess() {
@@ -42,15 +42,20 @@ export function leave() {
 }
 
 // ---- watching the clock ----
+// A picture that stays on the screen for longer than one and a half beats was late. One late picture in five can be seen, so a phone gets less to draw.
 let times = [], skip = 0;
 /** Forget what was measured, for example while something is loading. */
 export function rest(ms = 1500) { times = []; skip = performance.now() + ms; }
 export function tick(now, gap) {
   if (quality.fixed || now < skip || gap > 400) return;      // a long gap means the app was in the background
-  times.push(gap); if (times.length < 48) return;
-  const sorted = times.sort((a, b) => a - b), mid = sorted[24], late = sorted[40], step = Math.max(11, Math.min(17, quality.refresh)); times = [];
+  times.push(gap); if (times.length < 45) return;
+  const r = quality.refresh, beat = r < 9.5 ? r * 2 : Math.min(17, r), late = times.filter((g) => g > beat * 1.5).length / times.length, mid = times.sort((a, b) => a - b)[22]; times = [];
   quality.frame = mid;
-  if (mid > step * 1.3 || late > step * 2.2) { slow++; calm = 0; if (quality.level > 0) { setLevel(quality.level - (mid > step * 2 ? 2 : 1)); skip = now + 700; } } else calm++;
+  if (late < 0.2) { calm++; return; }
+  slow++; calm = 0; const floor = beat < 13 && mid < 24 ? 1 : 0;       // a cheap phone with a fast screen: 45 pictures a second look better than a blurred one with 90
+  if (quality.level > floor) { setLevel(Math.max(floor, quality.level - (late > 0.6 ? 2 : 1))); skip = now + 700; }
 }
+/** Only every second picture of a very fast screen is drawn. That is smooth enough, and the phone stays cool. */
+export const twice = () => quality.refresh < 9.5;
 /** How often does the screen show a new picture? Measured once while nothing moves. */
 export function watchScreen() { let n = 0, last = 0; const all = [], f = (t) => { if (last) all.push(t - last); last = t; if (++n < 40) requestAnimationFrame(f); else quality.refresh = Math.max(6, all.sort((a, b) => a - b)[12]); }; requestAnimationFrame(f); }

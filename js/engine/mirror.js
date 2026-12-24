@@ -2,7 +2,7 @@
 // pictures, and whatever is drawn on the hand slides about on it. So the camera pictures are kept for a moment, and the
 // stage shows the one for which the place of the hand is known. Everything comes a little late, but nothing slips.
 import { hand, video, view, eachFrame } from "../core.js";
-import { stage, draw, forget, lateCamera, cameraTexture, cameraPicture } from "./gl.js";
+import { stage, fit, draw, forget, lateCamera, cameraTexture, cameraPicture } from "./gl.js";
 import { ptr } from "./pointer.js";
 
 const KEEP = 9, N = 21;
@@ -31,8 +31,8 @@ function sighting(type) {
   const l = Math.max(0, (performance.now() - t) / 1000); latency += (l - latency) * (l > latency ? 0.35 : 0.04);
   sights.push({ t, p: hand.raw.map((q) => [q[0], q[1]]), w: hand.world, side: hand.side }); if (sights.length > 12) sights.shift();
 }
-export function openMirror() { closeMirror(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; }
-export function closeMirror() { eachFrame.delete(take); off?.(); off = null; lateCamera(null); const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
+export function openMirror() { closeMirror(); stage.camera = true; fit(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; }
+export function closeMirror() { if (stage.camera) { stage.camera = false; fit(); } eachFrame.delete(take); off?.(); off = null; lateCamera(null); const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
 
 const heavy = new Float64Array(16);                        // how much every sighting counts
 /** Where every point of the hand was at time t: a straight line laid through the sightings around it, over a longer time while a point rests, so that it doesn't tremble. */

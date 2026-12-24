@@ -5,6 +5,9 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 | Folder or file | What it does |
 |---|---|
 | `test.js` | plays the app with a scripted hand and saves pictures |
+| `build.mjs`, `built.js`, `update.js` | make the finished app in `dist/` (needs `esbuild`, which it fetches itself), open every game of it, and check how it gets onto a phone and is renewed there |
+| `phone.js` | how long somebody waits after a tap, with the Android app's slow file server imitated |
+| `hands/` | the quick model for the points of the hand: `make_lite.py` makes it, `bench.js` measures how fast and how exact a model is |
 | `look.js` | one picture of the app after running a line of code in it, handy while designing |
 | `film.js` | a row of pictures of a game in motion, with a clock turned by hand: for throwing, cutting, anything that moves |
 | `speed.js` | how much of a frame the app needs on a phone that is several times slower, and which part of the code takes it |
