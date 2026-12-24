@@ -16,6 +16,9 @@ const MATS = {
   black: [[0.008, 0.008, 0.01], 0, 0.3, 1], gold: [[0.95, 0.6, 0.2], 1, 0.2, 0], fire: [[1, 0.3, 0.03], 0, 0.5, 0], dark: [[0.035, 0.036, 0.04], 0.5, 0.45, 0],
   // for rings: the finger under it (hides what is behind it and carries its shadow, is not seen itself), pearls, tiny cut stones, the metals of jewellery (brighter than chrome, whatever stands around it), a round stone that lets some light through
   skin: [[0, 0, 0], -1, 0, 0], pearl: [[0.90, 0.83, 0.76], 0, 0.3, 3], gem: [[0.93, 0.95, 1], 1, 0.03, 2], silver: [[0.9, 0.9, 0.92], 1, 0.13, 4], gilt: [[1, 0.655, 0.155], 1, 0.15, 4], agate: [[0.42, 0.035, 0.008], 0, 0.1, 5],
+  // for models whose file says "grain": their look is worked out for every pixel, see GRAIN: a rock, a brick, burnt clay, coal, the hair of a coconut, a melon from outside and inside, a coconut inside, the rings of an agate, ice
+  stone: [[0.20, 0.19, 0.18], 0, 0.9, 6], brick: [[0.27, 0.058, 0.030], 0, 0.95, 7], clay: [[0.47, 0.165, 0.07], 0, 0.8, 8], coal: [[0.016, 0.016, 0.019], 0, 0.3, 9], husk: [[0.17, 0.088, 0.04], 0, 0.95, 10],
+  melon: [[0.17, 0.36, 0.07], 0, 0.35, 11], flesh: [[0.72, 0.035, 0.04], 0, 0.3, 12], coco: [[0.84, 0.81, 0.74], 0, 0.5, 13], band: [[0.40, 0.18, 0.62], 0, 0.25, 14], ice: [[0.03, 0.035, 0.04], 0, 0.06, 15],
 };
 const NAMES = Object.keys(MATS);
 
@@ -24,18 +27,35 @@ const NAMES = Object.keys(MATS);
 const SPACE = `layout(location=0) in vec3 p; uniform mat3 Q; uniform vec4 at; uniform float half_; uniform mat3 sun; uniform vec4 around_; uniform vec4 bend;
 vec3 bent(){ vec3 a=p*half_; a.y+=bend.x*a.x*a.x+bend.y*a.z*a.z+bend.z*a.x*a.z; if(bend.w!=0.){ float t=a.x*bend.w, r=1./bend.w-a.y; a.xy=vec2(r*sin(t),1./bend.w-r*cos(t)); } return a; }
 vec3 place(){ vec3 q=Q*bent()*at.w; return vec3(at.x+q.x,at.y-q.y,at.z+q.z); } vec3 shadowAt(vec3 w){ return sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w; }`;
-const VS = HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform mat3 R; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao;
-void main(){ int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.) C.r=a.y; vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=R*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
+const vertex = (grain) => HEAD + SPACE + `layout(location=1) in vec4 n; layout(location=2) in int m; uniform vec4 eye; uniform vec2 deep; uniform mat3 R; uniform vec4 A[${NAMES.length}], B[${NAMES.length}]; uniform vec3 mid; centroid out vec3 N, E; centroid out vec3 S; out vec4 C, K; centroid out float ao; ${grain ? "centroid out vec3 O;" : ""}
+void main(){ ${grain ? "O=p*half_;" : ""} int k=m>>8; ao=float(m&255)/255.; C=A[k]; K=B[k]; vec3 w=place(), a=p*half_; if(C.a<0.) C.r=a.y; vec3 e=n.xyz; e.xz-=e.y*vec2(2.*bend.x*a.x+bend.z*a.z,2.*bend.y*a.z+bend.z*a.x); if(bend.w!=0.){ float t=a.x*bend.w, c=cos(t), s=sin(t); e.xy=vec2(e.x*c-e.y*s,e.x*s+e.y*c); } N=R*(e+(a-mid)*.13*(K.y+.35)); S=shadowAt(w)*.5+.5;
   E=vec3(eye.x-w.x,w.y-eye.y,eye.z-w.z); float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
+// Stone, fruit and the like, worked out from the place on the thing (O): a = coarse grain, b = fine grain, G = how the surface leans because of it
+const NOISE = `centroid in vec3 O; uniform mat3 R; uniform vec4 heat;
+float h3(ivec3 p){ uint n=uint(p.x)*1597334673u^uint(p.y)*3812015801u^uint(p.z)*2798796415u; n=(n^(n>>15u))*2447445413u; return float((n^(n>>13u))>>8u)/16777216.; }
+vec4 nd(vec3 x){ vec3 p=floor(x), w=x-p, u=w*w*w*(w*(w*6.-15.)+10.), d=30.*w*w*(w*(w-2.)+1.); ivec3 i=ivec3(p); vec2 e=vec2(0.,1.); float a=h3(i), b=h3(i+ivec3(1,0,0)), c=h3(i+ivec3(0,1,0)), k=h3(i+ivec3(1,1,0)), l=h3(i+ivec3(0,0,1)), f=h3(i+ivec3(1,0,1)), g=h3(i+ivec3(0,1,1)), h=h3(i+ivec3(1,1,1));
+  float k1=b-a, k2=c-a, k3=l-a, k4=a-b-c+k, k5=a-c-l+g, k6=a-b-l+f, k7=b-a+c-k+l-f-g+h; return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,d*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y)); }`;
+const GRAIN = `vec3 hot=vec3(0.); if(coat>5.5){ int k=int(coat+.5); vec3 q=O, G=vec3(0.); float s=length(q); vec4 a=nd(q*(k==9 ? 4.2 : 3.3)), b=nd(k==10 ? q*vec3(17.,17.,2.6) : k==7 ? q*24. : k==15 ? q*7. : q*16.); coat=0.;
+  if(k==6){ vec4 e=nd(q*37.); c*=(.45+.95*a.x)*(.55+.55*b.x+.5*e.x); c=mix(c,vec3(.34,.31,.26),smoothstep(.72,.9,b.x)*.35); G=floor(a.yzw*2.+.5)*.13+b.yzw*.20+e.yzw*.16; }
+  else if(k==7){ vec4 e=nd(q*9.); c*=(.70+.55*a.x)*(.55+.5*b.x+.4*e.x); c=mix(c,vec3(.40,.25,.18),smoothstep(.82,.95,b.x)*.6); c*=1.-.6*smoothstep(.22,.08,b.x); G=e.yzw*.07+b.yzw*.26; }
+  else if(k==8){ float t=q.z*62.+a.x*5.; c*=(.84+.26*a.x)*(.95+.07*sin(t)); G=vec3(0.,0.,cos(t)*.07)+b.yzw*.07; }
+  else if(k==9){ G=a.yzw*.10+floor(b.yzw*1.2+.5)*.06; c*=.6+.8*b.x; coat=.12+.88*smoothstep(.36,.62,a.x+.22*(b.x-.5)); }
+  else if(k==10){ c*=.40+1.15*b.x*(.6+.7*a.x); G=b.yzw*vec3(.42,.42,.06); vec2 y=q.xy/s*step(0.,q.z); float e=min(min(length(y-vec2(0.,.26)),length(y-vec2(.225,-.13))),length(y-vec2(-.225,-.13))); c*=smoothstep(.085,.125,e)*.9+.1; }
+  else if(k==11){ float g=atan(q.y,q.x)*1.4324+(a.x-.5)*.5, j=nd(vec3(q.xy*8.,q.z*11.)).x, w=abs(fract(g)-.5)*2.+(j-.5)*.62; w=smoothstep(.40,.60,w); c=mix(vec3(.012,.055,.014),c*(.75+.5*a.x),w); c=mix(c,vec3(.36,.42,.16),smoothstep(.95,.995,abs(q.z)/s)); coat=1.; }
+  else if(k==12){ float e=s/.95+(a.x-.5)*.02; c*=.72+.5*b.x; c=mix(c,vec3(.80,.40,.32),smoothstep(.80,.88,e)); c=mix(c,vec3(.66,.74,.44),smoothstep(.875,.91,e)); c=mix(c,vec3(.03,.10,.02),smoothstep(.965,.985,e)); G=b.yzw*.14; coat=1.; }
+  else if(k==13){ float e=s/.85; c*=.93+.12*b.x; c=mix(c,vec3(.13,.065,.03)*(.6+.8*b.x),smoothstep(.915,.935,e)); G=b.yzw*.05; }
+  else if(k==15){ G=a.yzw*.035+floor(b.yzw+.5)*.03; vec3 m=normalize(n-R*G*2.), g=refract(-v,m,.75), y=around(g,1.2); if(room>0.){ vec3 h=textureLod(cam,g.xy*vec2(.5,-.5)+.5,.8).rgb; y=mix(y*.5,h*h*1.25,room); } float w=smoothstep(.62,.92,a.x*.6+b.x*.5); hot=mix(y*vec3(.66,.86,.96)+vec3(.012,.03,.045),vec3(.62,.72,.80),w*.55+.10); hot+=vec3(.5,.62,.7)*pow(1.-nv,3.)*.8; coat=1.; }
+  else { float e=s+(a.x-.5)*.17, t=.5+.5*sin(e*74.); vec3 y=mix(c,vec3(.78,.74,.86),t*t); y=mix(y,vec3(.10,.03,.22),smoothstep(.62,.54,e)); y=mix(y,vec3(.24,.225,.21)*(.6+.8*b.x),smoothstep(.79,.82,e)); c=y; G=b.yzw*.05; coat=smoothstep(.82,.79,e); }
+  G=R*G; n=normalize(n-(G-n*dot(G,n))); nv=clamp(dot(n,v),0.,1.); f=1.-nv; f=f*f*f*f*f; hot+=heat.rgb*heat.a*smoothstep(.35,.95,a.x+.25*b.x); }`;
 const SHADE = HEAD + SPACE + `void main(){ gl_Position=vec4(shadowAt(place()),1.); }`;
 const NONE = HEAD + `void main(){}`;
 // One look into the surroundings per pixel. ghost: only the rim, as light. room = how much of the camera's picture is mirrored, dark = how strong shadows are
-const FS = HEAD + `centroid in vec3 N, E, S; in vec4 C, K; centroid in float ao; uniform samplerCube sky, lamps; uniform sampler2D cam; uniform highp sampler2DShadow sh; uniform vec4 ghost, tint; uniform vec3 sweep; uniform float room, al, dark, px; out vec4 o;
+const fragment = (grain) => HEAD + (grain ? NOISE : "") + `centroid in vec3 N, E, S; in vec4 C, K; centroid in float ao; uniform samplerCube sky, lamps; uniform sampler2D cam; uniform highp sampler2DShadow sh; uniform vec4 ghost, tint; uniform vec3 sweep; uniform float room, al, dark, px; out vec4 o;
 const vec3 L=vec3(-.449,.719,.530);
 vec3 around(vec3 d, float l){ vec3 c=textureLod(sky,d,l).rgb; return c*c*8.; }
 void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; float nv=clamp(dot(n,v),.0,1.), f=1.-nv; f=f*f*f*f*f;
   if(ghost.a>0.){ float g=(.10+.90*pow(1.-nv,1.7))*ghost.a; o=vec4(ghost.rgb*g,g*.35); return; }
-  vec3 r=reflect(-v,n), c=C.rgb; float metal=C.a, rough=K.x, coat=K.y, open=ao*ao, so=clamp(ao*1.7-.35+.25*nv,0.,1.), nl=dot(n,L), sun=1., thin=length(fwidth(n));
+  vec3 c=C.rgb; float metal=C.a, rough=K.x, coat=K.y; ${grain ? GRAIN : ""} vec3 r=reflect(-v,n); float open=ao*ao, so=clamp(ao*1.7-.35+.25*nv,0.,1.), nl=dot(n,L), sun=1., thin=length(fwidth(n));
   if(dark>0. && nl>0.){ vec3 q=vec3(S.xy+n.xy*0.,S.z-.0035-.004*(1.-nl)); sun=texture(sh,q+vec3(px,px*.4,0.))+texture(sh,q+vec3(-px*.4,px,0.))+texture(sh,q+vec3(-px,-px*.4,0.))+texture(sh,q+vec3(px*.4,-px,0.)); sun=mix(1.,sun*.25,dark*smoothstep(.0,.22,nl)); }
   if(metal<0.){ float s=clamp((1.-ao)*1.05,0.,.40); o=vec4(0.,0.,0.,(1.-(1.-s)*(1.-(1.-sun)*.30*(1.-smoothstep(1.1,2.1,abs(c.r)))))*smoothstep(.10,.60,nv)*al); return; }      // the shadow of a high stone would lie far away on the finger, like a stain
   float key=max(nl,0.)*sun, fill=max(dot(n,vec3(.80,.18,.57)),0.), back=max(dot(n,vec3(.25,.45,-.86)),0.);
@@ -49,7 +69,7 @@ void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; floa
   else if(coat>1.5){ vec3 a=textureLod(lamps,r,1.).rgb, b=textureLod(lamps,reflect(-v,normalize(n*.62+v*.38+.30*sin(n.zxy*23.))),1.).rgb; x=c*(a*a*24.*.42+b*b*24.*.55+m*.16+.05)*mix(.35,1.,ao); }
   else if(coat>.5){ float w=.06+.74*f, a=max(dot(r,L),0.); a*=a; a*=a; a*=a; x=c*lit*(1.-metal*.3)+c*metal*(a*3.4*sun+.4*key); x=x*(1.-w)+m*w*so; }
   else x=c*(1.-metal)*lit+m*F*so*mix(1.,.5,rough*(1.-metal));
-  float a=K.w>0. ? clamp(K.w+f*.8,0.,1.) : 1.; x+=C.rgb*K.z; if(sweep.z>0.){ float b=1.-smoothstep(0.,sweep.y,abs(E.y*.42-E.x*.91-sweep.x)); x+=(c*1.5+.2+F*.9)*vec3(1.,.96,.88)*b*b*sweep.z; } x=mix(x,tint.rgb,tint.a); x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); a*=al; o=vec4(x*a,a); }`;
+  float a=K.w>0. ? clamp(K.w+f*.8,0.,1.) : 1.; x+=C.rgb*K.z; ${grain ? "x+=hot;" : ""} if(sweep.z>0.){ float b=1.-smoothstep(0.,sweep.y,abs(E.y*.42-E.x*.91-sweep.x)); x+=(c*1.5+.2+F*.9)*vec3(1.,.96,.88)*b*b*sweep.z; } x=mix(x,tint.rgb,tint.a); x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); a*=al; o=vec4(x*a,a); }`;
 // The floor: nothing but the shadow that falls on it. A disc: blades that turn too fast to be seen one by one.
 const PLANE = HEAD + `uniform vec4 at, eye; uniform vec3 U_, V_; uniform vec2 deep; uniform mat3 sun; uniform vec4 around_; out vec2 q; out vec3 S; void main(){ q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 w=at.xyz+U_*q.x+V_*q.y;
   S=(sun*(vec3(w.x,-w.y,w.z)-around_.xyz)/around_.w)*.5+.5; float d=(eye.z-w.z)/eye.z; gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*d,d); }`;
@@ -63,7 +83,7 @@ void main(){ vec3 d=normalize(F*vec3(uv*2.-1.,1.)); float y=d.y; vec3 c=mix(vec3
   c+=vec3(5.2,5.1,4.9)*box(d,vec3(-.10,1.,.22),vec3(1.,0.,0.),vec2(1.05,.20),.035); c+=vec3(3.4,3.3,3.1)*box(d,vec3(-.86,.42,.50),vec3(0.,1.,0.),vec2(.40,.34),.03)*(.75+.25*step(.02,abs(fract(d.y*3.1)-.5)));
   c+=vec3(1.7,1.9,2.2)*box(d,vec3(.95,.25,.25),vec3(0.,1.,0.),vec2(.62,.10),.03); c+=vec3(1.1,1.2,1.35)*box(d,vec3(.3,.35,-1.),vec3(1.,0.,0.),vec2(.9,.12),.08); o=vec4(sqrt(c/8.),1.); }`;
 
-let P = null, D_ = null, sky = null, buf = null, roomT = null, roomAt = -1e9, skyP = null, shadow = null, floorP = null, discP = null, none = null, most = 0, gems = null, lamps = null;
+let P = null, plainP = null, grainP = null, D_ = null, sky = null, buf = null, roomT = null, roomAt = -1e9, skyP = null, shadow = null, floorP = null, discP = null, none = null, most = 0, gems = null, lamps = null;
 const FACES = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]];
 function surroundings() {
   const gl = stage.gl, n = 128, t = gl.createTexture(), f = gl.createFramebuffer(); skyP = program(FULL, SKY); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
@@ -81,10 +101,10 @@ export async function loadModel(name) {
   const n = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))), gl = stage.gl, m = { ...head, name, parts: {}, vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer() };
   flush(); gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(raw, 4 + n, head.n * 12), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw, 4 + n + head.n * 12, head.i * 2), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, true, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.INT_2_10_10_10_REV, true, 12, 8); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 1, gl.SHORT, 12, 6);
-  gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; if (head.gems && !gems) gems = await import("./gems.js"); warmUp(); if (gems) lamps ||= gems.gemLight(FACES); return m;
+  gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; if (head.gems && !gems) gems = await import("./gems.js"); warmUp(); if (gems) lamps ||= gems.gemLight(FACES); if (m.grain) grainP ||= program(vertex(true), fragment(true)); return m;
 }
 export function dropModel(m) { if (!m || !m.vao) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); m.vao = null; }
-function warmUp() { P ||= program(VS, FS); D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
+function warmUp() { plainP ||= program(vertex(false), fragment(false)); P = plainP; D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
 
 /* ---------- the picture the models are drawn into ---------- */
 function canvasFor(w, h) {
@@ -127,6 +147,7 @@ function dyed(dye, glow, clear) {
  *  things = [{ m: model, part, x, y, z, size, Q (a quaternion, or nine numbers: where x, y and z go), dye: { paint: 0xrrggbb }, glow: { lamp: 3 }, ghost: [r, g, b, strength], alpha, tint: [r, g, b, amount], far: true = takes no part in the shadows, casts: false = gets shadows but throws none (long things like rails, they would make the shadows of the others coarse),
  *              skin: true = the finger under a ring, it hides what is behind it and only its shadow is seen. Parts that are cut stones (m.gems) are drawn by gems.js, drink: [r, g, b] = how much of each colour they swallow
  *              bend: [a, b, c, k] = a flat thing like paper is curved: y grows by a·x² + b·z² + c·x·z; k: a long thing like a rail follows a circle of radius 1/k, its middle at y = 1/k }, …]
+ *              heat: [r, g, b, a] = light that comes through the grain, for coal and the like (only models with "grain" in their file)
  *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
  *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
@@ -148,18 +169,19 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.BLEND);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(P.p); gl.uniform4f(P.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(P.u.deep, a, 1 - a / wf); gl.uniform1i(P.u.sky, 0); gl.uniform1i(P.u.cam, 1); gl.uniform1i(P.u.sh, 2); gl.uniform1i(P.u.lamps, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, lamps || sky); gl.uniformMatrix3fv(P.u.sun, false, SUN); gl.uniform4fv(P.u.around_, all); gl.uniform1f(P.u.px, dark ? 1.1 / shadow.n : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dark ? shadow.t : null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, roomT ? roomT.t : null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, sky); gl.uniform1f(P.u.room, roomT && quality.level > 1 ? 0.8 : 0); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
+  let vao = null, look = null, lit = null, flip = false; const known = new Set();
+  const use = (p) => { P = p; gl.useProgram(p.p); vao = look = lit = null; if (known.has(p)) return; known.add(p); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform1i(p.u.sky, 0); gl.uniform1i(p.u.cam, 1); gl.uniform1i(p.u.sh, 2); gl.uniform1i(p.u.lamps, 3); gl.uniformMatrix3fv(p.u.sun, false, SUN); gl.uniform4fv(p.u.around_, all); gl.uniform1f(p.u.px, dark ? 1.1 / shadow.n : 0); gl.uniform1f(p.u.room, roomT && quality.level > 1 ? 0.8 : 0); if (sweep) gl.uniform3fv(p.u.sweep, sweep); else gl.uniform3f(p.u.sweep, 0, 1, 0); };
+  use(plainP); for (const [i, kind, t] of [[3, gl.TEXTURE_CUBE_MAP, lamps || sky], [2, gl.TEXTURE_2D, dark ? shadow.t : null], [1, gl.TEXTURE_2D, roomT ? roomT.t : null], [0, gl.TEXTURE_CUBE_MAP, sky]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(kind, t); } gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW);
   const plane = (p, f, x) => { gl.useProgram(p.p); gl.bindVertexArray(none); gl.uniform4f(p.u.eye, W / 2, H / 2, D, 0); gl.uniform2f(p.u.deep, a, 1 - a / wf); gl.uniform4f(p.u.at, f.x, f.y, f.z, 0); gl.uniform3f(p.u.U_, f.u[0], -f.u[1], f.u[2]); gl.uniform3f(p.u.V_, f.v[0], -f.v[1], f.v[2]); gl.uniform1f(p.u.a, f.a); x(p.u); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.CULL_FACE); };
   if (floor && dark) { gl.disable(gl.DEPTH_TEST); plane(floorP, floor, (u) => { gl.uniform1i(u.sh, 2); gl.uniform1f(u.px, 9 / 1024); gl.uniformMatrix3fv(u.sun, false, SUN); gl.uniform4fv(u.around_, all); }); gl.enable(gl.DEPTH_TEST); gl.useProgram(P.p); }
-  if (sweep) gl.uniform3fv(P.u.sweep, sweep); else gl.uniform3f(P.u.sweep, 0, 1, 0);
-  let vao = null, look = null, lit = null, flip = false; const set = (t) => {
-    if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
+  const set = (t) => {
+    const p = t.m.grain ? grainP : plainP; if (p !== P) use(p); if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
     if (look !== (t.dye || 0) || lit !== (t.glow || 0)) { look = t.dye || 0; lit = t.glow || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
-    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniformMatrix3fv(P.u.R, false, t.Q.length === 9 ? upright(mat, nor) : mat); if (flipped(t.Q) !== flip) { flip = !flip; gl.frontFace(flip ? gl.CCW : gl.CW); } gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
+    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniformMatrix3fv(P.u.R, false, t.Q.length === 9 ? upright(mat, nor) : mat); if (flipped(t.Q) !== flip) { flip = !flip; gl.frontFace(flip ? gl.CCW : gl.CW); } gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1); if (p === grainP) { const h = t.heat; if (h) gl.uniform4f(P.u.heat, h[0], h[1], h[2], h[3]); else gl.uniform4f(P.u.heat, 0, 0, 0, 0); }
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
   for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
   let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
-  if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); gl.useProgram(P.p); vao = look = lit = null; }
+  if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); use(P); }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show
