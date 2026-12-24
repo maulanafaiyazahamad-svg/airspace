@@ -42,4 +42,5 @@ for side in SIDES:
         sc.render.filepath=f'{sys.path[0] if False else "."}/hand/{side}_{k}.png'; bpy.ops.render.render(write_still=True)
         W[f'{side}_{k}']=[[round(float(q[0]),4),round(float(-q[2]),4),round(float(q[1]),4)] for q in P]
         pts[f'{side}_{k}']=[[round(float((q[0]/S+.5)),4),round(float(.5-(q[2]-.045)/S),4)] for q in P]
-json.dump(pts,open('hand/pts_'+names[0]+'.json','w')); json.dump(W,open('hand/world_'+names[0]+'.json','w'))
+tag=names[0]+('' if len(SIDES)>1 else '_'+SIDES[0])       # two runs for the two sides at once must not write into the same file
+json.dump(pts,open('hand/pts_'+tag+'.json','w')); json.dump(W,open('hand/world_'+tag+'.json','w'))

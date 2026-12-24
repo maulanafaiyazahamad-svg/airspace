@@ -10,12 +10,14 @@ FIX={'keː ':'kˈeː ','jə ':'jˈə ','r.h':'ɽʰ','r.':'ɽ'}                  
 OWN={'अः':'ˈʌhə','ङ':'ˈʌŋə','ण':'ˈʌɳə','ञ':'ˈɪjã','क्ष':'kʃˈə','c6':'ɔːɾ jeː lˈʌɡaː ʧʰˈʌkːaː!'}
 OWN={i:unicodedata.normalize('NFD',t) for i,t in OWN.items()}
 HOLD={'c6':(.9,.07)}                                                   # a double k keeps the mouth shut longer: at this second, for so long
+QUICK={'b1':('a1',1.34),'b2':('a2',1.34),'b3':('a3',1.3)}                 # the same word again, so many times faster
 def trim(a,sr):
     e=np.convolve(np.abs(a),np.ones(240)/240,'same'); on=np.where(e>max(.0022,e.max()*.010))[0]; i=max(0,on[0]-int(.045*sr)); j=min(len(a),on[-1]+int(.09*sr)); a=a[i:j].copy()
     f=int(.03*sr); a[:f]*=np.linspace(0,1,f); g=int(.05*sr); a[-g:]*=np.linspace(1,0,g); return a
 idx={}; parts=[]; t=0.
 for n,(i,text) in enumerate(PACKS[name].items()):
-    ph=OWN.get(i) or k.tokenizer.phonemize(text,'hi'); own=f'w/{name}/clear/{i}.wav'                    # made by clear.py
+    if i in QUICK: q,x=QUICK[i]; m=list(PACKS[name]).index(q); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f'w/{name}/{m:02d}.wav','-af',f'atempo={x}',f'w/{name}/quick.wav'],check=True)
+    ph=OWN.get(i) or k.tokenizer.phonemize(text,'hi'); own=f'w/{name}/quick.wav' if i in QUICK else f'w/{name}/clear/{i}.wav'                    # made by clear.py
     if i not in OWN:
         for a,b in FIX.items(): ph=ph.replace(a,b)
     a,sr=sf.read(own) if os.path.exists(own) else k.create(ph,voice=voice,speed=speed,lang='hi',is_phonemes=True); a=np.asarray(a,dtype=np.float32)

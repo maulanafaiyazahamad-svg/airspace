@@ -112,3 +112,21 @@ export function zip(v = 0.5, f = 1) { const t = T(); if (t < 0) return; noise(t,
 export function kaata(f = 1) { const t = T(); if (t < 0) return; noise(t, 0.02, "highpass", 2600, 0, 0.75, 0.0006); thump(t, 980 * f, 130 * f, 0.1, 0.55); ping(t + 0.004, 1240 * f, 0.13, 0.08); ping(t + 0.004, 1870 * f, 0.09, 0.05); const w = noise(t + 0.03, 0.26, "bandpass", 3000 * f, 1.4, 0.42, 0.01); w.frequency.exponentialRampToValueAtTime(520 * f, t + 0.28); }
 /** paper caught in the hand */
 export function catchPaper() { const t = T(); if (t < 0) return; for (let i = 0; i < 8; i++) noise(t + rnd(0, 0.15), rnd(0.008, 0.028), "bandpass", rnd(2000, 6200), 1.3, 0.42 * rnd(0.4, 1), 0.001); thump(t, 300, 150, 0.07, 0.5); }
+/** a small motor turns a joint: short, then still again */
+export function servo(v = 1, f = 1, len = 0.16) {
+  const t = T(); if (t < 0) return; const c = audio(), g = c.createGain(), b = c.createBiquadFilter(); b.type = "bandpass"; b.Q.value = 1.1; b.frequency.setValueAtTime(900 * f, t); b.frequency.exponentialRampToValueAtTime(1700 * f, t + len * 0.7);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.15 * v, t + 0.02); g.gain.setValueAtTime(0.15 * v, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  for (const [m, a] of [[1, 1], [1.51, 0.5]]) { const o = c.createOscillator(), q = c.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(210 * f * m, t); o.frequency.exponentialRampToValueAtTime(390 * f * m, t + len * 0.75); q.gain.value = a; o.connect(q).connect(b); o.start(t); o.stop(t + len + 0.02); }
+  b.connect(g).connect(out()); noise(t + len * 0.8, 0.02, "bandpass", 2400, 2, 0.25 * v, 0.001);
+}
+let clankT = 0;
+/** a light part of metal clicks into its place */
+export function clank(v = 1) { const t = T(); if (t < 0 || t - clankT < 0.035) return; clankT = t; const b = baked("clank" + ((Math.random() * 5) | 0), 0.2, () => [[0, rnd(900, 1500), 0.07, 0.16], [0.003, rnd(2100, 3600), 0.12, 0.09], [0.016, rnd(1500, 2600), 0.05, 0.07]]), c = audio(), s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rnd(0.9, 1.12); g.gain.value = v; s.connect(g).connect(out()); s.start(t); }
+/** scissors close */
+export function snip(v = 1) { const t = T(); if (t < 0) return; const f = noise(t, 0.075, "highpass", 3600, 0, 0.32 * v, 0.02); f?.frequency?.exponentialRampToValueAtTime(7600, t + 0.07); noise(t + 0.07, 0.014, "bandpass", 5200, 3, 0.8 * v, 0.0006); ping(t + 0.07, 3350, 0.07, 0.05 * v); ping(t + 0.07, 5230, 0.05, 0.035 * v); }
+/** steel breaks: one hard hit, then silence */
+export function smash(v = 1) { const t = T(); if (t < 0) return; boom(0.6 * v, 0.55); noise(t, 0.012, "highpass", 2500, 0, v, 0.0005); noise(t + 0.004, 0.16, "bandpass", 1300, 1.2, 0.8 * v, 0.001); thump(t, 330, 60, 0.16, 0.9 * v); for (const [f, l, a] of [[1730, 0.34, 0.06], [2630, 0.25, 0.05], [3910, 0.17, 0.035]]) ping(t + 0.004, f * rnd(0.97, 1.03), l, a * v); }
+/** a sheet of paper crumpled into a ball */
+export function scrunch(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 16; i++) noise(t + rnd(0, 0.3), rnd(0.008, 0.035), "bandpass", rnd(1400, 6500), 1.1, 0.55 * v * rnd(0.3, 1), 0.001); thump(t + 0.05, 240, 120, 0.09, 0.3 * v); }
+/** a lamp breaks: thin glass and a short crackle */
+export function lampOut(v = 1) { const t = T(); if (t < 0) return; noise(t, 0.02, "highpass", 4200, 0, 0.7 * v, 0.0006); for (const f of [3100, 4700, 6100]) ping(t + rnd(0, 0.02), f * rnd(0.95, 1.05), rnd(0.06, 0.14), 0.045 * v); for (let i = 0; i < 4; i++) noise(t + 0.03 + i * rnd(0.018, 0.04), 0.012, "bandpass", rnd(1800, 3400), 2, 0.4 * v, 0.0008); }

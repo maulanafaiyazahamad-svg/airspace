@@ -21,4 +21,7 @@ JODO={"j_"+k:v for k,v in dict(pahiya="पहिया!",body="बॉडी!",bo
 # Patang: what is said when a string is cut, a kite is caught, and every fifth point
 PATANG=dict(p_kaata="वो काटा!",p_kaatdi="काट दी!",p_wokati="वो कटी पतंग!",p_kaipo="काई पो छे!",p_sona="सोने की पतंग!",p_pakad="पकड़ ली!",p_shabash="शाबाश!",p_gayi="अरे, कट गई!",p_bach="बचा ली!",p_naya="नया रिकॉर्ड!",p_phir="एक बार और!",p_shaam="लो, शाम हो गई!",p_raat="लो, रात हो गई!")
 PATANG|={"n"+str(i):(HI+HI2)[i-1] for i in range(5,51,5)}|{"n55":"पचपन","n60":"साठ","n65":"पैंसठ","n70":"सत्तर","n75":"पच हत्तर","n80":"अस्सी","n85":"पचासी","n90":"नब्बे","n95":"पंचानवे","n100":"सउ"}                       # written the way the voice says them right
-PACKS=dict(patang=PATANG,jodo=JODO,naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)
+# Patthar kaagaz kainchi: the count (b.. is the same faster, made in pack.py), who beats whom, and what is said to the player
+PATTHAR=dict(a1="पत्थर",a2="काग़ज़",a3="कैंची!",b1="पत्थर",b2="काग़ज़",b3="कैंची!",t_pk="पत्थर ने कैंची तोड़ दी!",t_kk="कैंची ने काग़ज़ काट दिया!",t_kp="काग़ज़ ने पत्थर को ढक लिया!",same1="बराबर!",same2="फिर बराबर!",again="फिर से!",
+hello="चलो, शुरू करते हैं!",jeet1="तुम जीत गए!",jeet2="रोबोट हार गया!",new="नया रोबोट आ गया!",haar="रोबोट जीत गया!",phir="कोई बात नहीं, फिर से खेलो!",naya="नया रिकॉर्ड!",shab="शाबाश!",waah="वाह!",are="अरे!",haath="हाथ दिखाओ!")
+PACKS=dict(patthar=PATTHAR,patang=PATANG,jodo=JODO,naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)

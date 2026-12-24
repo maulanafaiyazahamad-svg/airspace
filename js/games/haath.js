@@ -34,13 +34,13 @@ export async function loadHand() {
     },
     /** All parts fly off. from = [x, y] of the blow, v = how hard, back = after how many seconds they come home (0 = never). */
     burst(from, v, back = 0, list = null) {
-      const U = H.at.size / 300; for (let i = 0; i < N; i++) { if (gone.has(PARTS[i]) || (list && !list.includes(PARTS[i]))) continue; const s = spot[i], c = middle(i), dx = c[0] - from[0], dy = c[1] - from[1], d = Math.hypot(dx, dy) || 1, k = v * U * rand(0.6, 1.25);
-        loose[i] = { x: c[0], y: c[1], z: c[2], vx: (dx / d) * k + rand(-90, 90) * U, vy: (dy / d) * k * 0.8 - rand(80, 320) * U, vz: rand(-200, 420) * U, Q: s.Q.slice(), ax: [rand(-1, 1), rand(-1, 1), rand(-1, 1)], w: rand(3, 11), t: 0, back: back && back + i * 0.022, e: 0 }; }
+      const U = H.at.size / 300; for (let i = 0; i < N; i++) { if (gone.has(i) || (list && !list.includes(PARTS[i]))) continue; const s = spot[i], c = middle(i), big = i === 1 || i === 2, dx = c[0] - from[0], dy = c[1] - from[1], d = Math.hypot(dx, dy) || 1, k = v * U * rand(0.6, 1.25);
+        loose[i] = { x: c[0], y: c[1], z: c[2], vx: big ? (i === 1 ? 1 : -1) * rand(380, 520) * U : (dx / d) * k + rand(-90, 90) * U, vy: (dy / d) * k * 0.8 - rand(80, 320) * U, vz: (big ? rand(-900, -500) : rand(-200, 420)) * U, Q: s.Q.slice(), ax: [rand(-1, 1), rand(-1, 1), rand(-1, 1)], w: rand(3, 11), t: 0, back: back && back + i * 0.022, e: 0 }; }
     },
     /** Only these parts come off, and they don't come back. */
-    shed(from, v, ...names) { H.burst(from, v, 0, names); }, whole() { loose.fill(null); gone.clear(); place(); },
+    shed(from, v, ...names) { H.burst(from, v, 0, names); }, whole() { loose.fill(null); gone.clear(); place(); }, get flying() { let n = 0; for (const q of loose) if (q) n++; return n; },
     list(out, extra = {}) {
-      for (let i = 0; i < N; i++) { const p = PARTS[i], q = loose[i]; if (gone.has(p) && !q) continue; let s = spot[i], x = s.x, y = s.y, z = s.z, Q = s.Q; if (q) { const c = rotate(q.Q, m.parts[p].mid), k = s.s; Q = q.Q; x = q.x - c[0] * k; y = q.y + c[1] * k; z = q.z - c[2] * k; } out.push({ m, part: p, x, y, z, size: s.s, Q, dye: H.dye, glow: p === "back" || p === "arm" ? H.glow : null, ...extra }); }
+      for (let i = 0; i < N; i++) { const p = PARTS[i], q = loose[i]; if (gone.has(i) && !q) continue; let s = spot[i], x = s.x, y = s.y, z = s.z, Q = s.Q; if (q) { const c = rotate(q.Q, m.parts[p].mid), k = s.s; Q = q.Q; x = q.x - c[0] * k; y = q.y + c[1] * k; z = q.z - c[2] * k; } out.push({ m, part: p, x, y, z, size: s.s, Q, dye: H.dye, glow: i === 0 || i === 4 ? H.glow : null, ...extra }); }
       return out;
     },
     /** A place on a part, like a fingertip: [x, y, z] in pixels. */
@@ -59,7 +59,7 @@ export async function loadHand() {
     const U = H.at.size / 300; q.t += dt; q.vy += 1500 * U * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz *= 1 - Math.min(1, dt * 1.5); q.Q = after(about(...q.ax, q.w * dt), q.Q);
     if (q.back && q.t > q.back) {                                                     // home again, faster and faster, like pulled by a magnet
       if (!q.e) { q.from = [q.x, q.y, q.z]; q.fq = q.Q.slice(); } q.e = Math.min(1, q.e + dt / 0.42); const e = q.e * q.e * (3 - 2 * q.e), c = middle(i); q.vx = q.vy = q.vz = 0; for (let k = 0; k < 3; k++) q[["x", "y", "z"][k]] = q.from[k] + (c[k] - q.from[k]) * e; q.Q = between(q.fq, s.Q, e); if (q.e >= 1) { loose[i] = null; H.click?.(i); }
-    } else if (q.y > H.floor) { loose[i] = null; gone.add(PARTS[i]); }
+    } else if (q.y > H.floor) { loose[i] = null; gone.add(i); }
   }
   H.floor = 1e9; place(); return H;
 }

@@ -19,7 +19,7 @@ export const SECTIONS = [
   ] },
   { name: "Khelo", items: [
     { id: "patang", name: "Patang", game: "patang", wide: true },
-    { id: "pkk", name: "Patthar Kaagaz", game: "pkk" },
+    { id: "patthar", name: "Patthar Kaagaz", game: "patthar" },
     { id: "jodo", name: "Jodo", game: "jodo", wide: true },
     { id: "aam", name: "Aam Todo", game: "aam", wide: true },
     { id: "phal", name: "Phal Kaato", game: "phal", wide: true },
