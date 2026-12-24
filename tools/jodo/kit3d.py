@@ -95,17 +95,19 @@ def rounded(x0,y0,x1,y1,r,n=5): return arc(x1-r,y1-r,r,0,90,n)+arc(x0+r,y1-r,r,9
 def bolts(pts,r,h,mat='steel',axis='x',n=6):
     for p in pts: turn([(0,h),(r*.7,h),(r,h*.6),(r,0)],mat,n,axis=axis,at=p,flat=True)
 
+PLAIN={}                       # how many corners of a part throw a shadow: thin stickers (o['sticker']) come last and don't
 def grab(name,light=1.0):
     """all corners and triangles of a part: place, direction, material"""
+    PARTS[name].sort(key=lambda o:bool(o.get('sticker')))
     dg=bpy.context.evaluated_depsgraph_get(); P=[];N=[];M=[];T=[]; base=0
     for o in PARTS[name]:
         e=o.evaluated_get(dg); me=e.to_mesh(); me.calc_loop_triangles(); co=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',co); co=co.reshape(-1,3); nn=np.empty(len(me.loops)*3,np.float32); me.corner_normals.foreach_get('vector',nn); nn=nn.reshape(-1,3)
         n=len(me.loop_triangles); li=np.empty(n*3,np.int32); me.loop_triangles.foreach_get('loops',li); vi=np.empty(n*3,np.int32); me.loop_triangles.foreach_get('vertices',vi); mi=np.empty(n,np.int32); me.loop_triangles.foreach_get('material_index',mi)
-        P.append(co[vi]); N.append(nn[li]); M.append(np.repeat(mi,3)); e.to_mesh_clear()
+        P.append(co[vi]); N.append(nn[li]); M.append(np.repeat(mi,3)); e.to_mesh_clear(); PLAIN[name]=PLAIN.get(name,0)*(len(P)>1)+(0 if o.get('sticker') else n*3)
     return np.concatenate(P),np.concatenate(N),np.concatenate(M)
-def shadows(P,N,extra=None,rays=40,far=.55):
+def shadows(P,N,extra=None,rays=40,far=.55,plain=None):
     """how open every corner is to the light, by looking around from it"""
-    tri=np.arange(len(P)).reshape(-1,3); vs=[tuple(p) for p in P]; ts=[tuple(t) for t in tri]
+    tri=np.arange(len(P)).reshape(-1,3)[:None if plain is None else plain//3]; vs=[tuple(p) for p in P]; ts=[tuple(t) for t in tri]
     if extra is not None: b=len(vs); vs+= [tuple(p) for p in extra]; ts+=[tuple(t) for t in (np.arange(len(extra)).reshape(-1,3)+b)]
     tree=BVHTree.FromPolygons(vs,ts,epsilon=0); key={}; ao=np.ones(len(P),np.float32); dirs=[]
     for i in range(rays): z=math.sqrt(1-(i+.5)/rays); a=i*2.39996; q=math.sqrt(1-z*z); dirs.append((q*math.cos(a),q*math.sin(a),z))
@@ -120,11 +122,11 @@ def shadows(P,N,extra=None,rays=40,far=.55):
     return ao
 def save(name,meta=None,around={},low=.42,grain={},lows={}):
     """around: which other parts darken a part, because it is always seen together with them. low: how much of the corners the light version keeps, lows: {part: how much} for single parts; things marked o['fine'] are left out of it. grain: {part: (how much, how fine)} makes a surface spotted, like stone"""
-    os.makedirs(OUT,exist_ok=True); data={p:grab(p) for p in ORDER}; info={}; half=max(np.abs(np.concatenate([d[0] for d in data.values()])).max(),.001)
+    os.makedirs(OUT,exist_ok=True); data={p:grab(p) for p in ORDER}; many=dict(PLAIN); info={}; half=max(np.abs(np.concatenate([d[0] for d in data.values()])).max(),.001)
     for fine in (1,0):
         verts=[]; index=[]; parts=[]; at=0
         for p in ORDER:
-            if fine: P,N,M=data[p]
+            if fine: P,N,M=data[p]; plain=many[p]
             else:
                 for o in [o for o in PARTS[p] if o.get('fine')]: PARTS[p].remove(o); bpy.data.objects.remove(o)
                 for o in PARTS[p]:
@@ -132,8 +134,8 @@ def save(name,meta=None,around={},low=.42,grain={},lows={}):
                         for m in o.modifiers:
                             if m.type=='BEVEL': m.segments=1
                         if not o.get('keep') and len(o.data.polygons)>40: x=o.modifiers.new('d','DECIMATE'); x.ratio=lows.get(p,low); x.use_collapse_triangulate=True
-                bpy.context.view_layer.update(); P,N,M=grab(p)
-            ex=[data[q][0] for q in around.get(p,[])]; A=shadows(P,N,np.concatenate(ex) if ex else None,rays=40 if fine else 24); mid=(P.min(0)+P.max(0))/2
+                bpy.context.view_layer.update(); P,N,M=grab(p); plain=PLAIN[p]
+            ex=[data[q][0] for q in around.get(p,[])]; A=shadows(P,N,np.concatenate(ex) if ex else None,rays=40 if fine else 24,plain=plain); mid=(P.min(0)+P.max(0))/2
             if p in grain: k,f=grain[p]; A=A*(1-k*np.clip(np.array([.5+.9*noise.fractal(V(q)*f,1.,2.1,4) for q in P]),0,1))
             r=float(np.linalg.norm(P-mid,axis=1).max())
             q=np.concatenate([np.round(P/half*32767),np.round(N*511),(M*256+np.round(np.clip(A,0,1)*255))[:,None]],1).astype(np.int64); u,inv=np.unique(q,axis=0,return_inverse=True); inv=inv.reshape(-1,3); good=(inv[:,0]!=inv[:,1])&(inv[:,1]!=inv[:,2])&(inv[:,0]!=inv[:,2]); inv=inv[good]; m=M.reshape(-1,3)[good][:,0]; clear=m==ID['glass']

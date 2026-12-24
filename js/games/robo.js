@@ -34,7 +34,7 @@ const ROUNDS = [["can", "tarbuj", "gullak", "nariyal", "barf"], ["ghadi", "tarbu
 const STONES = [null, null, [0.05, 0.95, 0.38], null, [1.7, 0.8, 0.05], null, [0.1, 0.5, 2.2]];                        // most diamonds are clear, now and then one is pink, blue or yellow
 
 let net = null, M = null, alive = false, ready = false, W = 0, H = 0, U = 1, K0 = 70, time = 0, round = 0, line = [], thing = null, bits = [], lamps = 0, heere = 0, later = [], gem = null, flash = null, bump = 0;
-let away = 9, dressed = false, shown = 0, frozen = 0, fist = 0, near = 9, last = { closed: 0, near: 9, v: 0 }, pilot = null, slow = 1, stuck = false, size1 = 70, back = 0, quake = 0, wasShut = false, light = 1;
+let away = 9, dressed = false, shown = 0, frozen = 0, fist = 0, near = 9, last = { closed: 0, near: 9, v: 0 }, pilot = null, slow = 1, stuck = false, patience = 1, size1 = 70, back = 0, quake = 0, wasShut = false, light = 1;
 export const look = { dim: 0 };
 function layout() { W = stage.W; H = stage.H; U = Math.min(W / 412, H / 760); K0 = Math.min(W * 0.168, H * 0.082); }
 const soon = (delay, f) => later.push([delay, f]), scr = (p) => seen(p[0], p[1], p[2]), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
@@ -47,7 +47,7 @@ function palmAxes() { const h = unit(pose.palm.A), n = pose.palm.N, y = unit(sub
 function next() { if (lamps >= 5) return "koyla"; if (!line.length) line = round < ROUNDS.length ? ROUNDS[round].slice() : Object.keys(THINGS).filter((k) => k !== "koyla").sort(() => Math.random() - 0.5).slice(0, 5); return line.shift(); }
 function bring(id = next()) {
   const q = THINGS[id], side = Math.random() < 0.5 ? -1 : 1; let hx = W * rand(0.32, 0.68), hy = H * rand(0.33, 0.47); if (pose.on && !pilot) { const c = scr(place(0.05, 2.4, 0)); if (Math.hypot(hx - c[0], hy - c[1]) < K0 * 2.6) hx = c[0] > W / 2 ? W * 0.27 : W * 0.73; }
-  thing = { id, q, dye: q.dyes ? any(q.dyes) : undefined, p: 0, gap: 0, open: 0, x: W / 2 + side * W * 0.95, y: H * rand(0.05, 0.3), z: -K0 * 7, vx: 0, vy: 0, vz: 0, hx, hy, yaw: rand(0, 6), spin: 0.55 * side, turn: STILL.slice(), whirl: [0, 1, 0, 0], held: 0, k: 0, t: 0, hitT: -9, step: 0, touch: 0, jolt: 0, hot: 0 };
+  thing = { id, q, dye: q.dyes ? any(q.dyes) : undefined, p: 0, gap: 0, open: 0, x: W / 2 + side * W * 0.95, y: H * rand(0.05, 0.3), z: -K0 * 7, vx: 0, vy: 0, vz: 0, hx, hy, yaw: rand(0, 6), spin: 0.55 * side, turn: STILL.slice(), whirl: [0, 1, 0, 0], held: 0, k: 0, t: 0, hitT: -9, step: 0, touch: 0, jolt: 0, hot: 0, wait: 0 };
   sfx.swish(0.45);
 }
 // seen from behind the hand would hide it, so there it is bigger and lies further up, in the bend of the fingers
@@ -120,27 +120,31 @@ const lock = (name, x, y) => {
 function hands(now, dt) {
   const real = worn.on && fit.k > 0; if (real) {
     if (pilot) { pilot = null; hold.a = hold.shut = 0; if (thing?.held) letGo(); pose.on = false; shown = 0; dressed = false; wear.lamps = lamps; }
-    if (!dressed) { dressed = true; wear.t = 0; wear.power = 0; } else if (away > 4) wear.t = 0.75; away = 0; frozen = 0; hold.shut = 0; follow(worn, dt); const v = Math.hypot(worn.vx, worn.vy) / pose.palm.K; last.closed = pose.closed; last.v = v;
+    if (!dressed) { dressed = true; wear.t = 0; wear.power = 0; } else if (away > 4) wear.t = 0.75; away = 0; frozen = 0; hold.shut = 0; follow(worn, dt); const v = Math.hypot(worn.vx, worn.vy) / pose.palm.K; last.closed = pose.closed; last.v = v; const c = scr(place(0, 1.9, 0)); last.x = c[0]; last.y = c[1];
   } else {
     away += dt; const T = thing;
     // a fist that is seen from behind is often lost: what was close to an open hand that stood still is now in it
-    if (T && !T.held && !pilot && T.t > 0.6 && away < 0.25 && last.near < T.q.r + 0.75 && last.v < 5 && wear.t > DRESSED * 0.6 && pose.on && !stuck) { grab(); frozen = 0.01; }
-    if (T?.held && !pilot && away < 0.3 && last.closed > 0.22) frozen = Math.max(frozen, 0.01);
-    if (frozen) { frozen += dt; hold.shut = Math.min(1, hold.shut + dt * 9); if (frozen > (T?.held ? T.q.time * (1 - T.p) + 0.5 : 0.35)) { frozen = 0; if (T?.held) letGo(); } }
+    const inside = last.x > W * 0.07 && last.x < W * 0.93 && last.y > H * 0.07 && last.y < H * 0.95 && last.v < 7;
+    if (!frozen && pose.on && !pilot && inside && away < 0.25 && T && (T.held ? last.closed > 0.22 : T.t > 0.6 && last.near < T.q.r + 0.75 && last.v < 5 && wear.t > DRESSED * 0.6 && !stuck)) { if (!T.held) grab(); frozen = 0.01; patience = Math.min(2.4, T.q.time * (1 - T.p) + 0.5); }
+    if (frozen) { frozen += dt; hold.shut = Math.min(1, hold.shut + dt * 9); if (frozen > (T?.held ? patience : 0.35)) { frozen = 0; if (T?.held) letGo(); } }
     if (!frozen && !pilot && away > 0.12) { if (T?.held) letGo(); pose.on = pose.on && shown > 0.02; }
     if (!alive || frozen || !M) return; if (away > 1.7 || pilot) showHow(dt);
   }
 }
 function things(dt) {
   const T = thing; back += ((pose.on ? pose.front < 0 : view.facing !== "user") ? 1 - back : -back) * (1 - Math.exp(-dt * 8)); if (!T) return; T.t += dt; const real = pose.on && (away < 0.3 || frozen || pilot), K = pose.palm.K; size1 += ((real ? clamp(K, K0 * 0.7, K0 * 1.7) : K0) - size1) * (1 - Math.exp(-dt * 6)); T.jolt = Math.max(0, T.jolt - dt); T.gap += (T.open - T.gap) * (1 - Math.exp(-dt * 30)); T.hot += ((T.id === "koyla" ? T.p : 0) - T.hot) * (1 - Math.exp(-dt * 5));
-  const m = middle(), G = real ? place(...m) : null, g = G && scr(G), s = scr([T.x, T.y, T.z]), closed = frozen || pilot ? (T.held ? 1 : 0) : pose.closed; near = g ? Math.hypot(g[0] - s[0], g[1] - s[1]) / K : 9; last.near = near; fist = closed > 0.5 ? fist + dt : 0;
+  const m = middle(), G = real ? place(...m) : null, g = G && scr(G), s = scr([T.x, T.y, T.z]), closed = frozen || pilot ? (T.held ? 1 : 0) : pose.closed; near = g ? Math.hypot(g[0] - s[0], g[1] - s[1]) / K : 9; last.near = near;
+  // a blow counts as soon as the edge of the hand meets the edge of the thing
+  // a fast hand jumps from one picture to the next, so its whole way counts
+  const f = real && !pilot && scr(place(0, closed > 0.5 ? 1.7 : 2.4, 0)); let gap = 9; if (f) { const p = away < 0.05 && last.fist ? last.fist : f, dx = f[0] - p[0], dy = f[1] - p[1], u = clamp(((s[0] - p[0]) * dx + (s[1] - p[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); gap = (Math.hypot(p[0] + dx * u - s[0], p[1] + dy * u - s[1]) - T.q.r * size1 * (1 + BIG * back)) / K; } last.fist = f || null; last.gap = gap; fist = closed > 0.5 ? fist + dt : 0;
   if (!T.held) {
     let hx = T.hx, hy = T.hy, hz = G ? G[2] : (1 - 2 * back) * (radius() + 0.36) * K0; if (real && !pilot && closed < 0.4 && near < T.q.r + 1.9 && last.v < 7) { const w = 0.62 * ease((T.q.r + 1.9 - near) / 1.4); hx += (g[0] - hx) * w; hy += (g[1] - hy) * w; } hy += Math.sin(T.t * 1.7) * K0 * 0.09;
+    if (real && !pilot && closed < 0.4 && last.v < 5) { T.wait += dt; const w = 1 - Math.exp(-dt * 2.2 * ease((T.wait - 0.9) / 1.4)); T.hx += (g[0] - T.hx) * w; T.hy += (g[1] - T.hy) * w; } else T.wait = Math.min(T.wait, 0.9);
     T.vx += ((hx - T.x) * 22 - T.vx * 6.2) * dt; T.vy += ((hy - T.y) * 22 - T.vy * 6.2) * dt; T.vz += ((hz - T.z) * 26 - T.vz * 7.4) * dt; T.x += T.vx * dt; T.y += T.vy * dt; T.z += T.vz * dt; T.yaw += T.spin * dt; const w = T.whirl; if (Math.abs(w[3]) > 0.05) { T.turn = after(about(w[0], w[1], w[2], w[3] * dt), T.turn); w[3] *= Math.exp(-dt * 2.6); } T.turn = between(T.turn, STILL, 1 - Math.exp(-dt * (Math.abs(w[3]) > 1 ? 0.2 : 2.2))); T.Q = floating();
     if (real && !pilot && T.t > 0.45 && wear.t > DRESSED * 0.6) {
       const free = closed < 0.3, v = last.v; if (free) T.open_ = time; if (stuck && closed < 0.25) stuck = false;
       if (!stuck && closed > 0.28 && near < T.q.r + 0.8 && v < 14 && time - (T.open_ ?? -9) < 0.7) grab();
-      else if (time - T.hitT > 0.35 && v > (closed > 0.5 ? 8 : 15) && near < T.q.r + (closed > 0.5 ? 0.75 : 0.35)) { stuck = closed > 0.5; blow(worn.vx, worn.vy); }
+      else if (time - T.hitT > 0.35 && v > (closed > 0.5 ? 8 : 15) && gap < (closed > 0.5 ? 1.0 : 0.9)) { stuck = closed > 0.5; blow(worn.vx, worn.vy); }
       else if (closed > 0.5 && near < T.q.r + 0.45 && v < 5) { T.touch += dt; if (T.touch > 0.3) { T.touch = 0; grab(); } } else T.touch = 0;
     }
   } else {
@@ -161,7 +165,7 @@ function jewel(dt) {
   if (Math.random() < dt * 14 && g.t < stay) { const a = rand(0, 6.3), r = g.size * rand(0.3, 0.75); part(g.sx + Math.cos(a) * r, g.sy + Math.sin(a) * r * 0.8, 0, 0, 0.45, 2.4 * U, 0xffffff, 0, 0, 0); if (Math.random() < 0.3) sfx.glint(Math.random()); }
   if (g.t > stay + fly) { const own = g.own; gem = null; if (own) { heere++; try { localStorage.setItem(KEY, heere); } catch {} bump = 2; sfx.ding(12); sfx.ding(7); round++; lamps = 0; soon(0.35, () => { wear.lamps = 0; sfx.lampOut(0.25); change(); }); } soon(1.1, () => !thing && bring()); }
 }
-const spot = () => [W / 2 - (12 + 7 * String(heere + 1).length) * U, 136 * U];
+const spot = () => [W / 2 - (12 + 7 * String(heere + 1).length) * U, 128 * U];
 function change() { recolour(wear.look + 1); try { localStorage.setItem(LOOK, wear.look); } catch {} paint(); }
 let button = null; const paint = () => button?.style.setProperty("--dot", "#" + COLOURS[wear.look].dye.paint.toString(16).padStart(6, "0"));
 
@@ -178,7 +182,7 @@ function scene(list, tint) {
 function panel(list) {
   const G = glove(), z = 0, y = 80 * U, s = 215 * U, C = COLOURS[wear.look], q = facing(0, 0); list.push({ m: G, part: "bar", x: W / 2, y, z, size: s, Q: STILL, dye: C.dye, far: true });
   for (let i = 0; i < 5; i++) { const on = i < wear.lamps, party = gem && gem.own ? 0.5 + 0.5 * Math.sin(time * 14 - i * 1.3) : 1; list.push({ m: G, part: "led", x: W / 2 + (i - 2) * 0.16 * s, y, z: 0.05 * s, size: s * 1.05, Q: STILL, dye: on ? C.dye : C.off, glow: { lamp: on ? C.shine * party : 0 }, far: true }); }
-  if (heere && M) { const [x, yy] = spot(); list.push({ m: M, part: "heera", x, y: yy, z: 0, size: 17 * U * (1 + 0.35 * Math.max(0, bump - 1)), Q: facing(time * 0.9, 0.55), far: true }); }
+  if (heere && M) { const [x, yy] = spot(); list.push({ m: G, part: "tag", x: W / 2, y: yy - 1 * U, z: -0.02 * s, size: s, Q: STILL, dye: C.dye, far: true }); list.push({ m: M, part: "heera", x, y: yy, z: 0, size: 17 * U * (1 + 0.35 * Math.max(0, bump - 1)), Q: facing(time * 0.9, 0.55), far: true }); }
 }
 export async function open() {
   alive = true; ready = false; layout(); time = 0; round = 0; line = []; thing = gem = flash = pilot = null; bits = []; later = []; lamps = 0; away = 9; dressed = false; shown = frozen = fist = bump = quake = 0; slow = 1; stuck = false; size1 = K0; back = view.facing === "user" ? 0 : 1; Object.assign(hold, { a: 0, shut: 0 }); let kept = 0; try { heere = +localStorage.getItem(KEY) || 0; kept = +localStorage.getItem(LOOK) || 0; } catch {}
@@ -196,8 +200,8 @@ export function frame(now, dt) {
   const shut = pose.on && !pilot && pose.closed > 0.5; if (shut !== wasShut) { wasShut = shut; if (wear.t > DRESSED && !thing?.held) sfx.servo(0.3, shut ? 1.15 : 0.85, 0.11); }
   drawSmoke(false); const list = [], hand = pose.on && shown > 0.02; if (hand) parts(list, shown < 0.98 ? { tint, alpha: shown } : { tint }); scene(list, tint); panel(list); models(list, now, { among: hand ? rubber(shown, l) : null }); if (hand) gleam(shown);
   if (thing?.hot > 0.05) { const [x, y] = scr([thing.x, thing.y, thing.z]); glow(x, y, size1 * (1.4 + thing.hot), 0xff7a1a, 0.5 * thing.hot); } if (gem?.size) glow(gem.sx, gem.sy, gem.size * 1.5, 0xdcecff, 0.35 * Math.min(1, gem.t * 2)); if (flash) { flash.t += dt; const a = 1 - flash.t / 0.4; if (a <= 0) flash = null; else glow(flash.x, flash.y, H * (0.35 + 0.5 * (1 - a)), 0xfff2d8, a * a * 1.2); }
-  for (let i = 0; i < wear.lamps; i++) glow(W / 2 + (i - 2) * 0.16 * 215 * U, 80 * U, 26 * U, COLOURS[wear.look].lamp, 0.45); drawSmoke(true); drawParts(); if (heere) { const [x, y] = spot(); number(heere, x + 21 * U + 7.5 * U * String(heere).length, y + 1 * U, 38 * U, 1, 0); }
+  for (let i = 0; i < wear.lamps; i++) glow(W / 2 + (i - 2) * 0.16 * 215 * U, 80 * U, 26 * U, COLOURS[wear.look].lamp, 0.45); drawSmoke(true); drawParts(); if (heere) { const [x, y] = spot(); number(heere, x + 20 * U + 6.5 * U * String(heere).length, y + 1 * U, 33 * U, 1, 0); }
   end(); quake = Math.max(0, quake - dt * 5); const q = quake * quake * 7 * U; canvas.style.transform = q > 0.2 ? `translate(${(Math.sin(time * 91) * q).toFixed(1)}px,${(Math.cos(time * 77) * q).toFixed(1)}px) scale(1.02)` : "";
 }
-export const test = { bring: (id) => bring(id), press: (p) => { thing.p = p; }, open: (v) => { thing.open = v; }, crush: () => crush(), lamps: (n) => { lamps = n; wear.lamps = n; }, dressed: () => { wear.t = 99; dressed = true; }, look: (n) => { wear.look = n; }, wear, hold, pose, thing: () => thing, still: (f) => (stuck = f), stand, now: () => ({ x: thing?.x, y: thing?.y }) };
+export const test = { last, bring: (id) => bring(id), press: (p) => { thing.p = p; }, open: (v) => { thing.open = v; }, crush: () => crush(), lamps: (n) => { lamps = n; wear.lamps = n; }, heere: (n) => { heere = n; }, dressed: () => { wear.t = 99; dressed = true; }, look: (n) => { wear.look = n; }, wear, hold, pose, thing: () => thing, still: (f) => (stuck = f), stand, now: () => ({ x: thing?.x, y: thing?.y }) };
 export const debug = () => ({ ready, loaded: !!M, on: worn.on, away: +away.toFixed(2), pilot: !!pilot, frozen: +frozen.toFixed(2), thing: thing && { id: thing.id, x: Math.round(thing.x), y: Math.round(thing.y), z: Math.round(thing.z), held: thing.held, p: +thing.p.toFixed(2), t: +thing.t.toFixed(2) }, near: +near.toFixed(2), closed: +pose.closed.toFixed(2), grip: pose.on && thing ? scr(place(...middle())).slice(0, 2).map(Math.round) : null, K: Math.round(pose.palm.K), lamps, lit: wear.lamps, heere, bits: bits.length, gem: !!gem, late: late(), glove: gloveDebug() });

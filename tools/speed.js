@@ -11,5 +11,8 @@ const { serve, launch, room } = require("./lib.js"), fs = require("fs"), path = 
   const self = new Map(), at = new Map(profile.nodes.map((n) => [n.id, n])); let all = 0; profile.samples.forEach((id, i) => { const d = (profile.timeDeltas[i] || 0) / 1000, c = at.get(id).callFrame, k = c.functionName + " " + c.url.split("/").pop() + ":" + (c.lineNumber + 1); if (/^\((idle|program)\)/.test(c.functionName)) { if (c.functionName === "(program)") self.set("(browser itself)", (self.get("(browser itself)") || 0) + d); return; } all += d; self.set(k, (self.get(k) || 0) + d); });
   const N = n1 - n0; console.log(`${go}, ${slow}x slower, level ${level}: ${(N / 4).toFixed(0)} frames a second, our code takes ${(all / N).toFixed(1)} ms of each frame`);
   for (const [k, v] of [...self].sort((x, y) => y[1] - x[1]).slice(0, 14)) console.log("  ", (v / N).toFixed(2), "ms ", k);
+  // the same with everything a function calls: where does the time really go?
+  const up = new Map(), whole = new Map(); profile.nodes.forEach((n) => n.children?.forEach((c) => up.set(c, n.id))); profile.samples.forEach((id, i) => { const d = (profile.timeDeltas[i] || 0) / 1000, seen = new Set(); for (let q = id; q; q = up.get(q)) { const c = at.get(q).callFrame, k = c.functionName + " " + c.url.split("/").pop() + ":" + (c.lineNumber + 1); if (c.functionName && /\/js\//.test(c.url) && !seen.has(k)) { seen.add(k); whole.set(k, (whole.get(k) || 0) + d); } } });
+  console.log("with what they call:"); for (const [k, v] of [...whole].sort((x, y) => y[1] - x[1]).slice(0, +(process.env.TREE || 16))) console.log("  ", (v / N).toFixed(2), "ms ", k);
   await b.close(); s.close();
 })().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

@@ -432,6 +432,37 @@ test("patthar: three hits break a robot and the next one comes, three lost round
   await thrown(app, "t.lives(1); t.play(0, 1)"); await app.until(() => window.shahzad.game.debug().lives === 0, null, "the last lamp stays on", 6000); await app.show(null); await app.until(() => window.shahzad.game.debug().phase === "over", null, "the game does not end", 6000); await app.wait(700); await app.shot("over"); d = await game(app); check(d.best === 2, "the record is lost: " + JSON.stringify(d));
   check(await app.page.evaluate(() => localStorage.getItem("shahzad.best.patthar")) === "2", "the record is not kept"); await app.until(() => { const e = window.shahzad.game.debug(); return e.lives === 3 && e.robot.n === 0 && e.beaten === 0; }, null, "no new game", 9000);
 });
+/** The hand waits open until the thing has come to it, and closes. */
+async function squeeze(app, x = 206, y = 560) {
+  await app.show("open", x, y); await app.until(() => { const d = window.shahzad.game.debug(); return d.thing && !d.thing.held && d.thing.t > 0.6 && d.near < 0.9 && d.glove.t > 2; }, null, "nothing comes to the open hand", 9000); const id = (await game(app)).thing.id;
+  await app.show("fist", x, y); await app.until(() => { const d = window.shahzad.game.debug(); return d.thing?.held || d.bits; }, null, "the fist takes nothing: " + id, 3000); return id;
+}
+test("robohaath: without a hand the robot's hand shows how, nothing counts, and a real hand gets the glove", "robohaath", async (app) => {
+  await app.until(() => window.shahzad.game.debug().pilot && window.shahzad.game.debug().thing?.held, null, "nobody shows how it goes", 20000); await app.wait(150); await app.shot("shown"); await app.until(() => window.shahzad.game.debug().bits > 0, null, "it crushes nothing", 6000); await app.shot("crushed"); let d = await game(app); check(!d.lamps && !d.lit, "the show counts: " + JSON.stringify(d));
+  await app.show("open", 206, 560); await app.until(() => { const e = window.shahzad.game.debug(); return !e.pilot && e.on && e.glove.t > 0.8 && e.glove.t < 2; }, null, "the real hand gets no glove"); await app.shot("dressing"); await app.until(() => window.shahzad.game.debug().glove.t > 2.4, null, "the glove is never complete"); await app.shot("dressed");
+});
+test("robohaath: five things are crushed, five lamps light, and the coal becomes a diamond", "robohaath", async (app) => {
+  await app.until(() => window.shahzad.game.debug().loaded, null, "the things did not load", 20000); const seen = [];
+  for (let i = 0; i < 5; i++) { const id = await squeeze(app); seen.push(id); await app.wait(110); await app.shot("held-" + id); await app.until((n) => window.shahzad.game.debug().lamps > n, i, "it does not break: " + id, 5000); if (i % 2) { await app.wait(60); await app.shot("burst-" + id); } await app.until((n) => window.shahzad.game.debug().lit > n, i, "its lamp stays dark"); }
+  check(new Set(seen).size === 5, "the same thing came twice: " + seen); check(await squeeze(app) === "koyla", "no coal after five things"); await app.wait(1300); await app.shot("glowing"); await app.until(() => window.shahzad.game.debug().gem, null, "no diamond", 6000); await app.wait(500); await app.shot("diamond"); await app.show("open", 206, 600);
+  await app.until(() => { const d = window.shahzad.game.debug(); return d.heere === 1 && !d.lamps && !d.lit && d.glove.look === 1; }, null, "the diamond is not counted, or the glove keeps its colour", 7000); await app.wait(900); await app.shot("new-colour"); check(await app.page.evaluate(() => localStorage.getItem("shahzad.heere") + localStorage.getItem("shahzad.robo.look")) === "11", "it is not kept");
+});
+test("robohaath: an open hand lets go and the cracks stay, a fist that the camera loses still finishes", "robohaath", async (app) => {
+  await app.until(() => window.shahzad.game.debug().loaded, null, "the things did not load", 20000); await thrown(app, "t.dressed(); t.bring('patthar')"); await squeeze(app); await app.until(() => window.shahzad.game.debug().thing.p > 0.3, null, "the fist does not press"); await app.show("open", 206, 560); await app.until(() => window.shahzad.game.debug().thing.held === 0, null, "it cannot be let go"); await app.wait(300); await app.shot("cracked");
+  let d = await game(app); check(d.thing.p > 0.3 && d.thing.p < 0.95 && !d.lamps, "the cracks are gone: " + JSON.stringify(d.thing)); await squeeze(app); await app.wait(100); await app.show(null); await app.until(() => window.shahzad.game.debug().lamps === 1, null, "the lost fist forgets what it holds", 3000); await app.wait(80); await app.shot("lost");
+});
+test("robohaath: a swing breaks things, hard ones after some blows, and coal never", "robohaath", async (app) => {
+  await app.until(() => window.shahzad.game.debug().loaded, null, "the things did not load", 20000);
+  for (const [id, blows] of [["tarbuj", 1], ["nariyal", 2], ["koyla", 0]]) {
+    const lamps = (await game(app)).lamps; await thrown(app, `t.dressed(); t.bring('${id}'); const T = t.thing(); T.hx = 206; T.hy = 330`); await app.show("fist", 50, 420); await app.wait(1500);
+    for (let i = 1; i <= Math.max(2, blows); i++) { const y = await app.page.evaluate(() => window.shahzad.game.debug().thing?.y || 330); await app.show("fist", i % 2 ? 40 : 372, y + 30); await app.wait(420); await app.glide(i % 2 ? 372 : 40, y + 30, 130); await app.wait(110); await app.shot(id + "-" + i); const d = await game(app); if (blows && i >= blows) { check(d.lamps === lamps + 1, `${id} is whole after ${i} blows: ` + JSON.stringify(d)); break; } check(d.thing?.id === id && !d.thing.held, `${id} is gone after ${i} blows: ` + JSON.stringify(d)); await app.wait(500); }
+    if (blows) await app.until((n) => window.shahzad.game.debug().lit > n, lamps, "its lamp stays dark"); else check((await game(app)).thing.p === 0, "a blow presses the coal");
+  }
+});
+test("robohaath: the button changes the colour, and it is kept", "robohaath", async (app) => {
+  await app.until(() => window.shahzad.game.debug().loaded, null, "the things did not load", 20000); await thrown(app, "t.dressed(); t.heere(12)"); await app.show("open", 206, 560); await app.wait(600); for (let i = 1; i <= 5; i++) { await app.page.click(".sets .round"); await app.wait(700); check((await game(app)).glove.look === i, "the colour is wrong: " + i); await app.shot("colour-" + i); }
+  check(await app.page.evaluate(() => localStorage.getItem("shahzad.robo.look")) === "5", "the colour is not kept");
+});
 const rail = (app, js) => app.until(`(() => { const d = window.shahzad.game.debug(); return ${js}; })()`, null, "never so: " + js, 14000);
 test("rail: without a hand a drawn one shows how to count, and a real hand takes over", "rail", async (app) => {
   await rail(app, "d.ready"); await rail(app, "d.pilot && d.up > 0 && d.ghost > 0.9"); await app.shot("shown"); await rail(app, "d.load[0] === 1"); await rail(app, "d.at === 1 && d.phase === 'ask' && d.pilot"); await app.show("fist", 206, 700); await rail(app, "!d.pilot && d.at === 1 && d.up === 0"); await app.wait(600); const d = await game(app); check(d.phase === "ask" && d.load[1] === 0, "the hand does not take over: " + JSON.stringify(d)); await app.shot("taken");

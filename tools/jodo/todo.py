@@ -63,7 +63,7 @@ def can():
                     for i in range(k): bm.faces.new((u[i],u[i+1],w_[i+1],w_[i])).material_index=ID[mat]
             patch(.300,.345,0,2*pi,'paint',.008,24)
             for i in range(8): a=i*pi/4; patch(.055,.265,a+.10,a+pi/4-.10,'paint',.008,3)
-            bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5); o=finish(bm,None,warp=bend_)[0]; me=o.data; c=V((0,0,0)); flip=[p.index for p in me.polygons if p.normal.dot(V((p.center.x,p.center.y,0)))<0]
+            bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5); o=finish(bm,None,warp=bend_)[0]; o['sticker']=True; me=o.data; c=V((0,0,0)); flip=[p.index for p in me.polygons if p.normal.dot(V((p.center.x,p.center.y,0)))<0]
             if len(flip)>len(me.polygons)/2: me.flip_normals()
             sharp(o,26)
         if step<2: tube([(-.13,.0,(H-.05)*(1-.50*s)),(.0,.02,(H-.03)*(1-.50*s)),(.18,.0,(H-.03)*(1-.50*s))],.035,'silver',6)
@@ -171,4 +171,4 @@ def ghadi():
 ALL=[can,tarbuj,gullak,nariyal,eent,barf,patthar,koyla,ghadi]
 if __name__=='__main__':
     only=sys.argv[1:]; [f() for f in ALL if not only or f.__name__ in only]
-    save('todo'+('_'+only[0] if only else ''),{**meta,'gems':{k:dict(v) for k,v in GEMS.items()},'grain':1},low=.42)
+    save('todo'+('_'+only[0] if only else ''),{**meta,'gems':{k:dict(v) for k,v in GEMS.items()},'grain':1},low=.42,lows={**{f'can{i}':1. for i in range(5)},'gullak':.9,**{f'gullak{i}':.62 for i in range(11)}})      # painted bands get ragged edges when corners are taken away
