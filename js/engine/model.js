@@ -112,7 +112,7 @@ export const lens = { fixed: 0, get far() { return this.fixed || stage.H * 1.5; 
 export function seen(x, y, z) { const D = lens.far, k = D / Math.max(D * 0.06, D - z), cx = stage.W / 2, cy = stage.H / 2; return [cx + (x - cx) * k, cy + (y - cy) * k, k]; }
 // the lamp's own axes: right, up, and away from it (columns of a matrix that turns the room into its view)
 const SUN = (() => { const L = [-0.449, 0.719, 0.53], n = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = n(L), r = n(x([0, 1, 0], l)), u = x(l, r); return new Float32Array([r[0], u[0], -l[0], r[1], u[1], -l[1], r[2], u[2], -l[2]]); })();
-const FLAT = [0, 0, 0, 0], mat = new Float32Array(9), A = new Float32Array(64), B = new Float32Array(64), linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+const FLAT = new Float32Array(4), CURVE = new Float32Array(4), curve = (b) => { if (!b) return FLAT; CURVE[0] = b[0]; CURVE[1] = b[1]; CURVE[2] = b[2]; CURVE[3] = b[3] || 0; return CURVE; }, mat = new Float32Array(9), A = new Float32Array(64), B = new Float32Array(64), linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 function dyed(dye, glow, clear) {
   NAMES.forEach((k, i) => { const [c, metal, rough, coat] = MATS[k], d = dye?.[k], q = d === undefined ? c : [linear((d >> 16) & 255), linear((d >> 8) & 255), linear(d & 255)]; A.set([q[0], q[1], q[2], metal], i * 4); B.set([rough, coat, glow?.[k] || 0, k === "glass" ? clear : 0], i * 4); });
 }
@@ -136,7 +136,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
     for (const q of at) { const w = q[3]; c[0] += q[0] * w; c[1] += q[1] * w; c[2] += q[2] * w; n += w; } c = c.map((v) => v / n); for (const q of at) r = Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) + q[3]); all = [...c, r * 1.02];
     gl.bindFramebuffer(gl.FRAMEBUFFER, L.f); gl.viewport(0, 0, L.n, L.n); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.useProgram(D_.p); gl.uniformMatrix3fv(D_.u.sun, false, SUN); gl.uniform4fv(D_.u.around_, all); let vao = null;
-    for (const t of solid) { if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(D_.u.half_, t.m.half); } gl.uniformMatrix3fv(D_.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(D_.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(D_.u.bend, t.bend || FLAT); const p = t.m.parts[t.part]; gl.drawElements(gl.TRIANGLES, p.solid[1], gl.UNSIGNED_SHORT, p.solid[0] * 2); }
+    for (const t of solid) { if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(D_.u.half_, t.m.half); } gl.uniformMatrix3fv(D_.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(D_.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(D_.u.bend, curve(t.bend)); const p = t.m.parts[t.part]; gl.drawElements(gl.TRIANGLES, p.solid[1], gl.UNSIGNED_SHORT, p.solid[0] * 2); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.BLEND);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, X1 - X0, Y1 - Y0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -147,7 +147,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   let vao = null, look = null; const set = (t) => {
     if (t.m.vao !== vao) { vao = t.m.vao; gl.bindVertexArray(vao); gl.uniform1f(P.u.half_, t.m.half); }
     if (t.glow || look !== (t.dye || 0)) { look = t.glow ? null : t.dye || 0; dyed(t.dye, t.glow, 0.32); gl.uniform4fv(P.u.A, A); gl.uniform4fv(P.u.B, B); }
-    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, t.bend || FLAT); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
+    gl.uniformMatrix3fv(P.u.Q, false, matrix(t.Q, mat)); gl.uniform4f(P.u.at, t.x, t.y, t.z, t.size); gl.uniform4fv(P.u.bend, curve(t.bend)); gl.uniform3fv(P.u.mid, t.m.parts[t.part].mid); gl.uniform1f(P.u.dark, dark && !t.far ? 0.92 : 0); const g = t.ghost; if (g) gl.uniform4f(P.u.ghost, g[0], g[1], g[2], g[3]); else gl.uniform4f(P.u.ghost, 0, 0, 0, 0); const c = t.tint; if (c) gl.uniform4f(P.u.tint, c[0], c[1], c[2], c[3]); else gl.uniform4f(P.u.tint, 0, 0, 0, 0); gl.uniform1f(P.u.al, t.alpha ?? 1);
   }, run = ([at, n]) => n && gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2);
   for (const t of things) if (!t.ghost) { set(t); run(t.m.parts[t.part].solid); }
   // glass lies over the rest and hides nothing behind it

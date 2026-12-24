@@ -21,11 +21,11 @@ export const FRUIT = {
   mirchi: { size: 84, gloss: [0.85, 0.16, 0], juice: 0xff2a12, give: 0, hot: true, long: true, shape: bar((t) => [-0.92 + 1.92 * t, 0, 0.27 * sin(t * P * 1.02) - 0.14 + 0.08 * sin(t * 7)], (t, c) => (0.175 * Math.min(1, t * 9 + 0.35) ** 0.6 * (1 - Math.max(0, (t - 0.35) / 0.65) ** 2.1) + 0.004) * (1 + 0.05 * cos(3 * c + t * 5))), parts: [stalk([[-0.86, 0, -0.11], [-0.95, 0, -0.125]], 0.165, "hara", 0.62), stalk([[-0.93, 0, -0.12], [-1.1, 0, -0.12], [-1.26, 0, 0.0]], 0.038, "hara", 0.9)] },
 };
 export const NAMES = Object.keys(FRUIT).filter((n) => !FRUIT[n].hot);
-/** Loads the pictures and builds all fruit. Returns { set, things } or null if the game was closed meanwhile. */
-export async function orchard(alive) {
+/** Loads the pictures and builds all fruit, or only some. Returns { set, things } or null if the game was closed meanwhile. */
+export async function orchard(alive, only = Object.keys(FRUIT)) {
   const s = await skins("khel/phal3d"); if (!alive()) { dropSkins(s); return null; }
   const shop = workshop(s.at, s.w, s.h), things = {};
-  for (const n in FRUIT) { const f = FRUIT[n]; things[n] = shop.add(f.shape, n, n + "_", { parts: f.parts, dish: f.dish }); }
+  for (const n of only) { const f = FRUIT[n]; things[n] = shop.add(f.shape, n, n + "_", { parts: f.parts, dish: f.dish }); }
   return { set: shop.done(s), things, skins: s };
 }
 export function fell(o) { if (o) { dropSkins(o.skins); dropSolids(o.set); } }

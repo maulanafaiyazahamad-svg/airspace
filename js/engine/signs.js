@@ -24,10 +24,10 @@ const five = [0, 0, 0, 0, 0], sub = (a, b, o) => { o[0] = a[0] - b[0]; o[1] = a[
 const along = (p, i, j, a, b, L) => { sub(p[b], p[a], A); sub(p[j], p[i], B); return dot(A, B) / (Math.hypot(...A) || 1) / L; };
 /** Is it stretched? Thumb, first, middle, ring and little finger. Above 0 yes, below 0 no, and the nearer to 0 the less sure: 1 is right three times out of four, 2 seven times out of eight. */
 export function fingers(p, w) {
-  w ||= p; let L = 0, M = 0; for (const k of KNUCKLE) { L += d2(p[0], p[k]) / 4; M += dist(w[0], w[k]) / 4; } L ||= 1; M ||= 1; const far = (k) => along(p, k, k + 3, 0, k, L), gap = (k) => (d2(p[k + 3], p[k + 7]) + d2(p[k + 2], p[k + 6])) / 2 / L;
+  const flat = !w; w ||= p; let L = 0, M = 0; for (const k of KNUCKLE) { L += d2(p[0], p[k]) / 4; M += dist(w[0], w[k]) / 4; } L ||= 1; M ||= 1; const far = (k) => along(p, k, k + 3, 0, k, L), gap = (k) => (d2(p[k + 3], p[k + 7]) + d2(p[k + 2], p[k + 6])) / 2 / L;
   five[0] = 2.8 * along(p, 5, 4, 17, 5, L) + 4.38 * along(w, 5, 4, 17, 5, M) + 3.78 * (dist(w[4], w[6]) / M) - 4.36;                           // how far out the tip is, and how far from the first finger
   five[1] = 6.53 * (dist(w[0], w[8]) / (dist(w[0], w[5]) || 1)) + 2.19 * gap(5) - 0.5 * (far(5) - far(9)) - 8.2;
-  sub(w[9], w[0], B); sub(w[10], w[9], C); const root = Math.acos(Math.max(-1, Math.min(1, dot(B, C) / (Math.hypot(...B) * Math.hypot(...C) || 1)))) * 57.3; five[2] = 2.98 * far(9) - 0.0742 * root + 0.95 * gap(5) + 1.75;
+  sub(w[9], w[0], B); sub(w[10], w[9], C); const root = flat ? Math.acos(Math.min(1, d2(p[9], p[10]) / L / 0.55)) * 57.3 : Math.acos(Math.max(-1, Math.min(1, dot(B, C) / (Math.hypot(...B) * Math.hypot(...C) || 1)))) * 57.3; five[2] = 2.98 * far(9) - 0.0742 * root + 0.95 * gap(5) + 1.75;
   five[3] = 2.82 * far(13) + 3.57 * along(w, 13, 16, 0, 13, M) - 2.24;
   sub(p[17], p[0], A); sub(p[20], p[17], B); const side = Math.abs(A[0] * B[1] - A[1] * B[0]) / (Math.hypot(A[0], A[1]) || 1) / L; five[4] = 6.85 * along(w, 17, 20, 0, 17, M) + 5.97 * ((d2(p[17], p[18]) + d2(p[18], p[19]) + d2(p[19], p[20])) / L) - 4.23 * side - 6.13;
   return five;

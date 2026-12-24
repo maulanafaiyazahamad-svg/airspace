@@ -130,3 +130,16 @@ export function smash(v = 1) { const t = T(); if (t < 0) return; boom(0.42 * v, 
 export function scrunch(v = 1) { const t = T(); if (t < 0) return; for (let i = 0; i < 16; i++) noise(t + rnd(0, 0.3), rnd(0.008, 0.035), "bandpass", rnd(1400, 6500), 1.1, 0.55 * v * rnd(0.3, 1), 0.001); thump(t + 0.05, 240, 120, 0.09, 0.3 * v); }
 /** a lamp breaks: thin glass and a short crackle */
 export function lampOut(v = 1) { const t = T(); if (t < 0) return; noise(t, 0.02, "highpass", 4200, 0, 0.7 * v, 0.0006); for (const f of [3100, 4700, 6100]) ping(t + rnd(0, 0.02), f * rnd(0.95, 1.05), rnd(0.06, 0.14), 0.045 * v); for (let i = 0; i < 4; i++) noise(t + 0.03 + i * rnd(0.018, 0.04), 0.012, "bandpass", rnd(1800, 3400), 2, 0.4 * v, 0.0008); }
+/** a steam engine breathes out once; f = how high */
+export function chuff(v = 1, f = 1) { const t = T(); if (t < 0) return; const n = noise(t, 0.17, "bandpass", 1150 * f, 0.6, 0.62 * v, 0.01); n.frequency.exponentialRampToValueAtTime(420 * f, t + 0.15); noise(t, 0.1, "lowpass", 260, 0, 0.7 * v, 0.008); }
+/** wheels over the gap between two rails */
+export function clack(v = 1) { const t = T(); if (t < 0) return; for (const [d, a] of [[0, 1], [0.082, 0.75]]) { thump(t + d, 360, 165, 0.045, 0.34 * v * a); noise(t + d, 0.012, "bandpass", 2100, 2, 0.4 * v * a, 0.0008); } }
+/** a steam whistle: three pipes and a lot of air */
+export function whistle(len = 0.45, v = 1) {
+  const t = T(); if (t < 0) return; const c = audio(), g = c.createGain(), wave = c.createOscillator(), deep = c.createGain(); wave.frequency.value = 7.5; deep.gain.value = 0.035; wave.connect(deep).connect(g.gain); wave.start(t); wave.stop(t + len + 0.2);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.05); g.gain.setValueAtTime(0.3 * v, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.14); g.connect(out());
+  for (const [f, a, kind] of [[698, 0.5, "triangle"], [880, 0.42, "triangle"], [1047, 0.34, "triangle"], [2094, 0.05, "sine"]]) { const o = c.createOscillator(), h = c.createGain(); o.type = kind; o.frequency.setValueAtTime(f * 0.84, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.075); o.frequency.setValueAtTime(f, t + len); o.frequency.exponentialRampToValueAtTime(f * 0.9, t + len + 0.14); h.gain.value = a; o.connect(h).connect(g); o.start(t); o.stop(t + len + 0.16); }
+  noise(t, len + 0.1, "bandpass", 2500, 0.8, 0.1 * v, 0.03);
+}
+/** the train stops: a little iron on iron, then the steam goes out */
+export function brakes(v = 1) { const t = T(); if (t < 0) return; for (const [f, a] of [[2380, 0.03], [3170, 0.018]]) { const c = audio(), o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f * 1.05, t); o.frequency.exponentialRampToValueAtTime(f * 0.9, t + 0.42); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * v, t + 0.06); g.gain.linearRampToValueAtTime(0.0001, t + 0.42); o.connect(g).connect(out()); o.start(t); o.stop(t + 0.44); } const n = noise(t + 0.4, 0.55, "highpass", 2300, 0, 0.3 * v, 0.03); n.frequency.exponentialRampToValueAtTime(4200, t + 0.9); }

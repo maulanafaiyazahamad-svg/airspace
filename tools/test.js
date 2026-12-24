@@ -31,6 +31,7 @@ const POSES = {
   v:     { pts: put(FIST, { 5: [-20,-90], 6: [-32,-133], 7: [-38,-162], 8: [-44,-190], 10: [10,-145], 11: [14,-178], 12: [17,-206] }), sign: "v", ext: [1, 1, 0, 0], open: 1.5 },
   rock:  { pts: put(FIST, some(OPEN, [5, 6, 7, 8, 17, 18, 19, 20])), sign: "rock", ext: [1, 0, 0, 1], open: 1.45 },
   three: { pts: put(FIST, some(OPEN, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])), sign: "three", ext: [1, 1, 1, 0], open: 1.7 },
+  four: { pts: put(FIST, some(OPEN, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])), sign: "open", ext: [1, 1, 1, 1], open: 1.9 },
   // finger and thumb apart, and touching. The app reads both at the point midway between the two tips.
   hover: { pts: put(OPEN, { 4: [-55,-125], 8: [-15,-125] }), sign: "other", ext: [0, 1, 1, 1], open: 1.6, pinch: 0.3 },
   pinch: { pts: put(OPEN, { 4: [-37,-125], 8: [-33,-125] }), sign: "other", ext: [0, 1, 1, 1], open: 1.6, pinch: 1, pinched: true },

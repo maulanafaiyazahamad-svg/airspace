@@ -24,4 +24,9 @@ PATANG|={"n"+str(i):(HI+HI2)[i-1] for i in range(5,51,5)}|{"n55":"पचपन",
 # Patthar kaagaz kainchi: the count (b.. is the same faster, made in pack.py), who beats whom, and what is said to the player
 PATTHAR=dict(a1="पत्थर",a2="काग़ज़",a3="कैंची!",b1="पत्थर",b2="काग़ज़",b3="कैंची!",t_pk="पत्थर ने कैंची तोड़ दी!",t_kk="कैंची ने काग़ज़ काट दिया!",t_kp="काग़ज़ ने पत्थर को ढक लिया!",same1="बराबर!",same2="फिर बराबर!",again="फिर से!",
 hello="चलो, शुरू करते हैं!",jeet1="तुम जीत गए!",jeet2="रोबोट हार गया!",new="नया रोबोट आ गया!",haar="रोबोट जीत गया!",phir="कोई बात नहीं, फिर से खेलो!",naya="नया रिकॉर्ड!",shab="शाबाश!",waah="वाह!",are="अरे!",haath="हाथ दिखाओ!")
-PACKS=dict(patthar=PATTHAR,patang=PATANG,jodo=JODO,naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)
+# Ginti Rail: what every wagon asks for ("mujhe teen santre chahiye!", a number at the beginning comes out blurred), the count while the fruit drops, and what helps. rail2 is only loaded for sums: "mujhe paanch chahiye!", "do aur teen, hue paanch!"
+GOODS=dict(seb=("सेब","सेब"),santra=("संतरा","संतरे"),aam=("आम","आम"),nimbu=("नींबू","नींबू"),tamatar=("टमाटर","टमाटर"),anar=("अनार","अनार"))
+RAIL={"n"+str(i+1):w for i,w in enumerate(HI[:10])}|{f"{g}{n}":f"मुझे {HI[n-1]} {w[n>1]} चाहिए!" for g,w in GOODS.items() for n in range(1,6)}
+RAIL|=dict(aayi="गाड़ी आ रही है!",agli="दूसरी गाड़ी आ रही है!",ek_aur="एक और!",aur="और चाहिए!",kam="एक कम करो!",zyada="ज़्यादा हो गए!",khol="उँगलियाँ खोल कर दिखाओ!",ungli="उँगलियों से दिखाओ!",haath="हाथ दिखाओ!",poori="गाड़ी भर गई!",chalo="चलो!",shab="शाबाश!",waah="वाह!",badhiya="बहुत बढ़िया!")
+RAIL2={f"q{n}":f"मुझे {HI[n-1]} चाहिए!" for n in range(2,11)}|{f"s{a}{b}":f"{HI[a-1]} और {HI[b-1]}, हुए {HI[a+b-1]}!" for a in range(1,6) for b in range(1,6)}
+PACKS=dict(rail=RAIL,rail2=RAIL2,patthar=PATTHAR,patang=PATANG,jodo=JODO,naam_abc=NAMES_ABC,naam_hindi=NAMES_HINDI,naam_ginti=NAMES_GINTI,cricket=CRICKET,ball=BALL,phal=PHAL,abc=ABC,hindi=HINDI,ginti=GINTI,gino=COUNT,wah=WAH)
