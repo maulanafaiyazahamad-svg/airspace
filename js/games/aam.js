@@ -1,6 +1,6 @@
 // Aam Todo: pull a mango off the branch and put it or throw it into the basket. The voice counts.
 // Shaking the branch brings mangoes down too, and the basket can be carried under them.
-import { stage, begin, end, room, draw, quad, glow, line, text, fingers, drop, pic, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, quad, glow, line, text, fingers, drop, pic, part as cut, openFingers } from "../engine/gl.js";
 import { ptr, holding, grip, hit, near } from "../engine/pointer.js";
 import { ui } from "../engine/ui.js";
 import { quality } from "../engine/quality.js";
@@ -245,7 +245,7 @@ function teach() {
 export async function open() {
   alive = true; time = calm = 0; count = 0; mangoes = []; leaves = []; bk = main = null; num = null; wonAt = -1; clearParts(); helped = false; try { helped = localStorage.getItem("shahzad.knows.take") === "1"; } catch {}
   loadVoice("gino"); loadVoice("wah"); if (!helped) loadDemo();
-  const s = await sheet("khel/aam"); if (!alive) { drop(s.all); return; }
+  openFingers(); const s = await sheet("khel/aam"); if (!alive) { drop(s.all); return; }
   S = s; S.stem = cut(S.all, S.at.daal[0] + 90, S.at.daal[1] + 128, 70, 14); layout(); sfx.rustle(1);
 }
 export function close() { alive = false; hush(); clearParts(); if (S) { drop(S.all); S = null; } dropDemo(); mangoes = []; bunches = []; spots = []; leaves = []; main = back = bk = held = shake = target = num = null; }

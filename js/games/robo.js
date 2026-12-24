@@ -188,7 +188,7 @@ export async function open() {
   alive = true; ready = false; layout(); time = 0; round = 0; line = []; thing = gem = flash = pilot = null; bits = []; later = []; lamps = 0; away = 9; dressed = false; shown = frozen = fist = bump = quake = 0; slow = 1; stuck = false; size1 = K0; back = view.facing === "user" ? 0 : 1; Object.assign(hold, { a: 0, shut: 0 }); let kept = 0; try { heere = +localStorage.getItem(KEY) || 0; kept = +localStorage.getItem(LOOK) || 0; } catch {}
   Object.assign(wear, { look: kept % COLOURS.length, old: kept % COLOURS.length, lamps: 0, power: 0, t: 0, turn: 9, grown: 0 }); openMirror(); openScore(); readySmoke(); loadVoice("wah").catch(() => {});
   const box = el("div.sets"); button = el("button.round.drop", { label: "Rang", html: "<i></i>", point: true, air: change }, box); paint();
-  net = await loadNet(); if (!alive) return; openOutline(net); await openGlove(net); if (!alive) return; ready = true; const m = await loadModel("todo"); if (!alive) return dropModel(m); M = m; soon(0.2, () => !thing && bring());
+  net = await loadNet(); if (!alive) return; openOutline(net); const [m] = await Promise.all([loadModel("todo"), openGlove(net)]); if (!alive) return dropModel(m); M = m; ready = true; soon(0.8, () => !thing && bring());
 }
 export function close() { alive = ready = false; closeMirror(); closeOutline(); closeNet(); if (M) dropModel(M); M = null; closeGlove(); closeScore(); clearParts(); clearSmoke(); dropSmoke(); hush(); clearHud(); button = null; thing = gem = null; bits = []; later = []; pose.on = false; canvas.style.transform = ""; }
 export const resize = layout;

@@ -4,7 +4,7 @@
 //
 // On the screen a model stands at x, y (pixels) and z (pixels towards the player); size = pixels per metre of the model.
 // Its own space: x right, y forward, z up. Q = how it is turned, a quaternion, see turn() and facing().
-import { program, HEAD, FULL, flush, forget, stage, canvas, draw, cameraPicture } from "./gl.js";
+import { program, HEAD, FULL, flush, forget, stage, canvas, draw, cameraPicture, warm, dummy } from "./gl.js";
 import { bytes } from "./assets.js";
 import { quality } from "./quality.js";
 
@@ -102,8 +102,16 @@ export async function loadModel(name) {
   const n = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))), gl = stage.gl, m = { ...head, name, parts: {}, vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer() };
   flush(); gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(raw, 4 + n, head.n * 12), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw, 4 + n + head.n * 12, head.i * 2), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, true, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.INT_2_10_10_10_REV, true, 12, 8); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 1, gl.SHORT, 12, 6);
-  gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; if (head.gems && !gems) gems = await import("./gems.js"); warmUp(); if (gems) lamps ||= gems.gemLight(FACES); if (m.grain) grainP ||= program(vertex(true), fragment(true)); return m;
+  gl.bindVertexArray(null); for (const p of head.parts) m.parts[p.name] = p; if (head.gems && !gems) gems = await import("./gems.js"); warmUp(); if (gems) lamps ||= gems.gemLight(FACES); if (m.grain) grainP ||= program(vertex(true), fragment(true)); rehearse(m); return m;
 }
+const tried = new Set(), CRUMB = { x: 1, y: 1, z: 0, size: 1e-3, Q: [0, 0, 0, 1] };
+/** Draws one part of every kind that the model has, far too small to be seen: so the programs are ready before the game begins. See warm(). */
+function rehearse(m) {
+  const things = [], all = Object.values(m.parts), kind = (k, p) => { const key = [k, !!m.grain, quality.level > 1].join(); if (!p || tried.has(key)) return; tried.add(key); things.push({ m, part: p.name, ...CRUMB }); };
+  kind("solid", all.find((p) => p.solid[1] && !m.gems?.[p.name])); kind("glass", all.find((p) => p.glass[1])); kind("gem", all.find((p) => m.gems?.[p.name])); if (things.length) warm(() => models(things, performance.now(), { alpha: 0 }));
+}
+/** The same for a program that draws among the parts, see models(). cull: does it only draw what looks at the viewer? */
+export function rehearseAmong(p, cull = false) { if (p.tried) return; p.tried = [true]; warm(() => models([], performance.now(), { alpha: 0, among: { box: [0, 0, 2, 2], draw() { if (cull) stage.gl.enable(stage.gl.CULL_FACE); dummy(p); } } })); }
 export function dropModel(m) { if (!m || !m.vao) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); m.vao = null; }
 function warmUp() { plainP ||= program(vertex(false), fragment(false)); P = plainP; D_ ||= program(SHADE, NONE); floorP ||= program(PLANE, FLOOR); discP ||= program(PLANE, DISC); none ||= stage.gl.createVertexArray(); most ||= stage.gl.getParameter(stage.gl.MAX_SAMPLES); sky ||= surroundings(); }
 

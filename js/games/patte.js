@@ -2,7 +2,7 @@
 // a golden flower on it; the front is light and shows a picture, a letter or a number. All cards of a picture are one draw call.
 // They are drawn by models() (engine/model.js), so they stand in the same space as the robot's hand and get its shadow.
 import { program, HEAD, FULL, stage, paint, flush, forget } from "../engine/gl.js";
-import { models, lens, seen } from "../engine/model.js";
+import { models, lens, seen, rehearseAmong } from "../engine/model.js";
 import { bitmap } from "../engine/assets.js";
 import { quality } from "../engine/quality.js";
 import { TALL } from "./yaad.js";
@@ -96,7 +96,7 @@ export async function openCards() {
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, s.v, gl.STATIC_DRAW); for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); }
   gl.bindBuffer(gl.ARRAY_BUFFER, each); gl.bufferData(gl.ARRAY_BUFFER, MOST * WORDS * 4, gl.DYNAMIC_DRAW); for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(2 + i); gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, WORDS * 4, i * 16); gl.vertexAttribDivisor(2 + i, 1); }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.ix, gl.STATIC_DRAW); gl.bindVertexArray(null);
-  P = { prog, vao, vb, ib, each, count: s.ix.length, mem: new Float32Array(MOST * WORDS), back: relief(), front: null, cells: [], size: [1, 1], lines: new Float32Array(LINES * 4), wides: new Float32Array(LINES * 2) }; forget();
+  P = { prog, vao, vb, ib, each, count: s.ix.length, mem: new Float32Array(MOST * WORDS), back: relief(), front: null, cells: [], size: [1, 1], lines: new Float32Array(LINES * 4), wides: new Float32Array(LINES * 2) }; forget(); rehearseAmong(prog, true);
 }
 export function closeCards() { if (!P) return; const gl = stage.gl; gl.deleteVertexArray(P.vao); for (const b of [P.vb, P.ib, P.each]) gl.deleteBuffer(b); gl.deleteTexture(P.back); if (P.front) gl.deleteTexture(P.front); gl.deleteProgram(P.prog.p); P = null; }
 function relief() {

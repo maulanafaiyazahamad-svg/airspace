@@ -1,7 +1,7 @@
 // Nails on the player's own fingers. A nail is a curved piece of a tube around the last bone of its finger, so it can be worked
 // out for every pixel which place of the nail is seen there: no net, no rough edges, right from every side. From the inside of
 // the hand only what sticks out beyond the fingertips is seen, from below. The looks are painted by tools/nakhun.
-import { stage, pic, program, HEAD, flush, forget, viewUniform, cameraPicture } from "../engine/gl.js";
+import { stage, pic, program, HEAD, flush, forget, viewUniform, cameraPicture, tryOut } from "../engine/gl.js";
 import { fit } from "../engine/outline.js";
 import { quality } from "../engine/quality.js";
 import { view } from "../core.js";
@@ -122,7 +122,7 @@ function fill(hand, look, grow, alpha, from = 0) {
 let covers = 0;
 let list = [], pair = [];                                   // looks that are on: the last one is painted over the one before
 /** The looks for these numbers, loaded. */
-export async function loadLook(i) { const art = await loadDesign(LOOKS[i].id); gpu(); return { ...LOOKS[i], art }; }        // the program is made here and not in the first picture with a hand
+export async function loadLook(i) { const art = await loadDesign(LOOKS[i].id); gpu(); tryOut(prog, { strip: true }); return { ...LOOKS[i], art }; }        // the program is made here and not in the first picture with a hand
 export function putOn(look) { if (list.length > 1) dropDesign(list[0].look.art); list = [...list.slice(-1), { look, t: 0 }]; }
 export function ageNails(dt) { step = dt; for (const q of list) q.t += dt; if (list.length > 1 && list[1].t > 1.5) { dropDesign(list[0].look.art); list = list.slice(1); } }
 export function closeNails() { for (const q of list) dropDesign(q.look.art); list = []; if (vao) { const gl = stage.gl; gl.deleteVertexArray(vao); gl.deleteBuffer(live); vao = null; } }

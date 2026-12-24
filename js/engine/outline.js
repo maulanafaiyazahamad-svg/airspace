@@ -39,7 +39,7 @@ const L = new Float32Array(ROWS * 4);
 function scan(t, sx, sy, ox, oy) {
   const gl = stage.gl; prog ||= program(FULL, HEAD + `uniform vec4 l[${ROWS}], cam; uniform sampler2D s; out vec4 o;
     void main(){ vec4 q=l[int(gl_FragCoord.y)]; vec2 p=q.xy+q.zw*(gl_FragCoord.x/${N / 2}.-1.), a=normalize(vec2(-q.w,q.z))*1.2, m=p*cam.xy+cam.zw; vec3 c=vec3(0.); for(int i=-2;i<=2;i++) c+=textureLod(s,(p+a*float(i))*cam.xy+cam.zw,0.).rgb; o=vec4(c*.2,m.x>.004&&m.x<.996&&m.y>.004&&m.y<.996?1.:0.); }`);
-  buf ||= surface(N, ROWS); if (!pbo) { pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, N * ROWS * 4, gl.STREAM_READ); bytes = new Uint8Array(N * ROWS * 4); }
+  buf ||= surface(N, ROWS); if (!pbo) { pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, N * ROWS * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); bytes = new Uint8Array(N * ROWS * 4); }
   into(buf); gl.disable(gl.BLEND); gl.useProgram(prog.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform4fv(prog.u.l, L); gl.uniform4f(prog.u.cam, sx, sy, ox, oy); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.BLEND);
 }
 function ask(P, now) {

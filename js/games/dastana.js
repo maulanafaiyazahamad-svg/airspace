@@ -2,7 +2,7 @@
 // width of that bone. Where the bones lie on the screen is measured (engine/outline.js), how far they lean towards the viewer comes from the length they
 // are seen with and from the tracker. So the parts follow the real fingers, also into a fist.
 import { stage, program, HEAD, glow } from "../engine/gl.js";
-import { loadModel, dropModel, closeModels, lens, rotate, about, seen } from "../engine/model.js";
+import { loadModel, dropModel, closeModels, lens, rotate, about, seen, rehearseAmong } from "../engine/model.js";
 import { fit, armWide } from "../engine/outline.js";
 import { view } from "../core.js";
 import { FING, nailOf, sub, cross, dot, unit, mix, clamp, ease } from "./nakhun.js";
@@ -12,7 +12,7 @@ let T = null, m = null, alive = false, inv = null, calm = 1;
 /** Where everything lies now. J: the joints in space [x, y down, z to the viewer]. palm: its axes to the thumb, to the fingers and out of the back of the hand. */
 export const pose = { on: false, J: Array.from({ length: 21 }, () => [0, 0, 0]), palm: { o: [0, 0, 0], A: [1, 0, 0], B: [0, 1, 0], N: [0, 0, 1], K: 1 }, arm: { o: [0, 0, 0], Y: [0, 1, 0], N: [0, 0, 1], X: [1, 0, 0], k: 1 }, fingers: FING.map(() => ({ lean: [0, 0, 0], Y: [[0, 1, 0], [0, 1, 0], [0, 1, 0]], Z: [[0, 0, 1], [0, 0, 1], [0, 0, 1]], len: [1, 1, 1], r: 1, bent: 0 })), closed: 0, front: 0, k: 1, wide: [1, 1, 1, 1, 1], armK: 1, armD: [0, 1], P: null };
 export async function openGlove(template) {
-  T = template; alive = true; pose.on = false; const q = await loadModel("dastana"); if (!alive) return dropModel(q); m = q;
+  T = template; alive = true; pose.on = false; const q = await loadModel("dastana"); if (!alive) return dropModel(q); m = q; rubberP ||= program(RVS, RFS); rehearseAmong(rubberP);
   // the palm's measure from five points: least squares, worked out once
   const D = ROOT.map((i) => [1, (T.p[i][0] - X0) / UNIT, (Y0 - T.p[i][1]) / UNIT]), S = [0, 1, 2].map((a) => [0, 1, 2].map((b) => D.reduce((s, d) => s + d[a] * d[b], 0))), c = [cross(S[1], S[2]), cross(S[2], S[0]), cross(S[0], S[1])], det = dot(S[0], c[0]);
   inv = [0, 1, 2].map((a) => D.map((d) => (c[0][a] * d[0] + c[1][a] * d[1] + c[2][a] * d[2]) / det));
@@ -144,7 +144,7 @@ export function rubber(alpha = 1, bright = Math.min(1, 0.1 + 0.9 * fit.lamp)) {
   if (pose.P && pose.front > 0) { const u = over ? 1 : Math.min(1, pose.fingers[0].bent), P = over ? pose.P : S, l = Math.hypot(pa.A[0], pa.A[1]) || 1, o = (p, t) => [p[0] + (pa.A[0] / l) * t * pa.K, p[1] - (pa.A[1] / l) * t * pa.K], z = over ? pa.o[2] + pa.B[2] * 2 : J[6][2]; if (u > 0.5) line(o(P[6], 0.3), o(P[5], 0.16), 31 * k * u, 31 * k * u, z, z); }
   const box = [Math.max(0, x0), Math.max(0, y0), Math.min(stage.W, x1), Math.min(stage.H, y1)], many = n; if (box[2] <= box[0] || box[3] <= box[1]) return null;
   return { box, draw(view, deep) {
-    const gl = stage.gl; rubberP ||= program(RVS, RFS); none ||= gl.createVertexArray(); const u = rubberP.u; gl.useProgram(rubberP.p); gl.bindVertexArray(none); gl.uniform4f(u.view, ...view); gl.uniform2f(u.deep, ...deep); gl.uniform1f(u.far, lens.far); gl.uniform4f(u.box, ...box); gl.uniform4fv(u.L, lines); gl.uniform4fv(u.R, wides); gl.uniform1i(u.many, many); gl.uniform1f(u.al, alpha); const b = unit([pa.B[0], -pa.B[1], 0]);
+    const gl = stage.gl; none ||= gl.createVertexArray(); const u = rubberP.u; gl.useProgram(rubberP.p); gl.bindVertexArray(none); gl.uniform4f(u.view, ...view); gl.uniform2f(u.deep, ...deep); gl.uniform1f(u.far, lens.far); gl.uniform4f(u.box, ...box); gl.uniform4fv(u.L, lines); gl.uniform4fv(u.R, wides); gl.uniform1i(u.many, many); gl.uniform1f(u.al, alpha); const b = unit([pa.B[0], -pa.B[1], 0]);
     gl.uniform4f(u.grown, b[0], b[1], wear.grown > 0.999 ? 1e6 : b[0] * pa.o[0] + b[1] * pa.o[1] + k * (-260 + 960 * wear.grown), 4 * k); gl.uniform2f(u.melt, 9 * k, 30 * k); gl.uniform1f(u.px, 1 / stage.S); gl.uniform1f(u.thick, 24 * k); gl.uniform1f(u.lamp, bright); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   } };
 }

@@ -1,6 +1,6 @@
 // Lines of light: letters, drawings and trails. A line is a smooth tube with a real edge, so it can
 // look like glass, neon, ribbon or paint. Finished drawings are kept on a layer and cost nothing more.
-import { stage, program, HEAD, viewUniform, flush, forget, DIM } from "./gl.js";
+import { stage, program, HEAD, viewUniform, flush, forget, DIM, tryOut } from "./gl.js";
 
 const K = 1.18;                                             // the tube's quads are a little wider than the tube
 let P = null;
@@ -146,13 +146,15 @@ export function growing(max = 640) {
 }
 export function dropMesh(m) { if (!m) return; const gl = stage.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vbo); }
 const rgb = (c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+/** Makes the program for lines ready. Call it while a game loads. */
+export function openInk() { P ||= program(VS, FS); tryOut(P, { strip: true }); }
 export const KINDS = { neon: 0, rainbow: 1, paint: 2, glitter: 3, chalk: 4 };
 /**
  * Draw a mesh. lit: how far along it shines (px); from: where the shine starts; x, y, k: move and scale it;
  * turn: [a, b, c, d], a rotation or mirror; lamp: [x, y, strength] of a light held near the glass; glowing: draw only its light (inside shine()).
  */
 export function drawMesh(m, { kind = "neon", c0 = 0x35d6ff, c1 = c0, lit = 1e9, from = -1e9, x = 0, y = 0, k = 1, a = 1, lamp = [0, 0, 0], glowing = false, t = stage.t / 1000, turn = null } = {}) {
-  if (!m || !m.n) return; const gl = stage.gl; P ||= program(VS, FS); flush();
+  if (!m || !m.n) return; const gl = stage.gl; openInk(); flush();
   gl.useProgram(P.p); viewUniform(P.u.view); gl.uniform4f(P.u.move, x, y, k, 0); if (turn) gl.uniform4f(P.u.turn, turn[0], turn[1], turn[2], turn[3]); else gl.uniform4f(P.u.turn, 1, 0, 0, 1); gl.uniform1f(P.u.R, m.R); gl.uniform1f(P.u.t, t % 1000); gl.uniform1f(P.u.a, glowing ? a * DIM : a); gl.uniform2f(P.u.lit, lit, from);
   gl.uniform1i(P.u.kind, KINDS[kind]); gl.uniform1i(P.u.glowing, glowing ? 1 : 0); gl.uniform3f(P.u.c0, ...rgb(c0)); gl.uniform3f(P.u.c1, ...rgb(c1)); gl.uniform3f(P.u.lamp, ...lamp);
   gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.n); gl.bindVertexArray(null); forget();

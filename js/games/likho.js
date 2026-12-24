@@ -1,8 +1,8 @@
 // Writing in the air. A letter hangs in the room as an empty glass tube. The finger runs along it and it
 // catches light, stroke by stroke, in the order children learn. A finished letter stays exactly where it
 // is until it is thrown away or wiped off; then the next one comes. Nothing here can go wrong or be lost.
-import { stage, begin, end, shine, glow, draw, pic, room, flush, fingers, drop } from "../engine/gl.js";
-import { mesh, drawMesh, dropMesh } from "../engine/ink.js";
+import { stage, begin, end, shine, glow, draw, pic, room, flush, fingers, drop, openShine, openFingers } from "../engine/gl.js";
+import { mesh, drawMesh, dropMesh, openInk } from "../engine/ink.js";
 import { ptr, holding, near } from "../engine/pointer.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
@@ -140,7 +140,7 @@ function away(vx, vy) { L.held = false; phase = "out"; t0 = time; const v = Math
 function jump(i) { hush(); carried = null; clearParts(); build(i); }
 function paintStrip() { if (!strip) return; [...strip.children].forEach((c, i) => { c.classList.toggle("on", i === at); c.classList.toggle("done", doneSet.has(i)); }); const c = strip.children[at]; if (c) strip.scrollTo({ left: c.offsetLeft - strip.clientWidth / 2 + c.offsetWidth / 2, behavior: "smooth" }); }
 export async function open(opt) {
-  alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); doneSet = new Set();
+  alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); openInk(); openShine(); openFingers(); doneSet = new Set();
   try { const d = localStorage.getItem("shahzad.likho." + setName); if (d) doneSet = new Set(d.split(",").map(Number)); } catch {}
   strip = el("div.strip"); set.items.forEach((it, i) => { const b = el("button.chip", { text: it.g, label: it.g }, strip); b.type = "button"; b.addEventListener("click", () => jump(i)); });
   nextBtn = el("button.round.next", { air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });

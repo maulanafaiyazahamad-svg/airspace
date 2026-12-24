@@ -5,8 +5,8 @@
 import { stage, begin, end } from "../engine/gl.js";
 import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
-import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs } from "./mehndi.js";
-import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing } from "./chudi.js";
+import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs, openHenna, openSkin } from "./mehndi.js";
+import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing, openBangles } from "./chudi.js";
 import { LOOKS, openNails, loadLook, putOn, ageNails, paintNails, closeNails, nails, nailTime, nailsOn } from "./nakhun.js";
 import { part, moveParts, drawParts, clearParts, DUST, RAG } from "../engine/parts.js";
 import { el } from "../engine/ui.js";
@@ -41,15 +41,15 @@ export async function open(opt) {
 export function close() { alive = false; ready = false; hurry(false); closeMirror(); closeOutline(); closeNet(); closeBangles(); closeNails(); R?.closeRings(); clearParts(); dropDemo(); designs.forEach((d) => d?.forEach(dropDesign)); designs = []; }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ at: Math.max(0, at), set: Math.max(0, set), nail: Math.max(0, nail), ring: Math.max(0, ring), whole: Math.max(0, whole) })); } catch {} };
 function show() { buttons.henna.classList.toggle("on", at >= 0); buttons.chudi.classList.toggle("on", set >= 0); buttons.nails.classList.toggle("on", nail >= 0); buttons.rings.classList.toggle("on", ring >= 0); buttons.whole.classList.toggle("on", at >= 0 && set >= 0 && nail >= 0 && ring >= 0); buttons.colour.hidden = at < 0; buttons.colour.style.setProperty("--dot", PAINTS[paint].dot); }
-async function bring(i) { if (designs[i]) return; const turn = ++busy, d = await Promise.all(HENNA[i].map(loadDesign)); if (!alive) return d.forEach(dropDesign); designs[i] = d; if (turn === busy) designs.forEach((q, j) => { if (j !== i && j !== at && q) { q.forEach(dropDesign); designs[j] = null; } }); }     // two designs at a time are enough for a small phone
+async function bring(i) { openHenna(); if (designs[i]) return; const turn = ++busy, d = await Promise.all(HENNA[i].map(loadDesign)); if (!alive) return d.forEach(dropDesign); designs[i] = d; if (turn === busy) designs.forEach((q, j) => { if (j !== i && j !== at && q) { q.forEach(dropDesign); designs[j] = null; } }); }     // two designs at a time are enough for a small phone
 async function nextHenna(i = (at + 1) % HENNA.length) { await bring(i); if (!alive || !designs[i]) return; at = i; state = fresh(); dusty = 0; keep(); if (ready) { sfx.soft(); show(); } }
 function nextPaint() { paint = (paint + 1) % PAINTS.length; state = fresh(); sfx.soft(); show(); }
-function nextSet(i = (set + 1) % SETS.length) { set = i; wear(i); keep(); if (ready) { sfx.soft(); show(); } }
+function nextSet(i = (set + 1) % SETS.length) { openBangles(); openSkin(); set = i; wear(i); keep(); if (ready) { sfx.soft(); show(); } }
 async function nextNails(i = (nail + 1) % LOOKS.length) { const turn = ++painting, q = await loadLook(i); if (!alive || turn !== painting) return dropDesign(q.art); nail = i; putOn(q); keep(); if (ready) { sfx.soft(); show(); } }
 async function nextRings(i, later = 0) { await bringRings(); if (!alive) return; i ??= (ring + 1) % R.SETS.length; ring = i; await R.wearRings(i, later); if (!alive) return; keep(); if (ready) { sfx.soft(); show(); } }
 /** Everything at once: the henna grows, the bangles come over the hand, then the rings, and at last the nails are painted. */
 async function nextWhole(i = (whole + 1) % WHOLE.length) {
-  const [h, c, b, n, g] = WHOLE[i], turn = ++dressing; hurry(); const [look] = await Promise.all([loadLook(n), bring(h), bringRings()]); if (!alive || turn !== dressing || !designs[h]) return dropDesign(look.art);
+  const [h, c, b, n, g] = WHOLE[i], turn = ++dressing; hurry(); const [look] = await Promise.all([loadLook(n), bring(h), bringRings()]); if (!alive || turn !== dressing || !designs[h]) return dropDesign(look.art); openBangles(); openSkin();
   whole = i; at = h; paint = c; state = fresh(); dusty = 0; set = b; nail = n; painting++; waited = 0; plan = [[0.3, (on) => on && wear(b)], [2.7, (on) => (on ? putOn(look) : dropDesign(look.art))]]; await nextRings(g, 1.3);
 }
 /** What was still to come comes now (or never). */

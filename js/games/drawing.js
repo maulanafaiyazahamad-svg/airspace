@@ -1,8 +1,8 @@
 // Drawing in the air. A pointing finger draws, an open hand rests. Pinching picks up one line, a fist picks up
 // the whole thing it belongs to: let go and it stays there, throw it and it flies off. Waving an open hand
 // wipes everything. Undo brings anything back. A rough heart, circle or star tidies itself up.
-import { stage, begin, end, room, shine, glow, draw, pic, into, lay, layLight, surface, dropSurface, chain, soften, shade, drop } from "../engine/gl.js";
-import { mesh, drawMesh, dropMesh, growing, even, bend, lengthOf } from "../engine/ink.js";
+import { stage, begin, end, room, shine, glow, draw, pic, into, lay, layLight, surface, dropSurface, chain, soften, shade, drop, openShine } from "../engine/gl.js";
+import { mesh, drawMesh, dropMesh, growing, even, bend, lengthOf, openInk } from "../engine/ink.js";
 import { ptr, near, sighted, tips } from "../engine/pointer.js";
 import { penLine } from "../engine/pen.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK, DUST } from "../engine/parts.js";
@@ -209,7 +209,7 @@ function restore() {
   try { const o = JSON.parse(localStorage.getItem(KEY()) || "null"); if (!o) return; const k = stage.W / o.w; for (const [kind, c0, c1, R, gid, s0, j, f] of o.d) { if (!BRUSH[kind]) continue; const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([(f[i] / 2) * k, (f[i + 1] / 2 - o.h / 2) * k + stage.H / 2]); if (pts.length < 2) continue; add({ id: nextId++, gid, kind, c0, c1, R: R * k, pts, s0, joinA: !!(j & 1), joinB: !!(j & 2), t: 0 }); nextId = Math.max(nextId, gid + 1); if (BRUSH[kind].stamps) want(kind); } } catch {}
 }
 export async function open(o) {
-  opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; cur = held = melting = null; flying = []; rub = false; ready = true; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts();
+  opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; cur = held = melting = null; flying = []; rub = false; ready = true; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts(); openInk(); openShine();
   if (sym && brush === "neon") colour = COLOURS[4]; buildTray(); restore(); paintTray();
 }
 export function close() {

@@ -1,7 +1,7 @@
 // Bangles: rings in space around the real arm. Their far side is drawn first, then the arm (paintSkin in mehndi.js), then their
 // near side. They slide along the arm with its slope and with every jerk, push each other, and jingle when they meet.
 // All lengths are in units of the template hand (the wrist is about 176 wide), so they fit a child's arm as well.
-import { stage, program, HEAD, flush, forget, viewUniform } from "../engine/gl.js";
+import { stage, program, HEAD, flush, forget, viewUniform, tryOut } from "../engine/gl.js";
 import { fit, armWide } from "../engine/outline.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
@@ -72,6 +72,8 @@ function pass(which, count, cast) {
 /* ---------- on the arm ---------- */
 let list = [], last = null, slope = 0, floor = 150, shook = 0, noise = 0;
 export const wearing = () => list.length;
+/** Makes the program ready while the game loads. */
+export function openBangles() { gpu(); tryOut(prog); }
 /** Puts on a set. The old ones slip off over the hand. */
 export function wear(n) {
   list = list.filter((b) => !b.off); let out = 0; for (const b of list.slice().sort((a, c) => a.p - c.p)) { b.off = 1 + out * 0.035; out++; } if (n < 0) return; const s = SETS[n % SETS.length]; let wait = list.length ? 0.35 : 0;

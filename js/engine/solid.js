@@ -5,7 +5,7 @@
 //
 // In a thing's own space x goes right, y away, z up, and its size is about 1 from the middle to the edge. A cut goes
 // through x = 0: part -1 is the half with x < 0, part 1 the other one.
-import { program, HEAD, flush, forget, viewUniform, stage } from "./gl.js";
+import { program, HEAD, flush, forget, viewUniform, stage, tryOut } from "./gl.js";
 import { bytes, json } from "./assets.js";
 import { quality } from "./quality.js";
 
@@ -83,7 +83,7 @@ export function workshop(at, W, H) {
     const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
     for (const [i, k, type, norm, o] of [[0, 3, gl.FLOAT, false, 0], [1, 4, gl.BYTE, true, 12], [2, 4, gl.BYTE, true, 16], [3, 2, gl.UNSIGNED_SHORT, true, 20]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, type, norm, 24, o); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW); gl.bindVertexArray(null);
-    return { vao, vb, ib, t: sheet.t, count: n };
+    P ||= program(VS, FS); light ||= studio(); for (const cull of [true, false]) tryOut(P, { cull }); return { vao, vb, ib, t: sheet.t, count: n };
   }
   return { add, done };
 }
@@ -111,7 +111,7 @@ export function dropSolids(m) { if (!m) return; const gl = stage.gl; gl.deleteVe
 let now = null; const LAMP = [2.1, 0.13];
 /** Between solids(set) and solidsEnd() only solid() may draw. */
 export function solids(set) {
-  const gl = stage.gl; flush(); P ||= program(VS, FS); light ||= studio(); now = set; gl.useProgram(P.p); gl.bindVertexArray(set.vao);
+  const gl = stage.gl; flush(); now = set; gl.useProgram(P.p); gl.bindVertexArray(set.vao);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, light); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, set.t); gl.uniform1i(P.u.s, 0); gl.uniform1i(P.u.l, 1); viewUniform(P.u.view); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW);
 }
 export function solidsEnd() { const gl = stage.gl; gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); now = null; forget(); }

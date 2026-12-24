@@ -3,7 +3,7 @@
 // hangs over its place, and once the number is right they drop in one after the other, counted aloud. When the train is full,
 // the rails curl up into a ring and it runs around the player's own hand.
 // Later a robot helps: its hand brings some of the fruit, the player adds the rest, and the wagon says 2 + 3 = 5.
-import { stage, begin, end, room, draw, drop, glow, cutOut, under, region, part as cut, paint } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, cutOut, under, region, part as cut, paint, openFingers } from "../engine/gl.js";
 import { models, loadModel, dropModel, closeModels, facing, about, after, rotate, seen } from "../engine/model.js";
 import { solids, solid, solidsEnd, turned, spin } from "../engine/solid.js";
 import { openCount, counting, count, shows, which } from "../engine/count.js";
@@ -248,7 +248,7 @@ export async function open() {
   alive = true; T = F = H = S = train = null; time = way = v = cam = off = curl = low = 0; phase = ""; t = 0; at = trains = 0; up = []; gone = []; pops = []; later = []; marks = []; hold = stuck = wrong = 0; spoken = 0; helped = pilot = false; here = 0; away = 0; ghost.a = me.a = crowd = 0; plans = null; arm.y = -1.6; arm.vy = 0; clearParts(); clearSmoke(); openCount(); layout(); me.x = W / 2; me.y = HH * 0.75;
   mode = "ginti"; stages = { ginti: 0, jod: 0 }; knows = false; try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (s.m === "jod") mode = "jod"; for (const k in stages) stages[k] = Math.max(0, (s.s?.[k] | 0) - 1); knows = !!s.k; } catch {}
   const box = el("div.sets"); buttons = {}; for (const [k, face] of [["ginti", "1"], ["jod", "+"]]) buttons[k] = el("button.round" + (k === mode ? ".on" : ""), { air: () => choose(k), text: face, label: k === "ginti" ? "Ginti" : "Jod", point: true }, box);
-  loadVoice("rail"); readySmoke(); openScore(); const side = view.facing === "user" ? "palm" : "back";
+  loadVoice("rail"); readySmoke(); openFingers({ cut: true }); openScore(); const side = view.facing === "user" ? "palm" : "back";
   const [m, f, s] = await Promise.all([loadModel("rail"), orchard(() => alive, Object.keys(GOODS)), sheet("hand/ginti_" + side).catch(() => null), mode === "jod" ? robot() : 0]); if (!alive) { dropModel(m); fell(f); if (s) drop(s.all); return; } T = m; F = f; S = s; if (S) S.tips = ENDS[side]; plates = enamel(); arrive();
 }
 // where the raised fingers of that hand end, as parts of its picture: first, middle, ring, little, thumb

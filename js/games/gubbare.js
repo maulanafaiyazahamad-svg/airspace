@@ -2,9 +2,9 @@
 // balloon and its letter flies up into the sign. A wrong one loses its air and whizzes off, that is all. Five right ones, and the
 // thing that goes with the letter comes by, hanging from balloons. For a number as many balloons come as it says.
 // The buttons below change between ABC, Hindi letters and numbers.
-import { stage, begin, end, room, draw, glow, shine, line, flush, forget, drop, region, paint, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, glow, shine, line, flush, forget, drop, region, paint, part as cut, openShine } from "../engine/gl.js";
 import { round, stalk, workshop, solids, solidsEnd, solid, dropSolids, spin } from "../engine/solid.js";
-import { mesh, drawMesh, dropMesh } from "../engine/ink.js";
+import { mesh, drawMesh, dropMesh, openInk } from "../engine/ink.js";
 import { ptr } from "../engine/pointer.js";
 import { part, burst, moveParts, drawParts, clearParts, SHRED, RAG, DUST } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
@@ -233,7 +233,7 @@ export async function open() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (PLAY[s.name]) name = s.name; places = s.places || {}; knows = !!s.knows; } catch {} items = PLAY[name].items;
   const box = el("div.sets"); buttons = {}; for (const k in PLAY) buttons[k] = el("button.round" + (k === name ? ".on" : ""), { air: () => choose(k), text: PLAY[k].face, label: PLAY[k].face }, box);
   const voices = Promise.all(PLAY[name].packs.map(loadVoice)); loadVoice("wah"); loadPoint(); want(items[(places[name] || 0) % items.length]); await Promise.all([loadGlyphs(), document.fonts.load('700 100px Baloo', "Aअ1")]); if (!alive) return;
-  pictures(); sheetOpen(); await Promise.race([voices, new Promise((r) => setTimeout(r, 1500))]); if (!alive) return; ask(places[name] || 0, 0.65); ready = true;
+  openInk(); openShine(); pictures(); sheetOpen(); await Promise.race([voices, new Promise((r) => setTimeout(r, 1500))]); if (!alive) return; ask(places[name] || 0, 0.65); ready = true;
 }
 export function close() {
   alive = ready = false; hush(); dropDemo(); clearParts(); if (sign) dropMesh(sign.m); sign = null; pics.forEach(drop); pics.clear(); drop(ring); if (plate) drop(plate.all); ring = plate = null; if (S) { stage.gl.deleteTexture(S.t); dropSolids(S.set); S = null; } all = []; flyers = []; buttons = {}; phase = "";

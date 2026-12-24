@@ -1,6 +1,6 @@
 // Jodo: the pieces of a car, a rocket or a helicopter float in the air. The hand takes them, near its place a piece snaps in.
 // When the last one sits, the thing comes to life (vahan.js) and then the pieces of the next one arrive.
-import { stage, begin, end, room, draw, glow, pic, fingers } from "../engine/gl.js";
+import { stage, begin, end, room, draw, glow, pic, fingers, openFingers } from "../engine/gl.js";
 import { loadModel, dropModel, closeModels, models, facing, about, after, between, rotate, seen, lens } from "../engine/model.js";
 import { ptr, holding, grip, near } from "../engine/pointer.js";
 import { quality } from "../engine/quality.js";
@@ -36,7 +36,7 @@ async function bring(id, tell = true) {
 }
 const upcoming = () => LINE[(LINE.indexOf(name) + 1) % LINE.length];
 export async function open() {
-  alive = true; time = 0; knows = !!saved().knows; layout(); clearParts(); readySmoke(); warm(); loadVoice("jodo"); loadVoice("wah"); if (!knows) loadDemo();
+  alive = true; time = 0; knows = !!saved().knows; layout(); clearParts(); readySmoke(); openFingers(); warm(); loadVoice("jodo"); loadVoice("wah"); if (!knows) loadDemo();
   const box = el("div.sets"); buttons = {}; for (const id of LINE) buttons[id] = el("button.round", { label: id, html: ICON[id], point: true, air: () => { if (id !== name || live) { sfx.soft(); bring(id); } } }, box);
   const first = saved().next; await bring(THINGS[first] ? first : LINE[0], false);
 }

@@ -20,8 +20,8 @@ export function program(vs, fs) {
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); p["s" + type] = s; }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("shader: " + gl.getShaderInfoLog(p["s" + gl.VERTEX_SHADER]) + gl.getShaderInfoLog(p["s" + gl.FRAGMENT_SHADER]) + gl.getProgramInfoLog(p));
-  const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a.replace("[0]", "")] = gl.getUniformLocation(p, a); }
-  return { p, u };
+  const u = {}, pics = []; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name: a, type: t } = gl.getActiveUniform(p, i), at = gl.getUniformLocation(p, a); u[a.replace("[0]", "")] = at; if (t === gl.SAMPLER_2D || t === gl.SAMPLER_CUBE || t === gl.SAMPLER_2D_SHADOW) pics.push(at); }
+  return { p, u, pics };
 }
 export { HEAD, FULL };
 
@@ -66,7 +66,7 @@ export function openStage() {
   white = region(paint(4, 4, (c) => { c.fillStyle = "#fff"; c.fillRect(0, 0, 4, 4); }));
   dot = region(paint(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 10; i++) { const x = i / 10; g.addColorStop(x, `rgba(255,255,255,${Math.pow(1 - x, 2.4)})`); } c.fillStyle = g; c.fillRect(0, 0, 64, 64); }));
   thread = region(paint(2, 32, (c) => { for (let i = 0; i < 32; i++) { const e = Math.max(0, Math.min(1, (Math.min(i, 31 - i) - 0.5) / 7)); c.fillStyle = `rgba(255,255,255,${e * e * (3 - 2 * e)})`; c.fillRect(0, i, 2, 1); } }));
-  quality.listeners.add(fit); addEventListener("resize", fit); fit();
+  quality.listeners.add(fit); addEventListener("resize", fit); fit(); warm(() => { const q = () => draw(white, -9, -9, 1, 1); q(); under(q); });
   return gl;
 }
 export const pic = { get white() { return white; }, get dot() { return dot; } };
@@ -190,8 +190,16 @@ export function end() { flush(); }
 export function viewUniform(loc) { const vw = target ? target.vw : W, vh = target ? target.vh : H, f = target ? 1 : -1; gl.uniform4f(loc, 2 / vw, (2 * f) / vh, -1, -f); }
 export function forget() { bound = null; tex = null; }
 /** A chip gets a program ready only when something is drawn with it for the first time. On a weak phone that stops the picture for up to a second, and always just when the hand comes up.
- *  So what is needed later is drawn once while a game loads: draw() draws as usual, and the next picture wipes it away. */
-export function warm(draw) { flush(); try { draw(); flush(); } catch (e) { console.warn(e); } into(null); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); forget(); }
+ *  So whatever a game needs later is drawn once while it loads, far too small to be seen: draw() draws as usual. tools/stutter.js finds what was forgotten. */
+export function warm(draw) { flush(); try { draw(); flush(); } catch (e) { console.warn(e); } into(null); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); forget(); }
+/** Draws nothing at all with a program, without knowing what it needs. */
+export function dummy(p, strip = false) { gl.useProgram(p.p); gl.bindVertexArray(noTex); p.pics.forEach((at, i) => gl.uniform1i(at, 8 + i)); gl.drawArrays(strip ? gl.TRIANGLE_STRIP : gl.TRIANGLES, 0, 3); p.pics.forEach((at) => gl.uniform1i(at, 0)); }
+/** warm() for one program that draws on the screen. cut: it takes away instead of adding (cutOut), cull: it only draws what looks at us (solid), strip: it draws strips. */
+export function tryOut(p, { cut = false, cull = false, strip = false } = {}) { const key = +cut + 2 * cull + 4 * strip; if ((p.tried ||= [])[key]) return; p.tried[key] = true; warm(() => { if (cut) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); if (cull) gl.enable(gl.CULL_FACE); dummy(p, strip); }); }
+/** For games that use fingers() or cutOut(). */
+export function openFingers({ cut = false } = {}) { if (quality.fingers) tryOut(camP, { cut, strip: true }); else if (cut) tryOut(hole(), { cut, strip: true }); }
+/** For games that use shine(). */
+export function openShine() { warm(() => shine(() => {}, 1)); }
 
 /* ---------- pictures to draw into ---------- */
 export function surface(w, h, vw = W, vh = H) {
@@ -260,15 +268,15 @@ export function fingers(bones, clip = null, soft = 5) {
   for (const b of bones) { gl.uniform4f(camP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(camP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   forget();
 }
+const hole = () => (holeP ||= program(HEAD + `uniform vec4 view, a; uniform vec3 r; out vec2 q; void main(){ vec2 d=a.zw-a.xy; d/=max(length(d),.001); float R=max(r.x,r.y)+r.z; vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); q=mix(a.xy-d*R,a.zw+d*R,k.x)+vec2(-d.y,d.x)*R*(k.y*2.-1.); gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`,
+  HEAD + `in vec2 q; uniform vec4 a; uniform vec3 r; uniform float al; out vec4 o; void main(){ vec2 p=q-a.xy, d=a.zw-a.xy; float h=clamp(dot(p,d)/max(dot(d,d),.001),0.,1.); o=vec4(0.,0.,0.,(1.-smoothstep(-r.z*.5,r.z*.5,length(p-d*h)-mix(r.x,r.y,h)))*al); }`));
 /** Takes the hand out of everything drawn so far, so that the camera's picture shows there: the hand is in front of it. What still belongs behind goes under(). Unlike fingers() it needs no light
  *  of the room worked out, and phones that are too weak to look at the colours take the bones alone: for them bones = whole(true).
  *  Best of all is cutHand() in edge.js, for games that show the camera a moment late. */
 export function cutOut(bones, soft = 5) {
   if (!bones.length || bones.a === 0) return; flush(); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
   if (quality.fingers && !bones.plain) fingers(bones, null, soft); else {
-    holeP ||= program(HEAD + `uniform vec4 view, a; uniform vec3 r; out vec2 q; void main(){ vec2 d=a.zw-a.xy; d/=max(length(d),.001); float R=max(r.x,r.y)+r.z; vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); q=mix(a.xy-d*R,a.zw+d*R,k.x)+vec2(-d.y,d.x)*R*(k.y*2.-1.); gl_Position=vec4(q*view.xy+view.zw,0.,1.); }`,
-      HEAD + `in vec2 q; uniform vec4 a; uniform vec3 r; uniform float al; out vec4 o; void main(){ vec2 p=q-a.xy, d=a.zw-a.xy; float h=clamp(dot(p,d)/max(dot(d,d),.001),0.,1.); o=vec4(0.,0.,0.,(1.-smoothstep(-r.z*.5,r.z*.5,length(p-d*h)-mix(r.x,r.y,h)))*al); }`);
-    gl.useProgram(holeP.p); gl.bindVertexArray(noTex); viewUniform(holeP.u.view); gl.uniform1f(holeP.u.al, bones.a ?? 1); for (const b of bones) { gl.uniform4f(holeP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(holeP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } forget();
+    hole(); gl.useProgram(holeP.p); gl.bindVertexArray(noTex); viewUniform(holeP.u.view); gl.uniform1f(holeP.u.al, bones.a ?? 1); for (const b of bones) { gl.uniform4f(holeP.u.a, b[0], b[1], b[2], b[3]); gl.uniform3f(holeP.u.r, b[4], b[5], soft); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } forget();
   }
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 }

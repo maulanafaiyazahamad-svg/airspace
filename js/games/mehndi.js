@@ -1,7 +1,7 @@
 // Henna on the player's own hand. The design is painted on a template hand (tools/mehndi). A net of small triangles follows
 // the 21 points of the real hand, so the design bends, turns and tilts with it. The henna only darkens the camera's own
 // skin, so the light and the folds of the hand stay. Fresh paste stands up from the skin and shines, dry paste falls off.
-import { stage, program, HEAD, forget, viewUniform, cameraPicture } from "../engine/gl.js";
+import { stage, program, HEAD, forget, viewUniform, cameraPicture, tryOut } from "../engine/gl.js";
 import { bytes, json } from "../engine/assets.js";
 import { skinTone } from "../engine/pointer.js";
 import { fit, armWide } from "../engine/outline.js";
@@ -104,10 +104,13 @@ export function place(x, y, o = [0, 0]) {
   const i = Math.floor((x - net.x0) / net.step), j = Math.floor((y - net.y0) / net.step), c = net.cells[i + "," + j]; if (!c) return null;
   const u = (x - net.x0) / net.step - i, w = (y - net.y0) / net.step - j, q = net.out, g = [(1 - u) * (1 - w), u * (1 - w), (1 - u) * w, u * w]; o[0] = o[1] = 0; for (let k = 0; k < 4; k++) { o[0] += g[k] * q[c[k] * 4]; o[1] += g[k] * q[c[k] * 4 + 1]; } return o;
 }
+/** Makes the programs ready while the game loads: for henna, and for the hand in front of bangles. */
+export function openHenna() { gpu(); tryOut(prog); }
+export function openSkin() { skinP ||= program(VS, SKIN); tryOut(skinP); }
 const upload = () => { gpu(); const gl = stage.gl; if (!net.fresh) return; gl.bindBuffer(gl.ARRAY_BUFFER, net.live); gl.bufferSubData(gl.ARRAY_BUFFER, 0, net.out); net.fresh = false; };
 /** Draws the hand and arm over what is behind them. */
 export function paintSkin(alpha = 1) {
-  const c = cameraPicture(); if (!c) return; upload(); const gl = stage.gl; skinP ||= program(VS, SKIN); const u = skinP.u; gl.useProgram(skinP.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform1f(u.al, alpha); gl.drawElements(gl.TRIANGLES, net.tri.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); forget();
+  const c = cameraPicture(); if (!c) return; upload(); openSkin(); const gl = stage.gl, u = skinP.u; gl.useProgram(skinP.p); gl.bindVertexArray(net.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform1f(u.al, alpha); gl.drawElements(gl.TRIANGLES, net.tri.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); forget();
 }
 let tilt = [0, 0];
 /** Paints the two designs (inside and back of the hand) on the skin. state = {drawn, dry, gone, deep}, each 0 to 1; paint = [r, g, b, kind] or null for real henna. */

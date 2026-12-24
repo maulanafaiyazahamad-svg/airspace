@@ -27,6 +27,7 @@ file.
     node tools/jodi/tune.mjs      how often do a small child, a grown-up and somebody with a very good memory win Jodi Milao on every level? Run it after every change in `LEVELS` of `yaad.js`
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
+    node tools/stutter.js abc 6 0    where does the picture stop for a moment while somebody plays? FIRST=1 lists every graphics program the chip had to get ready, and when
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
@@ -145,6 +146,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     and shadows. `fingers()` puts the real fingers in front of a thing
     that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it. `cutOut()` does the opposite: it takes the hand out of what is drawn, so that the
     camera shows there, and `under()` then puts the room behind it all. That one works on weak phones too and fits the light of any room, use it for a hand in front of things that aren't held (Ginti Rail).
+    **Nothing may be drawn with for the first time while somebody plays**: the chip needs up to a second for a new program on a weak phone. `loadModel()`, `workshop()`, `openOutline()`, `openEdge()` and `openOwn()` see to that by themselves. A game that uses lines,
+    `shine()`, `fingers()` or `cutOut()` calls `openInk()`, `openShine()` or `openFingers()` while it loads, and a program of its own gets `tryOut(p)` (or `rehearseAmong(p)` if it draws inside `models()`). `FIRST=1 node tools/stutter.js <id> 6 0` must list nothing after "opens".
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
     A skin may have holes: there the thing stays white whatever its dye, which is how letters get on balloons. `shape.uv` places the skin freely.
   - `model.js`: things made of many parts (`assets/jodo/*.bin`, made in `tools/jodo/`, a light version `_s.bin` for weak phones). `loadModel`, then `models(list)` draws all parts
@@ -237,7 +240,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
   side is read right (`FRONT=1`), so use that one, and don't tune the app to the other.
 - `cast` is a reserved word in shaders, like `sample`, `filter`, `input` and `common`. The app showed nothing at all, only the console said why.
 - Every jingle of the bangles was built from two dozen oscillators. On a slow phone that took a third of each picture. Sounds that come many
-  times a second go through `baked()` in `sfx.js`. After any new game run `tools/speed.js <id> 6 0`: our own code should stay under 10 ms.
+  times a second go through `baked()` in `sfx.js`. After any new game run `tools/speed.js <id> 6 0`: our own code should stay under 10 ms. Then `tools/stutter.js <id> 6 0`: no long picture after the game has opened.
 - The tracker's points on the thumb don't lie in its middle, but 5 to 9 units beside it, and `fit.pts` keeps that. What goes around a finger needs `middle()` in `nakhun.js`.
 - Slopes from `dFdx` of a picture come in blocks of 2×2 pixels: a jagged shine. Take the difference of two places of the picture.
 - A fingertip was searched for by how much the colour differs from the finger. Dark skin shades too much, fair skin has a bright rim. What counts is how far a colour is on the way
@@ -285,3 +288,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A finger seems to rest on every second picture, because the tracker is slow. Whether it rests is measured by how far it is ahead of a point that follows it slowly, not by its speed between two pictures (`players()` in `jodi.js`).
 - An open card at the edge of the screen was cut off: it comes nearer, and what is nearer is larger and moves outwards. Work out its place with the perspective, not from its place on the wall.
 - Chromium's camera from a file needs a whole path. One with `..` in it gives no picture at all, and the app says that the camera did not start.
+- On a slow phone the picture stood still for 0.4 to 0.9 seconds just when the hand came up for the first time, in nearly every game. A program is built when it is linked, but the chip gets it ready only when something is drawn with it. Whatever is needed later is
+  drawn once while the game loads, far too small to be seen (`warm()` in `gl.js`). The average speed never showed it, so look for single long pictures too (`tools/stutter.js`).
+- A buffer for reading (`PIXEL_PACK_BUFFER`) stayed bound after it was made. From then on every `readPixels` into an array fails without a word. Unbind it in the same line.
+- The dark places under the snake ring stayed on the finger while the snake crawled on. A shadow that belongs to something that moves gets its place from it, every time.
+- Rings stood on a closing fist for a moment, because two smoothings came one after the other and their delays add up. Decide with what was measured, and smooth only what is shown.
