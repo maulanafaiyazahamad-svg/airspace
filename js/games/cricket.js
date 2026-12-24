@@ -28,7 +28,7 @@ function layout() { W = stage.W; H = stage.H; U = Math.min(W / 412, H / 760); }
 // balls: so many are bowled. k: how fast and how clever, 0 to 1. big: large slow balls that all fly far
 /** The same number is always the same level: the runs for one, two and three stars are a share of what is possible. */
 function plan(n) {
-  const e = Math.min(1, (n - 1) / 28), big = n % 10 === 5, fast = n % 10 === 0, balls = big ? 6 : n < 4 ? 6 : n < 9 ? 8 : n < 20 ? 10 : 12, most = balls * 6, q = big ? [0.45, 0.66, 0.86] : [mix(0.17, 0.36, e), mix(0.33, 0.53, e), mix(0.47, 0.69, e)];
+  const e = Math.min(1, (n - 1) / 28), big = n % 10 === 5, fast = n % 10 === 0, balls = big ? 6 : n < 4 ? 6 : n < 9 ? 8 : n < 20 ? 10 : 12, most = balls * 6, q = big ? [0.28, 0.5, 0.72] : [mix(0.17, 0.36, e), mix(0.33, 0.53, e), mix(0.47, 0.69, e)];
   return { balls, big, k: big ? 0 : clamp(mix(0, 0.85, e) + (fast ? 0.18 : 0), 0, 1), marks: q.map((f) => Math.round(f * most)) };
 }
 const lv = levels("cricket", { name: "Cricket", begin: setUp });

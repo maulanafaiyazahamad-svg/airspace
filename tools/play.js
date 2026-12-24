@@ -1,0 +1,61 @@
+// Is a level too hard, too easy, or can't be won? A robot plays them, a child, a grown-up or somebody very good, much faster than in real life: the clock in the page is a made-up one and nothing is drawn.
+//   node tools/play.js <game> [levels: 1-12, or 14,17,20-22] [child|grown|good, or all: "child,grown"] [how often each: 3]        prints the stars of every try (0 = lost) and the seconds it took
+const fs = require("fs"), path = require("path"), { ROOT, serve, launch, room } = require("./lib.js"), [,, go = "phal", span = "1-12", who = "child,grown", times = "3"] = process.argv;
+const src = fs.readFileSync(path.join(ROOT, "tools/test.js"), "utf8"), kit = src.slice(src.indexOf("const OPEN ="), src.indexOf("/* ---------- running"));
+// react: seconds before they move. speed: pixels per second. miss: how far off they are, in pixels. late: how far off in time, in seconds
+const PEOPLE = { child: { react: 0.62, speed: 850, miss: 34, late: 0.09 }, grown: { react: 0.36, speed: 1500, miss: 18, late: 0.05 }, good: { react: 0.2, speed: 2400, miss: 8, late: 0.02 } };
+
+function bots() {
+  const wait = (s) => new Promise((k) => setTimeout(k, s * 1000)), G = () => window.shahzad.game, T = () => G().test, D = () => G().debug(), on = () => D().lv.state === "play", rnd = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1;
+  let hx = 206, hy = 600; const show = async (n, x = hx, y = hy) => { hx = x; hy = y; await window.__show(n, x, y); }, glide = async (x, y, s) => { hx = x; hy = y; await window.__glide(x, y, Math.max(30, s * 1000)); }, clampX = (x) => Math.max(10, Math.min(402, x));
+  window.__bots = {
+    async phal(p) {
+      await show("point", 60, 560); while (on()) {
+        const want = T().plan(D().lv.n).want.map((w) => w[0]), open = D().lv.goals, good = (f) => f[0] !== "mirchi" && f[2] > 90 && f[2] < 720 && (!want[0] || !want.some((n) => n === f[0]) ? !want[0] : open[want.indexOf(f[0])] > 0), d = D();
+        if (d.giant) { const [x, y] = d.giant, s = hx < x ? 1 : -1; await glide(clampX(x + s * 190), y + rnd() * 70, 380 / p.speed); await wait(p.react * 0.35); continue; }
+        const see = d.hover ? d.fruit : d.fruit.filter(good); if (!see.length) { await wait(0.05); continue; } const f = see.sort((a, b) => a[2] - b[2])[0]; await wait(p.react); const near = (l, q, r) => l.filter((o) => o[0] === q[0]).sort((a, b) => Math.hypot(a[1] - q[1], a[2] - q[2]) - Math.hypot(b[1] - q[1], b[2] - q[2])).find((o) => Math.hypot(o[1] - q[1], o[2] - q[2]) < r);
+        const a = near(D().fruit, f, 420); if (!a) continue; await wait(0.05); const b = near(D().fruit, a, 90); if (!b) continue; const far = Math.hypot(b[1] - hx, b[2] - hy) / p.speed, x = b[1] + ((b[1] - a[1]) / 0.05) * far + rnd() * p.miss * 1.6, y = Math.min(760, b[2] + ((b[2] - a[2]) / 0.05) * far * 0.8 + rnd() * p.miss * 1.6), l = Math.hypot(x - hx, y - hy) || 1;
+        await glide(clampX(x + ((x - hx) / l) * 110), y + ((y - hy) / l) * 110, (l + 110) / p.speed);
+      }
+    },
+    async aam(p) {
+      localStorage.setItem("shahzad.knows.take", "1"); await show("open", 206, 640); while (on()) {
+        const job = T().plan(D().lv.n), b = D().basket, all = T().all, bad = (m) => m.sour || (job.sour && m.ripe < 0.5);
+        if (job.rain) { const m = all.filter((q) => q.state === "free" && !bad(q) && !q.no && q.y < b[1] - 10 && q.y > 260).sort((x, y) => y.y - x.y)[0]; if (!m) { await wait(0.05); continue; } await wait(p.react * 0.4); const x = m.x + rnd() * p.miss; await glide(x, 640, Math.abs(x - hx) / p.speed); await wait(0.05); continue; }
+        const m = all.filter((q) => q.state === "tree" && q.grow >= 1 && !bad(q)).sort((x, y) => (y.gold ? 1 : 0) - (x.gold ? 1 : 0) || Math.abs(x.x - hx) - Math.abs(y.x - hx))[0]; if (!m) { await wait(0.1); continue; }
+        await wait(p.react * 0.6); await show("hover"); await glide(m.x, m.y, (Math.hypot(m.x - hx, m.y - hy) / p.speed) * 1.5 + 0.1); await show("hover", m.x + rnd() * p.miss * 0.5, m.y + rnd() * p.miss * 0.5); await wait(0.12); await show("pinch"); await wait(0.12); if (!D().held) { await show("hover"); await wait(0.2); continue; }
+        const q = D().basket, far = Math.hypot(q[0] - hx, q[1] - 90 - hy); await glide(q[0] + rnd() * p.miss, q[1] - 90, (far / p.speed) * 1.5 + 0.12); await wait(0.1); await show("hover"); await wait(0.16);
+      }
+    },
+    async ball(p) {
+      await show("open", 206, 800); while (on()) {
+        const l = T().balls.filter((o) => !o.leaving && !o.out && !o.low); if (!l.length) { await wait(0.03); continue; } if (D().waiting) { await wait(0.3); const o = T().balls[0]; if (!o || o.y < 120) continue; await glide(o.x, 720, 0.4); await glide(o.x, o.y + 60, 0.2); await glide(o.x, 740, 0.25); continue; }
+        const o = l.filter((q) => q.vy > -40).sort((a, b) => b.y - a.y)[0]; if (!o || o.y < 330) { await wait(0.03); continue; } await wait(p.react * 0.35); const x = o.x + o.vx * 0.12 + rnd() * p.miss * 1.5; await glide(clampX(x), Math.max(o.y + 150, 640), Math.min(0.5, Math.abs(x - hx) / p.speed + 0.03)); if (o.y > 430 && !o.low) { await glide(clampX(o.x + rnd() * p.miss), o.y + 40, 0.12); await glide(hx, 740, 0.16); }
+      }
+    },
+    async cricket(p) {
+      await show("fist", 345, 800); while (on()) { const b = D().ball; if (!b || b.hit != null || D().phase !== "come" || b.z > 3.25 + rnd() * p.late * 9) { await wait(0.016); continue; } const [x, y] = b.at, s = Math.max(0.13, 330 / p.speed + rnd() * 0.05); await glide(x - 106 + rnd() * p.miss * 1.3, y + 18 + rnd() * p.miss * 1.3, s); await wait(0.1); await glide(345, 800, 0.3); await wait(0.5); }
+    },
+  };
+  /** Draws nothing: the levels don't need it, and it takes most of the time. */
+  window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
+}
+
+(async () => {
+  const srv = await serve(), b = await launch(room()), list = span.split(",").flatMap((q) => { const [a, b = a] = q.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }), jobs = who.split(",").flatMap((w) => list.map((n) => [w, n])); const out = new Map();
+  await Promise.all([0, 1, 2].map(async () => {
+    const c = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 0.5, permissions: ["camera"] }), p = await c.newPage(); p.on("pageerror", (e) => console.log("ERROR in the app:", String(e.stack || e).split("\n").slice(0, 3).join(" | "))); await p.clock.install();
+    await p.addInitScript(() => { localStorage.setItem("shahzad.fixed", "0"); }); await p.addInitScript(eval(`(() => { ${kit}; return "(" + handDriver + ")(" + JSON.stringify(POSES) + "," + JSON.stringify(ANCHOR) + ")"; })()`)); await p.addInitScript(bots); await p.goto(srv.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go);
+    await p.waitForFunction(() => window.shahzad.game?.debug().lv?.state === "play" && !document.getElementById("bar").hidden, null, { timeout: 40000, polling: 100 }); await p.waitForTimeout(500); await p.evaluate(() => window.__blind()); await p.clock.pauseAt(Date.now() + 5000);
+    while (jobs.length) {
+      const [w, n] = jobs.shift(), got = []; for (let i = 0; i < +times; i++) {
+        await p.evaluate(([n, me, go]) => { const t = window.shahzad.game.test; t.lv.test.put(n, Array(n - 1).fill(3)); window.__bots[go](me); }, [n, PEOPLE[w], go]); let s = 0, d = null; const full = await p.evaluate(() => window.shahzad.game.debug().lv.seconds); while (s < 150) { await p.clock.runFor(1000); s++; d = await p.evaluate(() => window.shahzad.game.debug().lv); if (d.state !== "play") break; }
+        got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s`); await p.clock.runFor(400); void full;
+      }
+      out.set(w + n, got);
+    }
+    await c.close();
+  }));
+  for (const w of who.split(",")) { console.log(w); for (const n of list) { const g = out.get(w + n); console.log("  level", String(n).padStart(3), " stars", g.filter((_, i) => i % 2 === 0).join(" "), "  ", g.filter((_, i) => i % 2).join(" ")); } }
+  await b.close(); srv.close();
+})().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

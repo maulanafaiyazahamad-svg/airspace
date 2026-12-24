@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The things of the level system (js/engine/levels.js): star, empty star, badge, heart, lock and the round buttons.
-    ../blend/bin/python level.py <folder> [px 512] [samples 64] [names]      then level_pack.py puts them into assets/ui/
+    ../blend/bin/python level.py <folder> [px 512] [samples 64] [names]
+    ../blend/bin/python level.py --pack <folder>      cuts them out, makes them small and puts them into assets/level/
+kit.py wants a picture of a studio as light beside it (studio.hdr); Blender's own studio.exr from datafiles/studiolights/world works too.
 Everything is lit the same way (kit.py), so that it looks like one family."""
 import sys, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,6 +65,12 @@ def lamps(n):
 
 if __name__ == "__main__":
     import time
+    if sys.argv[1] == "--pack":
+        from PIL import Image
+        to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/level")
+        for n, w in {"star": 384, "star0": 384, "badge": 200, "badge0": 200, "lock": 120}.items():
+            m = Image.open(f"{sys.argv[2]}/{n}.png").convert("RGBA"); m = m.crop(m.getchannel("A").point(lambda v: 255 if v > 6 else 0).getbbox()); q = max(m.size); b = Image.new("RGBA", (q, q)); b.paste(m, ((q - m.width) // 2, (q - m.height) // 2)); b.resize((w, w), Image.LANCZOS).save(f"{to}/{n}.webp", quality=88, method=6)
+        sys.exit()
     out = sys.argv[1]; px = int(sys.argv[2]) if len(sys.argv) > 2 else 512; sm = int(sys.argv[3]) if len(sys.argv) > 3 else 64; os.makedirs(out, exist_ok=True)
     for n in sys.argv[4:] or O:
         t = time.time(); reset(); tilt = O[n](); frame(tilt=tilt, px=px, samples=sm, pad=1.04); lamps(n); sc = bpy.context.scene; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; shoot(f"{out}/{n}.png"); print("OK", n, round(time.time() - t, 1), flush=True)

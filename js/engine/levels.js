@@ -29,7 +29,7 @@ const SHAPES = { again: "M19.5 8.5A8 8 0 1 0 20 14M20 3.5v5h-5", next: "M8.5 5.2
 const NAMES = ["star", "star0", "badge", "badge0", "lock"];
 
 export function levels(id, o) {
-  let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null;
+  let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null, intro = null;
   let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null;
   const later = (s, f) => { const t = setTimeout(() => { timers = timers.filter((q) => q !== t); if (alive) f(); }, s * 1000); timers.push(t); return t; }, quiet = () => { timers.forEach(clearTimeout); timers = []; auto = null; };
   const pic = (name, cls = "") => `<img class="${cls}" src="${pics[name]}" alt="" draggable="false">`, again = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
@@ -41,7 +41,7 @@ export function levels(id, o) {
   }
   /** Between the buttons of the app, whichever of them are there. */
   function place() {
-    if (!top) return; const at = (q) => document.querySelector(q)?.getBoundingClientRect(), a = at("#back"), b = [at("#torch"), at("#flip")].filter((r) => r && r.width); top.style.left = Math.round((a?.right || 60) + 8) + "px"; top.style.right = Math.round(innerWidth - Math.min(innerWidth - 14, ...b.map((r) => r.left)) + 10) + "px"; y0 = bar.getBoundingClientRect().bottom + 38;
+    if (!top) return; const at = (q) => document.querySelector(q)?.getBoundingClientRect(), a = at("#back"), b = [at("#torch"), at("#flip")].filter((r) => r && r.width); top.style.left = Math.round((a?.right || 60) + 8) + "px"; top.style.right = Math.round(innerWidth - Math.min(innerWidth - 14, ...b.map((r) => r.left)) + 10) + "px"; const r = bar.getBoundingClientRect(); y0 = r.bottom + 38; top.classList.toggle("tight", r.width < 170);
   }
   function star(i, on, loud = true) {
     const e = marks[i]; e.classList.toggle("on", on); if (!loud) return; again(e, "hit"); if (!on) { sfx.starOut(); return; }
@@ -53,7 +53,7 @@ export function levels(id, o) {
   /* ---------- a level ---------- */
   function start(m) {
     quiet(); shut(); if (m !== n) fails = 0; n = clamp(m, 1, read(id).at); state = "play"; begun = beat = away = 0; runs = api.hold = false; wants = []; flying = []; lives = null; badge.lastChild.textContent = n; badge.classList.toggle("long", n > 99); setUp("none", null, 0, 0);
-    o.begin(n); const e = el("div.lv-intro" + (wants.length || lives ? ".more" : ""), { html: `<span>Level</span><b>${n}</b>` }); sfx.level(); later(SHOW + 0.35, () => e.remove());
+    intro?.remove(); o.begin(n); const e = intro = el("div.lv-intro" + (wants.length || lives ? ".more" : ""), { html: `<span>Level</span><b>${n}</b>` }); sfx.level(); later(SHOW + 0.35, () => e.remove());
   }
   function finish(won, stars, delay) {
     if (state !== "play") return; if (page) shut(); state = won ? "won" : "lost"; bar.classList.remove("hurry"); const s = won ? clamp(stars, 1, 3) : 0;

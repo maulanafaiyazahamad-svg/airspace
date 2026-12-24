@@ -22,16 +22,16 @@ let held = null, shake = null, target = null, count = 0, num = null, helped = fa
 
 /* ---------- the levels ---------- */
 // n: how many mangoes. sour: how many of them are green. gold: golden ones come. wind, slide: the tree moves, the basket moves. rain: they fall by themselves
-const FIRST = [{ n: 5 }, { n: 8 }, { n: 8, sour: 0.35 }, { n: 10, gold: true }, { n: 12, rain: 1.5 }, { n: 10, slide: 1 }, { n: 10, wind: 1, sour: 0.3 }, { n: 12, sour: 0.45, gold: true }, { n: 12, slide: 1, wind: 1 }, { n: 16, rain: 1.25, sour: 0.35, gold: true }];
+const FIRST = [{ n: 5 }, { n: 8 }, { n: 8, sour: 0.35 }, { n: 10, gold: true }, { n: 12, rain: 1.5 }, { n: 10, slide: 1 }, { n: 10, wind: 1, sour: 0.3 }, { n: 12, sour: 0.45, gold: true }, { n: 12, slide: 1, wind: 1 }, { n: 14, rain: 1.2, sour: 0.3, gold: true }];
 /** The same number is always the same level. */
 function plan(n) {
-  let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1000) / 1000; l = n % 5 === 0 ? { n: Math.round(16 + 12 * k), rain: 1.25 - 0.45 * k, sour: 0.35 + 0.15 * k, gold: true } : { n: Math.round(11 + 8 * k), sour: d(1) < 0.65 ? 0.3 + 0.2 * k : 0, gold: d(2) < 0.5, wind: d(3) < 0.5 ? 1 : 0, slide: d(4) < 0.5 ? 1 : 0 }; }
-  return { sour: 0, gold: false, wind: 0, slide: 0, rain: 0, ...l, seconds: Math.round(l.rain ? 14 + l.n * (l.rain + 1.4) : (n < 3 ? 30 : 24 - 6 * k) + l.n * (5.2 - 1.3 * k)) };
+  let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1000) / 1000; l = n % 5 === 0 ? { n: Math.round(15 + 7 * k), rain: 1.2 - 0.45 * k, sour: 0.3, gold: true } : { n: Math.round(11 + 8 * k), sour: d(1) < 0.65 ? 0.3 + 0.2 * k : 0, gold: d(2) < 0.5, wind: d(3) < 0.5 ? 1 : 0, slide: d(4) < 0.5 ? 1 : 0 }; }
+  return { sour: 0, gold: false, wind: 0, slide: 0, rain: 0, ...l, seconds: Math.round(l.rain ? (3.3 * l.n * l.rain) / (1 - (l.sour || 0)) : (n < 3 ? 30 : 24 - 6 * k) + l.n * (5.2 - 1.3 * k) * (1 + (l.wind ? 0.12 : 0) + (l.slide ? 0.1 : 0) + (l.sour ? 0.1 : 0))) };
 }
 const lv = levels("aam", { name: "Aam Todo", quiet: true, begin: setUp, all: () => { bk.mode = "full"; bk.t = 0; bk.held = false; wonAt = -1; lv.win(1.9); }, over: () => { sfx.creak(0.8, 0.7); lv.lose(0.8); } });
 function setUp(n) {
   job = plan(n); count = 0; num = null; gust = falls = 0; gustT = rand(3, 5); nextFall = 1.2; mangoes = mangoes.filter((m) => m.state === "tree" || m === held); if (bk.items.length || bk.mode !== "stay") { bk.items = []; bk.mode = "come"; bk.t = 0; bk.x = -bk.w; bk.y = bk.rest; bk.held = false; }
-  for (const m of mangoes) m.sour = m.gold = false; if (job.sour) { const on = mangoes.filter((m) => m.state === "tree" && m !== held); on.forEach((m, i) => { if (i % 3 === n % 3) { m.sour = true; m.ripe = 0; } }); }
+  for (const m of mangoes) m.sour = m.gold = false; if (job.sour) { const on = mangoes.filter((m) => m.state === "tree" && m !== held); on.forEach((m, i) => { if (i % 3 === n % 3) { m.sour = true; m.ripe = 0; m.sourT = rand(5, 10); } }); }
   lv.time(job.seconds); lv.goals([{ n: job.n, icon: (x, y, s) => draw(S.aam1, x, y, s * 0.78, (s * 0.78 * S.aam1.h) / S.aam1.w, 0.14) }]);
 }
 
@@ -66,7 +66,7 @@ function layout() {
 }
 function grow(p, size = 0) {
   const w = 76 * U; p.m = { spot: p, state: "tree", w, h: (w * S.aam1.h) / S.aam1.w, kind: Math.random() < 0.6 ? 1 : 2, grow: size, ripe: size, ripeT: rand(2.5, 5), th: 0, om: size ? rand(0.5, 1.1) : 0, r: p.L, vr: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vrot: 0, ph: rand(0, 6), k: 1, age: 0, sour: false, gold: false, shiver: 0 }; mangoes.push(p.m);
-  const m = p.m; if (!job || size) return; m.gold = job.gold && Math.random() < 0.12 && !mangoes.some((q) => q.gold); m.sour = !m.gold && Math.random() < job.sour; if (!job.sour) m.ripeT = 0.9; if (m.gold || job.rain) m.ripeT = 0.35;
+  const m = p.m; if (!job || size) return; m.gold = job.gold && Math.random() < 0.12 && !mangoes.some((q) => q.gold); m.sour = !m.gold && Math.random() < job.sour && mangoes.filter((q) => q.sour && q.state === "tree").length < Math.min(3, spots.length * 0.45); m.sourT = rand(5, 10); if (!job.sour) m.ripeT = 0.9; if (m.gold || job.rain) m.ripeT = 0.35;
 }
 /** Leaves near x, y get a push. */
 function stir(x, y, v, far = 150) { for (const l of bunches) { const [px, py] = at(l.b, l.s, l.v), d = Math.hypot(px - x, py + l.w * 0.4 - y); if (d < far * U) l.om += rand(-1, 1) * v * (1 - d / (far * U)) * 5; } }
@@ -118,7 +118,8 @@ function into(m) {
 function moveMangoes(dt) {
   for (let i = mangoes.length - 1; i >= 0; i--) {
     const m = mangoes[i]; m.age += dt;
-    if (m.grow < 1) m.grow = Math.min(1, m.grow + dt / 1.3); else if (m.ripe < 1 && m.state === "tree" && !m.sour) m.ripe = Math.min(1, m.ripe + dt / m.ripeT);
+    if (m.grow < 1) m.grow = Math.min(1, m.grow + dt / 1.3); else if (m.sour && m.state === "tree") { if (!job.rain && lv.ready && (m.sourT -= dt) <= 0) { m.sour = false; m.ripeT = 1.6; } }       // green ones get ripe too, or the tree would be full of them
+    else if (m.ripe < 1 && m.state === "tree") m.ripe = Math.min(1, m.ripe + dt / m.ripeT);
     if (m === held) {
       const f = Math.exp(-dt * 11), px = m.x; m.ox *= f; m.oy *= f; grip(m.h, G2); m.x = G2[0] + m.ox; m.y = G2[1] + m.oy;
       if (m.spot) {

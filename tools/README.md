@@ -11,6 +11,7 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 | `look.js` | one picture of the app after running a line of code in it, handy while designing |
 | `film.js` | a row of pictures of a game in motion, with a clock turned by hand: for throwing, cutting, anything that moves |
 | `speed.js` | how much of a frame the app needs on a phone that is several times slower, and which part of the code takes it |
+| `play.js` | plays the levels of a game by itself as a child, a grown-up or somebody very good, with a made-up clock and without drawing, and prints the stars. The players are at the top of the file (how fast they react and move, how far off they are) |
 | `stutter.js` | plays a game on a slowed-down computer and lists every picture that took too long, in the words of the hand script ("the hand comes +300"). `FIRST=1` lists what the chip had to get ready and how long that took, `APP=<another checkout>` measures an older version |
 | `listen.js` | draws sounds as pitch over time and prints how loud they get and when they are over |
 | `tiles.js`, `brushes.js` | make the pictures of the home screen and of the brushes |

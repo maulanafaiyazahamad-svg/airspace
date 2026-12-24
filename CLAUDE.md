@@ -26,6 +26,7 @@ file.
     node tools/touch.js film.mjpeg 40 [front] [pictures]    does the card that a real tracked finger rests on turn over, and how soon? (Jodi Milao, films from tools/art/mkjodi.py)
     node tools/jodi/tune.mjs      how often do a small child, a grown-up and somebody with a very good memory win Jodi Milao on every level? Run it after every change in `LEVELS` of `yaad.js`
     node tools/model.js out.png rail "<list of things>"      one picture of a model made of parts, from any side, without a game
+    node tools/play.js phal 1-10 child,grown 1    is a level too hard or too easy? A robot plays it like a child or a grown-up, much faster than real time, and says how many stars it got. Run it after every change in a game's `plan()`
     node tools/speed.js abc 6 0   frame time on a phone 6 times slower than this machine, at quality level 0. TREE=30 shows where it goes
     node tools/stutter.js abc 6 0    where does the picture stop for a moment while somebody plays? FIRST=1 lists every graphics program the chip had to get ready, and when
     node tools/listen.js out.png "sfx.launch();;sfx.pop()"      draws sounds, because nobody can hear them here: how loud, how high, when over
@@ -104,12 +105,14 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | the finished car / helicopter | drives / flies after the finger. Without a hand it goes its own way and leaves, then the next thing comes |
 | | the finished rocket | counts down and takes off, its capsule comes back on a parachute and can be caught with the hand |
 | | the buttons car, rocket, helicopter | bring that one. Every time it is finished it gets another colour |
-| Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud, ten fill the basket |
+| All games with levels | the blue number at the top, a tap or a finger held on it | the map with all levels. After a level the next one begins by itself after 5 seconds, a finger on one of the buttons stops that |
+| Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud. So many are asked for in so much time. Green ones jump out of the basket again and cost 3 seconds, a golden one counts three |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
-| Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. Its juice fills the glass, a full glass is drunk and the next round is faster. A chilli costs juice. Missed fruit costs nothing |
-| Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every ten brings another ball, the balloon bursts at ten, after the last kind two fly at once. A ball that falls hops up again by itself |
-| Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out, three wickets end the innings and the next one starts by itself. The ball waits while no hand is seen. The palm holds the bat in front, a hand seen from behind covers the handle |
+| | the hand moved sideways (every fifth level) | the mangoes fall by themselves and the basket follows the hand |
+| Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. What the level asks for counts, everything gives juice for the glass, which is drunk when the level is won. A chilli costs 4 seconds, three with one swing and a golden apple give some back. Missed fruit costs nothing. Every fifth level a giant one that takes many cuts, others rain from above |
+| Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every level has its own ball, or two or three at once. A gold star in the air counts three when a ball hits it. A ball that falls hops up again by itself, the third fall ends the level |
+| Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out. A level is so many runs from so many balls with three wickets, both stand on the big screen. The ball waits while no hand is seen. The palm holds the bat in front, a hand seen from behind covers the handle |
 | Patang | the hand holds the string, any hand shape | the kite follows it, only higher up. A tug makes it leap |
 | | the string across another one, moving fast | cuts it. A resting string takes long. The cut kite sails down |
 | | any touch on a falling kite | catches it, one more point. A gold one counts three for the cut and five for the catch |
@@ -192,6 +195,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   - `signs.js`: which fingers are stretched out (`straight`), for signs and for counting. The tracker's points in space are wrong about fingers it can't see, those in the picture about
     hands that lean over, so both have to agree. Try changes on `tools/fingers.js` and `tools/signs.js`.
   - `count.js`: how many fingers are up (`count.n`, `shows(n)` is 2 when it is sure, 1 when it may be, `which(n)` which fingers). A fist is never a number, only the absence of one.
+  - `levels.js` with `progress.js` and `css/levels.css`: **levels, the same in every game** (since v45, the owner asked for them: without levels it did not feel like a game). The number and a bar with three stars at the top, a big number at the start with what is asked for, gold stars
+    at the end, the next level by itself, a map. A game makes `levels(id, { name, begin(n) {} })`, calls `lv.open()` when it has loaded, `lv.frame(dt)` last in every picture and `lv.close()`. The bar is time that runs out (`lv.time(s)`, it waits without a hand and while `lv.hold`), or fills with points
+    (`lv.earn([a, b, c])`, `lv.add(1)`), or loses stars by mistakes (`lv.keep()`, `lv.slip()`). `lv.goals()` what is still to be done, `lv.lives()` how many mistakes are left. The first thing may come when `lv.ready`; `lv.paused` means the map is open: give the game a `dt` of 0.
+    Ten levels are made by hand (`FIRST`), after them `plan(n)` works them out: the same number is always the same level. The function for `begin` is called `setUp`, because `begin` belongs to `gl.js`. Which level somebody has reached lies in localStorage (`shahzad.lv.<id>`) and shows on the home screen.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
   - `quality.js`: five levels. It guesses from the phone and follows the real frame times. While somebody plays it only goes down, never up, because the change can be seen. What fits is remembered for every game. `shahzad.fixed` in localStorage pins one level (tools and tests).
   - `demo.js` the hand that shows once what to do, `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
