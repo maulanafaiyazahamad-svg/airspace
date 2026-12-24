@@ -154,7 +154,8 @@ function dyed(dye, glow, clear) {
  *              heat: [r, g, b, a] = light that comes through the grain, for coal and the like (only models with "grain" in their file)
  *  floor = { x, y, z, u, v, a }: the shadow on the ground around that point, u and v = its two directions (how far it reaches, y up).
  *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
- *  among = { box: [x0, y0, x1, y1], draw(view, deep) }: something else that is drawn between the parts. Its shader gets view for its places in pixels and writes gl_FragDepth = (deep[0]/d+deep[1])*.5+.5 with d = 1 - z/lens.far
+ *  among = { box: [x0, y0, x1, y1], draw(view, deep, lamp) }: something else that is drawn between the parts. Its shader gets view for its places in pixels and writes gl_FragDepth = (deep[0]/d+deep[1])*.5+.5 with d = 1 - z/lens.far
+ *              (or real corners in space, like patte.js). The surroundings are texture 0, the room 1, the lamp's view 2; lamp = { sun, around, px, dark, room } says how to use them
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
 export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null, among = null } = {}) {
   if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H; warmUp(); mirrorRoom(now); flush();
@@ -189,7 +190,7 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   for (const t of things) if (t.skin) { set(t); run(t.m.parts[t.part].solid); }
   let cut = null; for (const t of things) if (!t.ghost && !t.skin) { if (t.m.gems?.[t.part]) { (cut ||= []).push({ t, Q: matrix(t.Q, new Float32Array(9)) }); continue; } set(t); run(t.m.parts[t.part].solid); }
   if (cut) { if (flip) { flip = false; gl.frontFace(gl.CW); } gems.drawGems(cut, { W, H, D, deep: [a, 1 - a / wf], sky }); use(P); }
-  if (among) { gl.disable(gl.CULL_FACE); among.draw([2 / W, 2 / H, -1, -1], [a, 1 - a / wf]); gl.enable(gl.CULL_FACE); if (flip) { flip = false; gl.frontFace(gl.CW); } use(P); }
+  if (among) { gl.disable(gl.CULL_FACE); among.draw([2 / W, 2 / H, -1, -1], [a, 1 - a / wf], { sun: SUN, around: all, px: dark ? 1.1 / shadow.n : 0, dark: !!dark, room: roomT && quality.level > 1 ? 0.8 : 0 }); gl.enable(gl.CULL_FACE); if (flip) { flip = false; gl.frontFace(gl.CW); } use(P); }
   // glass lies over the rest and hides nothing behind it
   gl.depthMask(false); for (const t of things) if (!t.ghost && t.m.parts[t.part].glass[1]) { set(t); run(t.m.parts[t.part].glass); }
   // ghosts: first only their depth, so that the insides don't show

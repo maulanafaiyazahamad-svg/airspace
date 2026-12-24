@@ -79,6 +79,10 @@ export function crumble(v = 1) { const t = T(); if (t < 0) return; for (let i = 
 /** A ring slides home on a finger: small, clean, over at once. */
 export function ting(k = 0) { const t = T(); if (t < 0) return; const f = 3100 * 2 ** ((k * 2) / 12); ping(t, f, 0.22, 0.05); ping(t, f * 1.51, 0.13, 0.028); ping(t, f * 2.32, 0.07, 0.014); noise(t, 0.012, "highpass", 5200, 0.8, 0.1); }
 export function soft() { const t = T(); if (t < 0) return; ping(t, 1250, 0.05, 0.05); noise(t, 0.05, "bandpass", 2600, 1, 0.12, 0.006); }
+/** a thick card turns over in the air: a breath, then it stands with a small hard click */
+export function palat(v = 1) { const t = T(); if (t < 0) return; const f = noise(t, 0.17, "bandpass", 800, 1, 0.24 * v, 0.05); f.frequency.exponentialRampToValueAtTime(3400, t + 0.13); noise(t + 0.17, 0.007, "highpass", 3000, 0, 0.32 * v, 0.0005); thump(t + 0.17, 640, 360, 0.022, 0.22 * v); ping(t + 0.17, rnd(2250, 2450), 0.05, 0.035 * v); }
+/** two of them clap together, and gold rings for a moment */
+export function taali(v = 1) { const t = T(); if (t < 0) return; noise(t, 0.012, "bandpass", 2300, 1, 0.8 * v, 0.0006); thump(t, 560, 250, 0.045, 0.5 * v); for (const [f, l, a] of [[1318, 0.5, 0.07], [1976, 0.42, 0.055], [2637, 0.32, 0.035], [3951, 0.16, 0.014]]) ping(t + 0.004, f, l, a * v); }
 /** steel on steel: something heavy sits */
 export function clunk(v = 1) { const t = T(); if (t < 0) return; thump(t, 210, 58, 0.16, 0.75 * v); thump(t, 520, 190, 0.05, 0.4 * v); noise(t, 0.016, "highpass", 2600, 0, 0.5 * v, 0.0006); noise(t + 0.004, 0.09, "bandpass", 820, 2.5, 0.6 * v, 0.001); for (const [f, l, a] of [[437, 0.26, 0.055], [1163, 0.2, 0.05], [1910, 0.12, 0.035], [2870, 0.08, 0.02]]) ping(t, f * rnd(0.97, 1.03), l, a * v); }
 /** a wheel nut going tight */
