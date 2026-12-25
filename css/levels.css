@@ -1,6 +1,6 @@
 /* Levels: the bar at the top, the big number, the page with the stars, the map (js/engine/levels.js). Whatever moves here only moves, turns or fades, so the graphics chip does it alone. */
 .lv-top { position: absolute; top: calc(9px + env(safe-area-inset-top,0px)); height: 52px; display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
-.lv-top.off { opacity: 0; }
+.lv-top.off { opacity: 0; } .lv-top.gone { display: none; }
 .lv-badge { position: relative; z-index: 1; flex: none; width: 56px; height: 56px; background: none; touch-action: manipulation; }
 .lv-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .lv-badge b, .lv-cell b { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 4px; font: 700 25px/1 "Baloo", var(--font); color: #fff; text-shadow: 0 2px 3px rgba(0,8,50,.6); }
@@ -8,9 +8,9 @@
 .lv-bar { position: relative; flex: 1; max-width: 236px; height: 20px; margin: 0 6px 0 -13px; border-radius: 10px; background: rgba(6,10,17,.66); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.32), 0 4px 14px rgba(0,0,0,.35); }
 .lv-bar u { position: absolute; inset: 3px; border-radius: 7px; overflow: hidden; }
 .lv-bar i { display: block; width: 100%; height: 100%; border-radius: 7px; background: linear-gradient(#ffeb9c, #ffbe2b 45%, #f28d0a); transform: translateX(-100%); will-change: transform; }
-.lv-top[data-kind="time"] .lv-bar i { background: linear-gradient(#a9f5a0, #35cc55 45%, #0f9a3c); }
-.lv-top[data-kind="time"][data-lit="2"] .lv-bar i { background: linear-gradient(#ffeb9c, #ffbe2b 45%, #f28d0a); }
-.lv-top[data-kind="time"][data-lit="1"] .lv-bar i { background: linear-gradient(#ffab9a, #f4452f 45%, #c2180f); }
+.lv-top[data-kind="time"] .lv-bar i, .lv-top[data-kind="count"] .lv-bar i { background: linear-gradient(#a9f5a0, #35cc55 45%, #0f9a3c); }
+.lv-top[data-kind="time"][data-lit="2"] .lv-bar i, .lv-top[data-kind="count"][data-lit="2"] .lv-bar i { background: linear-gradient(#ffeb9c, #ffbe2b 45%, #f28d0a); }
+.lv-top[data-kind="time"][data-lit="1"] .lv-bar i, .lv-top[data-kind="count"][data-lit="1"] .lv-bar i { background: linear-gradient(#ffab9a, #f4452f 45%, #c2180f); }
 .lv-bar s { position: absolute; top: 50%; width: 33px; height: 33px; margin: -18px 0 0 -16.5px; }
 .lv-top.tight .lv-bar s { width: 25px; height: 25px; margin: -13.5px 0 0 -12.5px; } .lv-top.tight .lv-badge { width: 50px; height: 50px; }
 .lv-bar s img, .lv-stars s img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

@@ -18,7 +18,7 @@ import { buzz } from "../core.js";
 import { openKites, closeKites, kite, drawKites, light, dor, hang, crossing, DESIGNS } from "./kites.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), any = (l) => l[(Math.random() * l.length) | 0];
-const KNOWS = "shahzad.knows.patang", M = 14, N = 11, GOLD = 0xffd24a, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff];
+const KNOWS = "shahzad.knows.patang", M = 14, N = 11, GOLD = 0xffd24a;
 // where the pictures lie: left, right, top, bottom, in parts of the screen's height, 0 = the middle and the upper edge (tools/patang/pack.py prints this)
 const SKY = [-0.35, 0.35, -0.06, 0.86], CITY = [-0.35, 0.35, 0.63588, 1.06], ROOF = [-0.35, 0.35, 0.83176, 1.06], TIMES = ["din", "shaam", "raat"];
 // hands of the people on the roofs, that is where the other strings begin; the last two are beyond the edges

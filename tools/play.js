@@ -42,6 +42,19 @@ function bots() {
         if (!d.kite || d.kite.state !== "fly" || !d.others.some((o) => o.state === "fly")) { await glide(206, 680, Math.hypot(206 - hx, 680 - hy) / p.speed); await wait(0.1); continue; } way = -way; const x = way > 0 ? 330 + rnd() * 40 : 80 + rnd() * 40; await glide(x, 680 + rnd() * 30, Math.abs(x - hx) / (p.speed * 0.62)); await wait(p.react * 0.45);
       }
     },
+    // finds a good shot like tools/carrom/nishana.mjs and shoots it without a hand, as shakily as a hand in the air. The robot on the other side plays for itself
+    async carrom(p) {
+      const T2 = T().T, bell = () => { let q = 0; for (let i = 0; i < 6; i++) q += Math.random(); return (q - 3) * 1.41; }, [err, skill] = p.react > 0.5 ? [0.055, 0.35] : p.react > 0.3 ? [0.03, 0.8] : [0.012, 1]; await show("open", 206, 700); while (on()) {
+        if (D().phase !== "mine" || D().pilot || D().t < 0.6) { await wait(0.05); continue; } await wait(p.react * 4); const L = T().L, g = T2.thinks(L.map((b) => ({ ...b, y: -b.y })), T2.LINE, skill); let r; do r = g.next(); while (!r.done); const w = r.value; if (!w) break; T().aim(w.x); T().shoot(T2.magnet(L, w.x, -T2.LINE, -w.a + bell() * err), w.v * (0.92 + 0.2 * Math.random())); await wait(0.3);
+      }
+    },
+    // sees which way the fingers twitch, or guesses. The sign itself is always read right
+    async patthar(p) {
+      const S = ["fist", "open", "v"], N = ["patthar", "kaagaz", "kainchi"]; await show("fist", 206, 700); let my = -1; while (on()) {
+        const d = D(); if (d.phase === "count" && d.beat >= 2 && my < 0) { const c = N.indexOf(d.robot.choice), [, long, far, fake] = T().level(), sees = Math.max(0, Math.min(1, (long - p.react * 0.3) * far * 11)) * (1 - fake * (p.react > 0.5 ? 0.8 : 0.35)); my = Math.random() < sees ? (c + 1) % 3 : (Math.random() * 3) | 0; }
+        if (d.phase === "read" && my >= 0) { await wait(0.12); await show(S[my]); my = -2; } if (my === -2 && d.phase !== "read" && d.phase !== "count") { my = -1; await show("fist"); } await wait(0.03);
+      }
+    },
   };
   /** Draws nothing: the levels don't need it, and it takes most of the time. */
   window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
