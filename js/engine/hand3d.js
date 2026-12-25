@@ -147,7 +147,7 @@ export function holding(h, dir, twist = 0) {
 export function reach(h, x, y, z = 0, on = 0, most = 0.85) {
   const w = h.J[0], d = unit([h.side * (w[0] - x), y - w[1], w[2] - z]), a = unit([dot(d, h.R[0]), dot(d, h.R[1]), dot(d, h.R[2])]), up = [0, 0.97, 0.244], c = Math.acos(clamp(dot(a, up), -1, 1)), k = Math.min(1, most / Math.max(c, 1e-3));
   h.arm = unit(add(times(up, 1 - k), a, k)); settle(h, on);
-  const from = h.at(times(h.arm, -1.1)); let n = 1; for (; n < 3.4; n += 0.3) { const e = h.at(times(h.arm, -1.1 - 1.1 * n)); if (seen(...e)[1] > stage.H + 20 + h.K * 0.7) break; } h.long = n; h.fade = n >= 3.4 && seen(...from)[1] < stage.H * 0.5 ? 0.6 : 1; return settle(h, on);
+  const from = h.at(times(h.arm, -1.1)); let n = 1; for (; n < 5.2; n += 0.3) { const e = h.at(times(h.arm, -1.1 - 1.1 * n)); if (seen(...e)[1] > stage.H + 20 + h.K * 0.7) break; } h.long = n; h.fade = n >= 5.2 && seen(...from)[1] < stage.H * 0.5 ? 0.6 : 1; return settle(h, on);
 }
 
 /* ---------- from the tracker's points ---------- */
