@@ -619,7 +619,9 @@ test("jodi: letters, Hindi letters and numbers, and two people in turns", "jodi"
 const carry = async (app, kind, shot) => {
   await app.show(null); await app.until((k) => window.shahzad.game.test.pieces.some((p) => p.mode === "float" && p.age > 1 && (!k || p.kind === k)), kind, "no such piece comes: " + kind, 9000); await app.wait(400);
   const p = await thrown(app, `return t.pieces.find((p) => p.mode === "float" && (${!kind} || p.kind === "${kind}"))`); await app.show("open", p.x, p.y + 20); await app.wait(300); await app.show("pinch", p.x, p.y); await app.until(() => window.shahzad.game.debug().held, null, "the piece is not taken"); await app.wait(350); if (shot) await app.shot(shot);
-  const a = await thrown(app, "return t.aim"), was = (await game(app)).done; await app.glide(a[0] + 8, a[1] + 14, 500); await app.wait(150); const b = await thrown(app, "return t.aim"); if (b) await app.glide(b[0], b[1], 200); await app.until((n) => window.shahzad.game.debug().done > n, was, "it does not go to its place: " + kind); return p.kind;
+  const a = await thrown(app, "return t.aim"), was = (await game(app)).done; let x = a[0] + 8, y = a[1] + 14; await app.glide(x, y, 500); await app.wait(150);
+  for (let i = 0; i < 6; i++) { const [b, q] = await thrown(app, "return [t.aim, t.pieces.find((p) => p.mode === 'held')]"); if (!b || !q) break; x += b[0] - q.x; y += b[1] - q.y; await app.glide(x, y, 200); await app.wait(150); }        // the thing turns and the piece hangs beside the fingers: like a person, bring the piece there and not the hand
+  await app.until((n) => window.shahzad.game.debug().done > n, was, "it does not go to its place: " + kind); return p.kind;
 };
 test("jodo: a drawn hand shows it, a piece finds its place and is counted, one that is let go elsewhere floats back", "jodo", async (app) => {
   await app.until(() => window.shahzad.game.debug().demo, null, "the drawn hand did not come", 25000); await app.wait(1500); await app.shot("shown"); let d = await game(app); check(d.done === 4 && d.name === "gaadi" && d.lv.goals[0] === 4 && d.lv.bar === 1, "it starts with something else, or the show counts: " + JSON.stringify(d));
