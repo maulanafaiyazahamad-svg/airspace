@@ -74,6 +74,20 @@ function bots() {
       if (D().near < 1.5) { await hand("fist"); await wait(0.25); if (!D().thing?.held && !D().bits) { await hand("open"); await wait(0.25); } }
     }
   };
+  window.__bots.rail = async (p) => {
+    const kid = p.react > 0.5, SIGN = ["fist", "point", "v", "three", "four", "open"]; let was = ""; await show("fist", 206, 760); while (on()) {
+      const d = D(); if (d.phase !== "ask" || d.wait || !d.lv.ready) { if (d.phase !== "ask") was = ""; await wait(0.05); continue; } const id = d.at + "," + d.load[d.at];
+      if (id !== was) { was = id; await wait(p.react * (d.count ? 0.8 + 0.35 * d.n : d.big ? 1.4 : d.bot ? 1.6 : 0.9) * (0.8 + Math.random() * 0.4)); if (Math.random() < (kid ? 0.2 : 0.04)) { await show(SIGN[1 + Math.floor(Math.random() * 5)]); await wait(p.react * 1.6); } if (d.big && D().sees) { await show("fist"); await wait(0.25); } }       // reads or counts, now and then shows a wrong number first
+      const m = d.big ? Math.max(1, d.need - (kid && d.need > 2 && Math.random() < 0.5 ? 1 : 0)) : d.need; await show(SIGN[m]); for (let i = 0; i < 40 && D().phase === "ask" && D().at === d.at && D().need === d.need; i++) await wait(0.08);
+    }
+  };
+  window.__bots.jodo = async (p) => {
+    await show("open", 206, 640); while (on()) {
+      const d = D(); if (!d.lv.ready || d.live || d.ended >= 0 || d.lost) { await wait(0.1); continue; } const far = (q) => Math.hypot(q.x - hx, q.y - hy), ready = () => T().pieces.filter((q) => q.mode === "float" && q.age > 0.5).sort((a, b) => far(a) - far(b)); if (!ready().length) { await wait(0.08); continue; }
+      await show("open"); await wait(p.react * 1.3); let q = ready()[0]; if (!q) continue; await glide(clampX(q.x + rnd() * p.miss), q.y + rnd() * p.miss, far(q) / p.speed + 0.12); await wait(p.late); await show("pinch"); await wait(0.3); if (!D().held) { await show("open"); await wait(0.2); continue; }
+      for (let i = 0; i < 7 && D().held; i++) { const a = T().aim; if (!a) break; await glide(clampX(a[0] + rnd() * p.miss * 0.8), a[1] + rnd() * p.miss * 0.8, Math.hypot(a[0] - hx, a[1] - hy) / p.speed + 0.18); await wait(0.22 + p.late); } await show("open"); await wait(0.2);
+    }
+  };
   /** Draws nothing: the levels don't need it, and it takes most of the time. */
   window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
 }

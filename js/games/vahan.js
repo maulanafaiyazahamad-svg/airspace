@@ -1,7 +1,7 @@
 // What is built in Jodo, and what it does once it is finished: the car drives after the finger, the rocket takes off and
 // its capsule comes home, the helicopter flies after the hand.
 //
-// S = what the game lends to a finished thing: { m: model, K: the entry below, A: where and how it hovers, dye, W, H, U }.
+// S = what the game lends to a finished thing: { m: model, K: the entry below, A: where and how it hovers, dye, W, H, U, bye: it is time to leave }.
 import { stage, draw, quad, strip, glow, pic, paint, region, drop } from "../engine/gl.js";
 import { about, after, rotate, facing, seen, lens } from "../engine/model.js";
 import { ptr } from "../engine/pointer.js";
@@ -73,7 +73,7 @@ function carShow(S) {
       if (step === 2 && t < 2.6) rev = 1; else if (step >= 2) {
         rev = 0; if (step === 2) { step = 3; sfx.vroom(1); }
         drive = true; if (ptr.on) gone = 0; else gone += dt;
-        if (!leave && ((gone > 3.5 && t > 11) || t > 48)) { leave = true; leaveT = 0; side = c.X > 0 ? -1 : 1; sfx.vroom(1); }
+        if (!leave && (S.bye || (gone > 3.5 && t > 11) || t > 48)) { leave = true; leaveT = 0; side = c.X > 0 ? -1 : 1; sfx.vroom(1); }
         if (leave) { leaveT += dt; tx = side * 0.8; tz = 17; }
         else if (ptr.on) { [tx, tz] = ground.under(ptr.x, ptr.y - 26 * U); tz = clamp(tz, -34, 2.2); const q = ground.see(0, 0, tz), far = W / 2 / (q[2] * ground.size); tx = clamp(tx, 1.4 - far, far - 1.4); }
         else { [tx, tz] = path[leg]; if (Math.hypot(tx - c.X, tz - c.Z) < 2.4) leg = (leg + 1) % path.length; }
@@ -187,7 +187,7 @@ function heliShow(S) {
         // the wind of the blades drives dust away from under it, all around
         if (t > 1.7 && Math.random() < dt * 60 * j) { const a = rand(0, 6.28), r = rand(1.2, 2), p = ground.see(Math.cos(a) * r, 0, Math.sin(a) * r), v = rand(150, 330) * U; puff(p[0], p[1], Math.cos(a) * v, Math.sin(a) * v * 0.3, rand(9, 14) * U, 60 * U, rand(0.8, 1.3), 0.3 * j, 0xe9e2d4, 0xcfcac0, { up: 12, z: Math.sin(a) < 0.1 ? -1 : 1 }); } return;
       }
-      if (step === 2) { step = 3; sfx.swish(1); } if (ptr.on) gone = 0; else gone += dt; if (!leave && ((gone > 3.5 && t > 11) || t > 50)) { leave = true; sfx.swish(1); }
+      if (step === 2) { step = 3; sfx.swish(1); } if (ptr.on) gone = 0; else gone += dt; if (!leave && (S.bye || (gone > 3.5 && t > 11) || t > 50)) { leave = true; sfx.swish(1); }
       ph += dt; const rise = ease((t - UPAT) / 1.1); let tx, ty, tk; if (leave) { lt += dt; tx = W * 0.72; ty = H * 0.16; tk = Math.max(0.08, 0.72 - lt * 0.32); if (lt > 3) over = true; } else if (ptr.on) { tx = ptr.x; ty = ptr.y - 58 * U; tk = 0.6 + 0.22 * clamp(ptr.y / H, 0, 1); } else { tx = W * (0.5 + 0.23 * Math.sin(ph * 0.9)); ty = H * (0.38 + 0.12 * Math.sin(ph * 1.8)); tk = 0.7 + 0.08 * Math.cos(ph * 0.9); }
       tk = 1 + (tk - 1) * rise; tx = clamp(tx, W * 0.2, W * 0.8); ty = clamp(ty, H * 0.14, H * 0.84) + Math.sin(ph * 2.3) * 5 * U; const g = 0.25 + 0.75 * rise, ax = clamp((tx - c.x) * 13 - c.vx * 5.2, -2600 * U, 2600 * U) * g, ay = clamp((ty - c.y) * 13 - c.vy * 5.2, -2000 * U, 2000 * U) * g; c.vx += ax * dt; c.vy += ay * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.k += (tk - c.k) * go(dt, leave ? 5 : 3.2);
       const face = leave ? -0.45 + 2 * PI * Math.round((c.yaw + 0.45) / (2 * PI)) : PI + 0.92 * clamp(c.vx / (170 * U), -1, 1); c.yaw += wrap(face - c.yaw) * go(dt, leave ? 2.4 : 3.4) * g; const s = Math.sin(c.yaw - PI);
