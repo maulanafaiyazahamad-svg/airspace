@@ -81,6 +81,8 @@ export function press(c, y, w, dt, { help = 0.12, soft = 1.2 } = {}) {
   for (let i = Math.max(1, a); i <= Math.min(N - 2, b); i++) if (!done[i]) r[i] += ((r[i - 1] + r[i + 1]) / 2 - r[i]) * Math.min(0.5, dt * 7);          // clay has no corners
   return at(r, y) - now;
 }
+/** The beginning: what is right already. A few parts that are right by chance in the middle of the wall don't count, they would stand out as a thin ring. */
+export function begun(c, tol) { settle(c, tol, 0); for (let i = 0, j; i < N; i = j + 1) { j = i; while (j < N && c.done[j]) j++; if (i > 0 && j < N && j - i < 5) for (let k = i; k < j; k++) { c.done[k] = 0; c.n--; } } }
 /** Which parts have their shape now? They keep it. Gives how many are new. near: only parts so close (in height) to the finger's place y are looked at, so that nothing is finished far away from the hand. */
 export function settle(c, tol, dt, y = null, near = 0.16) {
   const { r, T, done } = c; if (!T) return 0; let fresh = 0;

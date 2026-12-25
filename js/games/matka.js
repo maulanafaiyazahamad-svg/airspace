@@ -20,7 +20,7 @@ import { loadVoice, say, hush } from "../engine/voice.js";
 import { el, ui } from "../engine/ui.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
-import { N, POTS, IDS, DYES, ROWS, curve, at, plan, lump, press, settle, open_, dressed, rowAt, packed, unpacked } from "./mitti.js";
+import { N, POTS, IDS, DYES, ROWS, curve, at, plan, lump, press, begun, settle, open_, dressed, rowAt, packed, unpacked } from "./mitti.js";
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), over = (t, k = 1.4) => { t = clamp(t, 0, 1) - 1; return 1 + (k + 1) * t * t * t + k * t * t; };
 const KEY = "shahzad.matka", KNOWS = "shahzad.knows.matka", TIP = 0.30, COS = Math.cos(TIP), FAST = 2 * PI * 1.15, KEEP = 5, GOLDEN = 0xffc93c, LINE = 0xbfe6ff, MUD = [0x9a6a48, 0x7c5238, 0xb58460];
@@ -130,7 +130,7 @@ function shows(dt) {
 
 /* ---------- the clay's phases ---------- */
 function phases(dt) {
-  if (phase === "lump") { if (t > 1.2 && (free || lv.ready || !lv.playing)) { t = 0; phase = free ? "free" : "shape"; idle = 0; if (!free) { settle(clay, job.tol, 0); lv.hold = job.blind && !pilot; if (lv.hold) tell("mt_yaad"); else if (!knows() && !pilot && !told.ungli) { told.ungli = true; tell("mt_ungli"); } } } }
+  if (phase === "lump") { if (t > 1.2 && (free || lv.ready || !lv.playing)) { t = 0; phase = free ? "free" : "shape"; idle = 0; if (!free) { begun(clay, job.tol); lv.hold = job.blind && !pilot; if (lv.hold) tell("mt_yaad"); else if (!knows() && !pilot && !told.ungli) { told.ungli = true; tell("mt_ungli"); } } } }
   else if (phase === "shape") { if (job.blind && lv.hold && t > 3) { lv.hold = false; sfx.swish(0.5); } }
   else if (phase === "dry") { if (t > (free ? 0.15 : 0.45)) burns(); }
   else if (phase === "fire") { fire[0] = mix(-0.2, 1.25, t / BURN); fire[1] = t < BURN ? 1 : Math.max(0, 1 - (t - BURN) / COOL); if (Math.random() < dt * 34 * fire[1]) { const a = Math.random() * 6.28, y = clamp(fire[0], 0, 1) * clay.h, r = at(clay.r, clamp(fire[0], 0, 1)), q = onScreen(base, Math.cos(a) * r, y, Math.abs(Math.sin(a)) * r); part(q[0], q[1], (Math.random() - 0.5) * 90 * U, -(90 + Math.random() * 240) * U, 0.9, (1.2 + Math.random() * 1.8) * U, [0xffb03a, 0xff7a1e, 0xffe2a0][(Math.random() * 3) | 0], SPARK, -120 * U, 0.9); } if (t > BURN + COOL * 0.55 && !pot.done) finished(); }
