@@ -44,6 +44,7 @@ Nothing here is part of the app. These scripts made the pictures, letters and vo
 | `art/khel.sh` | the pictures of the games: `khel.py` has the objects, `sheet.py` packs them into one file per game. For Phal Kaato `skins.py` and `caps.py` paint the outside and inside of the 3D fruit, `maidan.py` paints the cricket ground |
 | `art/mkplay.py`, `art/mkaam.py`, `art/mkswipe.py`, `art/mkball.py`, `art/mkbat.py`, `art/mkjodo.py`, `art/mkpatang.py`, `art/mkpkk.py`, `art/mkginti.py`, `art/mkworn.py` | films of a hand that writes and draws, picks mangoes, swings fast, taps upwards, swings like a bat (blurred like a real camera), carries pieces to their places, turns and leans with its arm, shows numbers with its fingers, for `track-film.js`, `still.js` and `worn.js`. Run them in `art/` with `palm` or `back` |
 | `art/mkfist.py` | a film of a hand that slowly closes to a fist and opens again, seen from its back: do rings and nails vanish and come back in time? |
+| `art/mkpinches.py` | a hand that rests at one place while it closes and opens the pinch step by step, a second and a half each |
 | `art/mkpose.py` | a short film of a hand that holds one pose, for `still.js`: first `SIDES=palm python hand_render.py <pose>`, then `python mkpose.py palm_<pose>`. The poses are in `poses.json` |
 | `letters/` | makes `assets/letters.json`, the letters as pen strokes in writing order |
 | `voice/` | the spoken words: `words.py` has every line, `clear.py` makes single words clear (it speaks them in a row and cuts them apart), `ask.py` speaks names for a question that follows ("A, kahan hai?"), `pack.py` speaks and packs them, `lead.py` speaks lines whose first word would come out blurred, `hear.py` checks single lines with a speech recogniser, `heard.py` a finished pack, `rank.py` checks whether a name is taken for another one of its pack, `tune.py` tries many ways to say those and keeps the clearest (`tune3.py` the same for words of a count, `QUICK` in `pack.py` packs them a second time, spoken faster). A vowel alone always sounds like "ke" or "ji" to the recogniser; check that one by its formants instead |
@@ -62,6 +63,7 @@ Films of a hand need that folder (about five minutes, all of it is fetched or ma
     mkdir xr && (cd xr && npm pack @webxr-input-profiles/assets && tar xzf *.tgz)       # the hand model
     # ../room/lythwood_lounge_0.png is <app>/tools/room.jpg saved as png
     ../blend/bin/python hand_render.py open; ../blend/bin/python hand_render.py point   # each writes hand/pts_<first pose>.json, which mkvideo.py reads
+    # films as sharp as the camera of a phone (720x1280): PX=1120 HANDS=handbig hand_render.py <poses>, then BIG=1 in front of mkaam.py, mkjodo.py, mkjodi.py, mkpinches.py. Look at them with SCALE=2.625, that is a phone with 1080 px
     ../blend/bin/python hand_render.py pinch1 pinch0 pinch2 pinch3 pinch4 pinch5
     ../blend/bin/python mkcarrom.py back; ../blend/bin/python mkcarrom.py palm          # or another mk*.py, see its first line
 

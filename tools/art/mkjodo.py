@@ -11,7 +11,7 @@ def close(p,n=2,rev=False):
     global fr
     for i in (range(5,-1,-1) if rev else range(0,6)): fr+=[shot(f'pinch{i}',p,M)]*n
 at=(300,820)
-for piece,place in (((86,640),(196,415)),((325,650),(215,330)),((206,773),(330,390))):
+for piece,place in (((88,633),(196,415)),((324,643),(215,330)),((200,776),(330,390))):
     go('pinch0',at,piece,22); fr+=[shot('pinch0',piece,M)]*5; close(piece); go('pinch5',piece,place,26); fr+=[shot('pinch5',place,M)]*8; close(place,1,True); fr+=[shot('pinch0',place,M)]*5; at=place
 fr+=[shot('point',(206+120*math.sin(t),520+130*math.cos(t))) for t in [i/110*2*math.pi for i in range(111)]]
 write(f'jodo_{side}.mjpeg',fr); print(len(fr)/30,'s')
