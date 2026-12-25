@@ -72,6 +72,16 @@ function bots() {
       const q = D().all.filter((b) => b.g === o.g && !b.whizz && !b.free).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0]; if (!q) continue; await show("point"); const t = far(q) / p.speed + 0.05; await glide(clampX(q.x + rnd() * p.miss), q.y - (74 + 104 * d.skill) * t + rnd() * p.miss, t); await wait(0.08);
     }
   };
+  window.__bots.robohaath = async (p) => {
+    let shut = false; const hand = async (n) => { shut = n === "fist"; await show(n); }, tried = new Map(); T().dressed(); await show("open", 206, 640); while (on()) {
+      const d = D(), t = d.thing; if (!t || t.fall || t.t < 0.5 || d.gem || !d.lv.ready || !d.on) { if (shut && !t?.held) { await wait(0.12); await hand("open"); } await wait(0.05); continue; }
+      if (t.held) { await wait(0.06); continue; } const ax = d.grip ? d.grip[0] - hx : 0, ay = d.grip ? d.grip[1] - hy : 0;
+      if (t.big > 1) { if (!shut) await hand("fist"); const s = hx < t.x ? 1 : -1; await wait(p.react * 0.3); await glide(clampX(t.x + s * 190), t.y + 60 + rnd() * p.miss, 330 / p.speed); await wait(0.12); continue; }
+      if (shut) { await hand("open"); await wait(0.15); } if (tried.get(t.id + d.lv.goals) !== 1) { tried.set(t.id + d.lv.goals, 1); await wait(p.react * 0.8); continue; }
+      const x = t.x - ax + rnd() * p.miss * 0.6, y = t.y - ay + rnd() * p.miss * 0.6, l = Math.hypot(x - hx, y - hy); if (l > 26 || d.near > 0.9) { await glide(clampX(x), Math.min(860, y), Math.min(0.7, (l / p.speed) * 1.4 + 0.06)); await wait(0.05 + p.late); }
+      if (D().near < 1.5) { await hand("fist"); await wait(0.25); if (!D().thing?.held && !D().bits) { await hand("open"); await wait(0.25); } }
+    }
+  };
   /** Draws nothing: the levels don't need it, and it takes most of the time. */
   window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
 }
