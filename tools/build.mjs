@@ -12,7 +12,7 @@ const esbuild = createRequire(path.join(HOME, "x.js"))("esbuild"), hash = (b) =>
 const PACKS = [
   ["home", /^(tiles|fonts|ui|level|hand)\/|^hand3d\/skin|^voice\/(wah|gino)/], ["tracker", /^model\//],
   ["phal", /^khel\/phal|^voice\/phal/], ["carrom", /^khel\/(carrom|goti)|^voice\/carrom/], ["cricket", /^khel\/(cric|maidan)|^voice\/cricket/], ["aam", /^khel\/aam/], ["ball", /^khel\/ball|^voice\/ball/],
-  ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^voice\/patthar/], ["rail", /^voice\/rail/], ["jodo", /^voice\/jodo/], ["gubbare", /^voice\/shabd/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
+  ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^voice\/patthar/], ["rail", /^voice\/rail/], ["jodo", /^voice\/jodo/], ["matka", /^voice\/matka/], ["gubbare", /^voice\/shabd/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
   ["sajao", /^khel\/(n_|haath)/], ["mehndi", /^khel\/m_/], ["robot", /^robot\//],
 ];
 const walk = (d) => fs.readdirSync(path.join(ROOT, "assets", d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : path.join(d, e.name)));
@@ -36,8 +36,10 @@ const code = Buffer.from(out.outputFiles[0].text.trimEnd() + "\n/*shahzad*/\n"),
 const page = read("index.html").toString(), next = page.replace(/const APP = "[^"]*"/, `const APP = "${app}"`);
 if (process.argv.includes("--check")) { const bad = [...want].filter(([n, b]) => !fs.existsSync(path.join(DIST, n)) || !fs.readFileSync(path.join(DIST, n)).equals(b)).map(([n]) => n); if (bad.length || page !== next) { console.error("dist/ is old. Run: node tools/build.mjs"); process.exit(1); } console.log("dist/ is up to date."); process.exit(0); }
 fs.mkdirSync(DIST, { recursive: true }); for (const [n, b] of want) if (!fs.existsSync(path.join(DIST, n))) fs.writeFileSync(path.join(DIST, n), b);
-// The files of the version before stay for one more release: a phone may be in the middle of loading it. dist/old.json says which.
-const oldFile = path.join(DIST, "old.json"), before = fs.existsSync(oldFile) ? JSON.parse(fs.readFileSync(oldFile)) : { now: [], last: [] }, now = [...want.keys()].sort(); if (String(before.now) !== String(now)) fs.writeFileSync(oldFile, JSON.stringify({ now, last: before.now }));
-const keep = new Set([...now, ...(String(before.now) !== String(now) ? before.now : before.last), "old.json"]); for (const f of fs.readdirSync(DIST)) if (!keep.has(f)) fs.unlinkSync(path.join(DIST, f));
+// The files of the version that is live now stay for one more release: a phone may be in the middle of loading it. dist/old.json says which. They come from main, because there may have been several builds since.
+const oldFile = path.join(DIST, "old.json"), git = (...a) => execFileSync("git", a, { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e8 }), now = [...want.keys()].sort(), noted = (f) => { try { return JSON.parse(f()); } catch { return { now: [], last: [] }; } };
+const here = noted(() => fs.readFileSync(oldFile)), live = noted(() => git("show", "origin/main:dist/old.json")), last = live.now.length && String(live.now) !== String(now) ? live.now : String(here.now) !== String(now) ? here.now : here.last, note = JSON.stringify({ now, last }); if (JSON.stringify(here) !== note) fs.writeFileSync(oldFile, note);
+for (const f of last) if (!fs.existsSync(path.join(DIST, f))) try { fs.writeFileSync(path.join(DIST, f), git("show", "origin/main:dist/" + f)); } catch {}
+const keep = new Set([...now, ...last, "old.json"]); for (const f of fs.readdirSync(DIST)) if (!keep.has(f)) fs.unlinkSync(path.join(DIST, f));
 if (page !== next) fs.writeFileSync(path.join(ROOT, "index.html"), next);
 const kb = (n) => Math.round(n / 1024) + " KB"; console.log(`${app} ${kb(code.length)}, ${want.size - 1} packs, ${kb([...want.values()].reduce((a, b) => a + b.length, 0) - code.length)}`); if (process.argv.includes("--list")) for (const [n, b] of want) console.log("  " + n.padEnd(34) + kb(b.length));

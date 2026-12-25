@@ -96,8 +96,20 @@ function bots() {
       for (let i = 0; i < 7 && D().held; i++) { const a = T().aim; if (!a) break; await glide(clampX(a[0] + rnd() * p.miss * 0.8), a[1] + rnd() * p.miss * 0.8, Math.hypot(a[0] - hx, a[1] - hy) / p.speed + 0.18); await wait(0.22 + p.late); } await show("open"); await wait(0.2);
     }
   };
+  // Matka: a finger goes to the wet wall, leads it to the line and along it, trembling; then it holds still at every row. In a level from memory it has the line only roughly in mind.
+  window.__bots.matka = async (p) => {
+    let y = 0, wob = 0, off = 0; await show("point", 330, 640); while (on()) {
+      const d = D(), g = Math.hypot; if (d.phase === "paint") {
+        const i = d.bands.findIndex((b) => b < 1); if (i < 0) { await wait(0.05); continue; } const [x, q] = T().row(i); await wait(p.react * 0.6); await glide(x + rnd() * p.miss, q + rnd() * p.miss * 0.6, g(x - hx, q - hy) / p.speed + 0.2);
+        for (let k = 0; k < 40 && on() && D().phase === "paint" && D().bands[i] < 1; k++) { await wait(0.07); if (k > 5 && D().brush !== i) break; } y = 0; continue;
+      }
+      if (d.phase !== "shape" || d.still) { y = 0; await wait(0.07); continue; } const o = T().open(y); if (o < 0) { await wait(0.05); continue; }
+      if (!d.hold) { await wait(p.react * 0.5); const [x, q] = T().wall(o); await glide(x + rnd() * p.miss * 0.6, q + rnd() * p.miss * 0.4, g(x - hx, q - hy) / p.speed + 0.2); await wait(0.14 + p.late); if (!D().hold) continue; }
+      const [x, q] = T().line(o); wob += (rnd() * p.miss * 1.1 - wob) * 0.25; off += (rnd() * p.miss * (d.blind ? 2.2 : 0) - off) * 0.12; await glide(x + wob + off, q + wob * 0.3, g(x - hx, q - hy) / (p.speed * 0.28) + 0.02); y = o;
+    }
+  };
   /** Draws nothing: the levels don't need it, and it takes most of the time. */
-  window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
+  window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D", "texImage2D"]) C[k] = () => {}; };
 }
 
 (async () => {
@@ -109,7 +121,7 @@ function bots() {
     while (jobs.length) {
       const [w, n] = jobs.shift(), got = []; for (let i = 0; i < +times; i++) {
         await p.evaluate(([n, me, go]) => { const t = window.shahzad.game.test; t.lv.test.put(n, Array(n - 1).fill(3)); window.__bots[go](me); }, [n, PEOPLE[w], go]); let s = 0, d = null; const full = await p.evaluate(() => window.shahzad.game.debug().lv.seconds); while (s < 150) { await p.clock.runFor(1000); s++; d = await p.evaluate(() => window.shahzad.game.debug().lv); if (d.state !== "play") break; }
-        const gone = await p.evaluate(() => window.shahzad.game.debug().gone); got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s` + (gone ? `(${gone} lost)` : "")); await p.clock.runFor(400); void full;
+        const gone = await p.evaluate(() => window.shahzad.game.debug().gone); got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s` + (typeof d.bar === "number" ? `:${Math.round(d.bar * 100)}%` : "") + (gone ? `(${gone} lost)` : "")); await p.clock.runFor(400); void full;
       }
       out.set(w + n, got); console.log(w, n, ...got);
     }

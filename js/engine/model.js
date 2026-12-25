@@ -167,8 +167,9 @@ function dyed(dye, glow, clear) {
  *  discs = [{ x, y, z, u, v, c: [r, g, b], a, turn, n }]: n blades in a blur, c = the colour of their tips
  *  among = { box: [x0, y0, x1, y1], draw(view, deep, lamp) }: something else that is drawn between the parts. Its shader gets view for its places in pixels and writes gl_FragDepth = (deep[0]/d+deep[1])*.5+.5 with d = 1 - z/lens.far
  *              (or real corners in space, like patte.js). The surroundings are texture 0, the room 1, the lamp's view 2; lamp = { sun, around, px, dark, room } says how to use them
+ *  keep = { }: nothing gets on the screen, the picture is kept in there for draw(keep, keep.x, keep.y, keep.dw, keep.dh). For what doesn't move: it is worked out once instead of in every picture. dropKept() when it is over
  *  sweep = [where, how wide, how strong]: a band of light that runs over everything, from left to right, in pixels from the middle of the screen */
-export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null, among = null } = {}) {
+export function models(things, now, { alpha = 1, floor = null, discs = null, sweep = null, among = null, keep = null } = {}) {
   if (!things.length && !among) return; const gl = stage.gl, W = stage.W, H = stage.H, few = !things.length && !floor && !discs; flush(); warmUp(few); mirrorRoom(now);          // what is waiting goes first: building the programs would make it forget its picture
   const b = canvasFor(canvas.width, canvas.height), D = lens.far, wn = 0.06, wf = 5, a = -2 / (1 / wn - 1 / wf);
   // only the part of the picture where something is
@@ -210,9 +211,13 @@ export function models(things, now, { alpha = 1, floor = null, discs = null, swe
   gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.bindVertexArray(null);
   if (b.many) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, b.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.plain); gl.blitFramebuffer(X0, Y0, X1, Y1, X0, Y0, X1, Y1, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); } else gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
   gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, b.w, b.h); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); forget();
+  if (keep) { if (keep.key !== b.key) { dropKept(keep); keep.key = b.key; keep.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, keep.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, b.w, b.h); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b.plain); gl.bindTexture(gl.TEXTURE_2D, keep.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, X0, Y0, X0, Y0, X1 - X0, Y1 - Y0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); forget(); }
   // one pixel less on every side: next to the wiped part still lies the last picture
-  const e0 = X0 + (X0 > 0), f0 = Y0 + (Y0 > 0), e1 = X1 - (X1 < b.w), f1 = Y1 - (Y1 < b.h); draw({ t: b.t, u0: e0 / b.w, v0: f0 / b.h, u1: e1 / b.w, v1: f1 / b.h, w: e1 - e0, h: f1 - f0 }, (e0 + e1) / 2 / s, (f0 + f1) / 2 / s, (e1 - e0) / s, (f1 - f0) / s, 0, alpha); flush();
+  const e0 = X0 + (X0 > 0), f0 = Y0 + (Y0 > 0), e1 = X1 - (X1 < b.w), f1 = Y1 - (Y1 < b.h); if (keep) { Object.assign(keep, { u0: e0 / b.w, v0: f0 / b.h, u1: e1 / b.w, v1: f1 / b.h, w: e1 - e0, h: f1 - f0, x: (e0 + e1) / 2 / s, y: (f0 + f1) / 2 / s, dw: (e1 - e0) / s, dh: (f1 - f0) / s }); return; }
+  draw({ t: b.t, u0: e0 / b.w, v0: f0 / b.h, u1: e1 / b.w, v1: f1 / b.h, w: e1 - e0, h: f1 - f0 }, (e0 + e1) / 2 / s, (f0 + f1) / 2 / s, (e1 - e0) / s, (f1 - f0) / s, 0, alpha); flush();
 }
+export function dropKept(k) { if (k?.t) stage.gl.deleteTexture(k.t); if (k) k.t = k.key = null; }
 
 /* ---------- turning: quaternions [x, y, z, w] ---------- */
 export const about = (x, y, z, a) => { const s = Math.sin(a / 2) / (Math.hypot(x, y, z) || 1); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
