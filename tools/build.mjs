@@ -12,7 +12,7 @@ const esbuild = createRequire(path.join(HOME, "x.js"))("esbuild"), hash = (b) =>
 const PACKS = [
   ["home", /^(tiles|fonts|ui|level|hand)\/|^hand3d\/skin|^voice\/(wah|gino)/], ["tracker", /^model\//],
   ["phal", /^khel\/phal|^voice\/phal/], ["carrom", /^khel\/(carrom|goti)|^voice\/carrom/], ["cricket", /^khel\/(cric|maidan)|^voice\/cricket/], ["aam", /^khel\/aam/], ["ball", /^khel\/ball|^voice\/ball/],
-  ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^voice\/patthar/], ["rail", /^voice\/rail/], ["jodo", /^voice\/jodo/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
+  ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^voice\/patthar/], ["rail", /^voice\/rail/], ["jodo", /^voice\/jodo/], ["gubbare", /^voice\/shabd/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
   ["sajao", /^khel\/(n_|haath)/], ["mehndi", /^khel\/m_/], ["robot", /^robot\//],
 ];
 const walk = (d) => fs.readdirSync(path.join(ROOT, "assets", d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : path.join(d, e.name)));

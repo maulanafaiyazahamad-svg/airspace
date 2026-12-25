@@ -1,4 +1,5 @@
 // Is a level too hard, too easy, or can't be won? A robot plays them, a child, a grown-up or somebody very good, much faster than in real life: the clock in the page is a made-up one and nothing is drawn.
+//   (SET=hindi or SET=ginti plays the other rows of levels of Gubbare)
 //   node tools/play.js <game> [levels: 1-12, or 14,17,20-22] [child|grown|good, or all: "child,grown"] [how often each: 3]        prints the stars of every try (0 = lost) and the seconds it took
 const fs = require("fs"), path = require("path"), { ROOT, serve, launch, room } = require("./lib.js"), [,, go = "phal", span = "1-12", who = "child,grown", times = "3"] = process.argv;
 const src = fs.readFileSync(path.join(ROOT, "tools/test.js"), "utf8"), kit = src.slice(src.indexOf("const OPEN ="), src.indexOf("/* ---------- running"));
@@ -64,16 +65,23 @@ function bots() {
       }
     },
   };
+  window.__bots.gubbare = async (p) => {
+    const kid = p.react > 0.5, far = (o) => Math.hypot(o.x - hx, o.y - hy); let sign = -1; await show("open", 206, 850); while (on()) {
+      const d = D(), job = T().job; if (!d.lv.ready || d.turning || d.phase !== "play") { await wait(0.05); continue; } if (d.sign && sign !== d.sign.i) { sign = d.sign.i; await wait(job.signs[sign].sum ? (kid ? 2.4 : 1.1) : p.react); continue; }      // looks at the sign, works out the sum
+      const see = d.all.filter((o) => !o.free && !o.whizz && o.y > 215 && o.y < 790), l = see.filter((o) => o.right || o.gold); if (!l.length) { await wait(0.06); continue; } const o = Math.random() < (kid ? 0.07 : 0.015) ? see[0] : l.sort((a, b) => far(a) - far(b))[0]; await wait(p.react * (job.rain ? 0.5 : 0.6 + 0.09 * see.length));
+      const q = D().all.filter((b) => b.g === o.g && !b.whizz && !b.free).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0]; if (!q) continue; await show("point"); const t = far(q) / p.speed + 0.05; await glide(clampX(q.x + rnd() * p.miss), q.y - (74 + 104 * d.skill) * t + rnd() * p.miss, t); await wait(0.08);
+    }
+  };
   /** Draws nothing: the levels don't need it, and it takes most of the time. */
   window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D"]) C[k] = () => {}; };
 }
 
 (async () => {
-  const srv = await serve(), b = await launch(room()), list = span.split(",").flatMap((q) => { const [a, b = a] = q.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }), jobs = who.split(",").flatMap((w) => list.map((n) => [w, n])); const out = new Map();
+  const srv = await serve(), b = await launch(room()), list = span.split(",").flatMap((q) => { const [a, b = a] = q.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }), jobs = who.split(",").flatMap((w) => list.map((n) => [w, n])); const out = new Map(), print = () => { for (const w of who.split(",")) { console.log(w); for (const n of list) { const g = out.get(w + n); if (g) console.log("  level", String(n).padStart(3), " stars", g.filter((_, i) => i % 2 === 0).join(" "), "  ", g.filter((_, i) => i % 2).join(" ")); } } }; process.on("SIGTERM", () => { print(); process.exit(1); });
   await Promise.all([0, 1, 2].map(async () => {
     const c = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 0.5, permissions: ["camera"] }), p = await c.newPage(); p.on("pageerror", (e) => console.log("ERROR in the app:", String(e.stack || e).split("\n").slice(0, 3).join(" | "))); await p.clock.install();
     await p.addInitScript(() => { localStorage.setItem("shahzad.fixed", "0"); }); await p.addInitScript(eval(`(() => { ${kit}; return "(" + handDriver + ")(" + JSON.stringify(POSES) + "," + JSON.stringify(ANCHOR) + ")"; })()`)); await p.addInitScript(bots); await p.goto(srv.url + "?u=1"); await p.waitForSelector(`[data-go=${go}]`); await p.evaluate((g) => document.querySelector(`[data-go=${g}]`).click(), go);
-    await p.waitForFunction(() => window.shahzad.game?.debug().lv?.state === "play" && !document.getElementById("bar").hidden, null, { timeout: 40000, polling: 100 }); await p.waitForTimeout(500); await p.evaluate(() => window.__blind()); await p.clock.pauseAt(Date.now() + 5000);
+    await p.waitForFunction(() => window.shahzad.game?.debug().lv?.state === "play" && !document.getElementById("bar").hidden, null, { timeout: 40000, polling: 100 }); await p.waitForTimeout(500); if (process.env.SET) await p.evaluate((s) => window.shahzad.game.test.choose(s), process.env.SET); await p.evaluate(() => window.__blind()); await p.clock.pauseAt(Date.now() + 5000);
     while (jobs.length) {
       const [w, n] = jobs.shift(), got = []; for (let i = 0; i < +times; i++) {
         await p.evaluate(([n, me, go]) => { const t = window.shahzad.game.test; t.lv.test.put(n, Array(n - 1).fill(3)); window.__bots[go](me); }, [n, PEOPLE[w], go]); let s = 0, d = null; const full = await p.evaluate(() => window.shahzad.game.debug().lv.seconds); while (s < 150) { await p.clock.runFor(1000); s++; d = await p.evaluate(() => window.shahzad.game.debug().lv); if (d.state !== "play") break; }
@@ -83,6 +91,6 @@ function bots() {
     }
     await c.close();
   }));
-  for (const w of who.split(",")) { console.log(w); for (const n of list) { const g = out.get(w + n); console.log("  level", String(n).padStart(3), " stars", g.filter((_, i) => i % 2 === 0).join(" "), "  ", g.filter((_, i) => i % 2).join(" ")); } }
+print();
   await b.close(); srv.close();
 })().catch((e) => { console.log("FAILED", e.message); process.exit(1); });

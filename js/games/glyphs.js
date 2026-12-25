@@ -3,7 +3,10 @@ import { even, calm, curve } from "../engine/ink.js";
 import { json } from "../engine/assets.js";
 export const COLOURS = [[0x18d2ff, 0x3b82ff], [0xff2f7d, 0xff7438], [0x36ff8e, 0x10d8c8], [0xffc31c, 0xff7a18], [0xa66bff, 0xff4fd2], [0xff4438, 0xff2f9a], [0x4df0ff, 0x36ff8e], [0xffe14a, 0xffa01e]];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)); let glyphs = null;
-export const loadGlyphs = async () => (glyphs ||= await json("letters.json"));
+const SIGNS = { "+": [[0, 56, 52, 56], [26, 30, 26, 82]], "-": [[0, 56, 46, 56]] };       // for sums; numbers are 100 high
+export const loadGlyphs = async () => (glyphs ||= { ...await json("letters.json"), ...SIGNS });
+/** Of how many lines a letter is made: fitted() gives those of a whole word one after the other. */
+export const linesOf = (k) => glyphs[k].length;
 /** Letters side by side, as lines of points. */
 function shape(keys) {
   const out = []; let x = 0;
