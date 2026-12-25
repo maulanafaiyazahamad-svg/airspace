@@ -28,7 +28,7 @@ const SHAPES = [
   (m, s) => [...two([...row(m - 3, 9 + s * 2, 24), [-10 - s * 3, 4], [10 + s * 3, 4]]), ...queen(0, 11 + s * 2)],                       // the queen under a roof
 ];
 // for the levels 1 to 60 without those against the robot: how many shots there are, up to which the third star stays, up to which the second (printed by nishana.mjs, in base 36)
-const SHOTS = "412623845834a46d58b57c47b47e7bf7bd7ae8af7ab58e6ad7ad79e8be7ae8bd7ae7bd69d7af8cf8cd7ae8be7ae8af9ce8ce69d7ad6af8ce8bg9de7be8bf9df8be7cd7ad7ad7ae8b";
+const SHOTS = "412623835834b46c58b58b47d47e7af8be8af8be7ab58e7bd6ad7ae8ad7ae8bd7ae8bd6ac7ag8bf8cd79e8cd7ad7ag9cf7cc69d7ac6af8cf8be9bd7be8bg9cf9ce8be7ad7ad7ae8b";
 /** { coins: [[kind, x, y], …], shots, three, two } or { robot: 0 to 1, rack: 7, 13 or 19 pieces, need: so many points win } */
 export function level(n) {
   if (n % 5 === 0) { const i = n / 5, size = i < 4 ? 7 : i < 8 ? 13 : 19; return { robot: 1 - Math.exp((1 - i) / 5), rack: size, need: size === 7 ? 8 : size === 13 ? 12 : 17 }; }

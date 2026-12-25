@@ -2,7 +2,7 @@
 // slingshot and let go, or really flicked: a finger that springs off the thumb lets go too. A thin line shows where the shot goes.
 // Levels (nishana.js): some pieces have to be pocketed with so many shots, the queen's shot is free. In every fifth one the robot's hand
 // plays along: black counts 1, white 2, the queen 5, and who has more than half of all points first wins. Or two people play a whole board in turns.
-import { stage, begin, end, room, draw, drop, glow, shade, under, cord, region, paint, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, shade, under, cord, part as cut } from "../engine/gl.js";
 import { models, closeModels, rotate } from "../engine/model.js";
 import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { levels } from "../engine/levels.js";
@@ -18,7 +18,7 @@ import { el, ui } from "../engine/ui.js";
 import { quality } from "../engine/quality.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
-import { loadHand, POSES } from "./haath.js";
+import { loadHand, POSES, robotFace } from "./haath.js";
 import * as T from "./takhta.js";
 import { level, lay } from "./nishana.js";
 
@@ -114,7 +114,8 @@ function settle() {
   L = L.filter((b) => b.on && b.k); const got = gains.length > 0, me = turn === 0 || duo, tray = trays[turn]; trail = [];
   if (pilot) { points = [0, 0]; if (++left > 2 || lot() < (duo ? 6 : 1)) { left = 0; deal(); } else { const n = left; next(0); left = n; } return; }
   if (decided) { phase = "end"; t = 0; return; } const alone = !duo && !!job.coins; if (alone && got && !foul && gains.includes(3)) lv.back(1); else if (alone) lv.spend();
-  if (foul && tray.length) { const c = tray.pop(); points[turn] -= T.WORTH[c.k]; if (!duo) { lv.back(turn, alone ? 1 : T.WORTH[c.k]); if (rival() && turn === 0) lv.fill(points[0] / job.need); } home.push({ k: c.k, x: c.x, y: c.y, z: c.z, t: -0.3, from: [c.x, c.y, 2.2], to: T.centre([...L, ...home.map((h) => ({ on: true, r: T.COIN, x: h.to[0], y: h.to[1] }))]) }); if (me) tell(any(["c_foul1", "c_foul2"]), 0.15); }
+  if (foul && (alone ? got : tray.length)) { const c = tray.pop();          // in a level without the robot only this shot is lost, nothing that was pocketed before
+     points[turn] -= T.WORTH[c.k]; if (!duo) { lv.back(turn, alone ? 1 : T.WORTH[c.k]); if (rival() && turn === 0) lv.fill(points[0] / job.need); } home.push({ k: c.k, x: c.x, y: c.y, z: c.z, t: -0.3, from: [c.x, c.y, 2.2], to: T.centre([...L, ...home.map((h) => ({ on: true, r: T.COIN, x: h.to[0], y: h.to[1] }))]) }); if (me) tell(any(["c_foul1", "c_foul2"]), 0.15); }
   else if (foul) { if (me) tell("c_foul1", 0.1); } else if (got && me) { if (gains.includes(3)) tell(any(["c_rani1", "c_rani2"]), 0.1); else { tell("n" + (alone ? tray.length : points[turn]), 0.1); if (gains.length > 1) tell(any(["wah1", "wah2", "wah3", "wah4", "wah5"]), 0.9); } }
   else if (!got && me && L.some((b) => b.hot && Math.hypot(Math.abs(b.x) - T.CORNER, Math.abs(b.y) - T.CORNER) < T.POCKET + 1.9) && Math.random() < 0.5) tell("c_paas", 0.05);
   s = { ...s, on: true }; if (foul) { s.x = 0; s.y = -LINE * 1.7; } phase = "after"; t = 0;
@@ -228,13 +229,11 @@ function prize() { const r = result, e = over(t / 0.45), a = clamp((4.5 - t) / 0
 
 /* ---------- opening and closing ---------- */
 const ONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 20c.4-4.2 3.2-6.4 7.2-6.4s6.8 2.2 7.2 6.4"/></svg>', TWO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.2" r="3.4"/><path d="M1.8 19.6c.3-3.7 2.7-5.8 6.2-5.8s5.9 2.1 6.2 5.8"/><path d="M15.2 4.9a3.4 3.4 0 0 1 .6 6.7M17.3 14c2.8.5 4.6 2.5 4.9 5.6"/></svg>';
-/** The robot's face on its plate at the top. */
-const robot = () => region(paint(96, 96, (c) => { c.scale(4, 4); c.lineWidth = 2.1; c.lineCap = c.lineJoin = "round"; c.strokeStyle = c.fillStyle = "#cfe6ff"; c.beginPath(); c.roundRect(4.5, 8, 15, 11, 3); c.moveTo(12, 8); c.lineTo(12, 4.6); c.moveTo(2.4, 12.4); c.lineTo(2.4, 15.4); c.moveTo(21.6, 12.4); c.lineTo(21.6, 15.4); c.moveTo(9.6, 16.3); c.lineTo(14.4, 16.3); c.stroke(); for (const [x, y, r] of [[12, 3.6, 1.5], [9.2, 12.8, 1.6], [14.8, 12.8, 1.6]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }), { mip: true });
 function against(two) { if (duo === two) return; hush(); later = []; pilot = false; here = 0; sfx.snap(); duo = two; box.firstChild.innerHTML = two ? ONE : TWO; if (two) { lv.rest(true); deal(); } else lv.rest(false); }
 export async function open() {
   alive = true; time = 0; duo = false; later = []; pilot = false; here = 0; away = 9; idle = 0; hold = null; s = null; Object.assign(arm, { x: stage.W * 0.6, y: -300, lean: 0, gone: 0 });
   box = el("div.sets"); el("button.round", { label: "Do log", html: TWO, point: true, air: () => against(!duo) }, box);
-  openMirror(); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json")]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n); openEdge(); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); face = robot(); layout(); await lv.open();
+  openMirror(); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json")]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n); openEdge(); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); face = robotFace(); layout(); await lv.open();
 }
 export function resize() { layout(); lv.resize(); }
 export function close() { alive = false; lv.close(); pic = null; closeMirror(); closeOutline(); hush(); H?.drop(); closeModels(); drop(P); drop(G?.all); drop(face); drop(result?.r); P = G = H = face = result = job = null; box = null; closeScore(); dropDemo(); clearParts(); }

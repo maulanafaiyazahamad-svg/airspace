@@ -7,7 +7,7 @@ if (N === "draw") { for (let n = +from; n <= +to; n++) { const l = level(n); if 
 const flip = (L) => L.map((b) => ({ ...b, y: -b.y }));
 function tries([err, skill], coins) {
   let L = coins.map((c) => T.piece(...c)), k = 0; while (L.length && k < 30) {
-    const g = T.thinks(flip(L), T.LINE, skill); let r; do r = g.next(); while (!r.done); const w = r.value; if (!w) break; const a = T.magnet(L, w.x, -T.LINE, -w.a + bell() * err), q = T.play(L, w.x, -T.LINE, a, w.v * (0.92 + 0.2 * Math.random()), 1 / 420); if (!(q.points && !q.foul && L.some((b) => b.k === T.QUEEN) && !q.left.some((b) => b.on && b.k === T.QUEEN))) k++; if (!q.foul) L = q.left.filter((b) => b.on && b.k);
+    const g = T.thinks(flip(L), T.LINE, skill); let r; do r = g.next(); while (!r.done); const w = r.value; if (!w) break; const a = T.magnet(L, w.x, -T.LINE, -w.a + bell() * err), q = T.play(L, w.x, -T.LINE, a, w.v * (0.92 + 0.2 * Math.random()), 1 / 420); const left = q.left.filter((b) => b.on && b.k), kinds = [1, 2, 3].flatMap((v) => Array(L.filter((b) => b.k === v).length - left.filter((b) => b.k === v).length).fill(v)); if (q.foul || !kinds.includes(T.QUEEN)) k++; if (q.foul && kinds.length) left.push(T.piece(kinds[(Math.random() * kinds.length) | 0], ...T.centre(left))); L = left;
   } return k;
 }
 /** A game against the robot, as in carrom.js: who pockets something goes on, the striker in a pocket gives a piece back. */
