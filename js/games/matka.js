@@ -2,8 +2,9 @@
 // low or high; what is right turns to gold and stays. Then a finger on the turning pot paints rings, leaves and flowers all the way round. The fire hardens it, and every pot
 // does something of its own: tea steams, coins fall into the money box, flowers come. It moves to the front of the table, where the last five are kept.
 // Levels (mitti.js), or making whatever one likes, with a brush and a fire of one's own. The things on the table are drawn by engine/lathe.js.
-import { stage, begin, end, room, draw, drop, glow, under, region, paint, cord, quad, pic as pics } from "../engine/gl.js";
-import { models, closeModels } from "../engine/model.js";
+import { stage, canvas, begin, end, room, draw, drop, glow, under, region, paint, cord, pic as pics } from "../engine/gl.js";
+import { quality } from "../engine/quality.js";
+import { models, closeModels, dropKept } from "../engine/model.js";
 import { turning, outlineOf, plateOf, discOf, leaning, inRoom, onScreen, turnedThings, openLathe, closeLathe, patternOn, STONE, WOOD, GOLD, FILL, GLASS } from "../engine/lathe.js";
 import { openScore, closeScore } from "../engine/score.js";
 import { levels } from "../engine/levels.js";
@@ -137,6 +138,7 @@ function phases(dt) {
     if (fire) { fire[1] = Math.max(0, fire[1] - dt / COOL); fire[0] = 2; } shows(dt); spin = pot.end === "sikke" ? Math.max(0, spin - dt * 9) : mix(spin, 1.5, Math.min(1, dt * 2.5)); if (pot.end === "sikke" && spin < 2.6) { const g = Math.round(turn / PI) * PI; spin = 0; turn += (g - turn) * Math.min(1, dt * 7); }
     if (t > SHOW[pot.end]) { phase = "end"; t = 0; if (pilot) { pot.done = false; fresh(); fake.y = 0; } else if (free) { made++; fresh(); } else if (which < job.pots.length - 1) { which++; fresh(); } else { phase = "won"; lv.win(0.9); } }
   } else if (phase === "won") { shows(dt); spin = pot.end === "sikke" ? 0 : 1.2; }
+  settle(clay, 0, dt);                      // what is right already goes on to the line by itself, even when the finger has left
   if (phase === "show" || phase === "won") { if (!lv.hold) lv.hold = true; }
   wet = phase === "dry" ? 1 - ease(t / 0.45) * 0.6 : phase === "fire" ? 0.4 * (1 - ease(t / 0.4)) : phase === "show" || phase === "won" ? 0 : 1; shake *= Math.exp(-dt * 2.6); showLine += ((job?.blind && !pilot && !lv.hold && idle < 4 ? 0 : 1) - showLine) * Math.min(1, dt * 5);
 }
@@ -157,13 +159,18 @@ function shelfThings() {
   return shelf.map((s) => { const f = s.fly === undefined ? 1 : ease(s.fly), k = mix(1, SMALL, f), o = place(mix(0, s.x, f), mix(0, LOW, f) + Math.sin(f * PI) * 0.55 + (s.hop ? Math.sin(s.hop * PI) * 0.03 : 0), mix(0, FRONT, f), k); return { p: s.p, ...o, small: f > 0.5, rows: s.rows, dye: s.dye, gloss: s.gloss, fire: [2, 0, 0], turn: s.turn }; });
 }
 
+/** The table with all shadows on it. Nothing on it moves, so it is worked out once and kept, until another pot stands there. */
+const table = { t: null, key: null, is: "" }; function tableTop(now) {
+  const feet = shelf.map((s, i) => ((s.fly ?? 1) > 0.9 ? [slotX(i, shelf.length), FRONT, 0.115, 0.34] : null)).filter(Boolean), is = [W, H, canvas.width, canvas.height, quality.level > 1, feet.map((f) => f[0].toFixed(2))].join(); if (is !== table.is) { table.is = is; models([], now, { keep: table, among: turnedThings([{ p: P.table, ...place(0, LOW - 0.1, 0), kind: WOOD, dye: TABLE, stand: [[0, 0, 0.80, 0.34], ...feet] }]) }); } draw(table, table.x, table.y, table.dw, table.dh);
+}
+
 /* ---------- the picture ---------- */
 const WHEEL = [0.115, 0.105, 0.10], TABLE = [0.155, 0.070, 0.031], TEA = [0.33, 0.135, 0.040], WATER = [0.05, 0.13, 0.17], EARTH = [0.055, 0.032, 0.02];
 function things() {
-  looks(); const o = shown, e = pot?.end, list = [], feet = shelf.map((s) => { const f = s.fly === undefined ? 1 : s.fly; return f > 0.9 ? [s.x, FRONT, 0.115, 0.34] : null; }).filter(Boolean), dye = DYES[pot.dye]; outlineOf(P.pot, o.r, o.h, { wall: o.wall, closed: o.closed });
+  looks(); const o = shown, e = pot?.end, list = [], dye = DYES[pot.dye]; outlineOf(P.pot, o.r, o.h, { wall: o.wall, closed: o.closed });
   const tilt = [Math.cos(turn) * shake, Math.sin(turn) * shake], rows = []; if (phase !== "lump" && phase !== "flop") for (const b of bands) { if (b.done < 1 && !free && (phase === "paint" || phase === "shape")) { if (phase === "paint") rows.push({ ...b, done: -(0.20 + 0.16 * Math.sin(time * 5 + b.y * 9)) }); } if (b.done > 0) rows.push(b); }
   const f = phase === "shape" || phase === "free" ? (hold ? inRoom(base, hold.x, hold.y * clay.h, 0) : null) : null;
-  list.push({ p: P.table, ...place(0, LOW - 0.1, 0), kind: WOOD, dye: TABLE, stand: [[0, 0, 0.80, 0.34], ...feet] }, { p: P.wheel, ...place(0, -0.1, 0), kind: STONE, dye: WHEEL, turn, wet: 1, cast: { p: P.pot, y: 0.1 - o.up } }, ...shelfThings());
+  list.push({ p: P.wheel, ...place(0, -0.1, 0), kind: STONE, dye: WHEEL, turn, wet: 1, cast: { p: P.pot, y: 0.1 - o.up } }, ...shelfThings());
   if (!pot.gone) list.push({ p: P.pot, ...place(0, o.up, 0), turn, wet, dye: dye[0], gloss: dye[1], rows, fire: fire || [-1, 0, 0], off: tilt, slot: pot.closed && (phase === "fire" || phase === "show" || phase === "won") ? SLOT : 0, touch: f && [f[0], f[1], f[2], 0.15 * S] });
   if (fill > 0 && e) { const y = o.h * mix(0.2, 0.86, ease(fill)), r = at(o.r, y / o.h) - o.wall - 0.004; if (r > 0.03) list.push({ p: P.disc, ...place(0, y, 0, r), kind: FILL, raw: [0, e === "chai" ? 1 : 0, 0], dye: e === "chai" ? TEA : e === "bhaap" ? [0.45, 0.24, 0.05] : WATER, gloss: 1 - fill * 0.6, small: true, turn }); }
   if ((e === "paudha" || e === "phool") && (phase === "show" || phase === "won")) { if (e === "paudha") { const y = o.h * 0.88, r = at(o.r, 0.88) - o.wall; list.push({ p: P.disc, ...place(0, y, 0, r), kind: FILL, raw: [1, 0, 0], dye: EARTH, small: true, turn }); } for (const w of flowers) { const g = over(clamp((clock() - w.at) / 0.55, 0, 1), 1.6); if (g <= 0.02) continue; const q = place(w.x, o.h * 0.86, w.z), h = w.tall * S * g; list.push({ flat: w.pic, x: q.x, y: q.y, z: q.z, w: h * 0.5, h, turn: w.lean * g + Math.sin(time * 1.7 + w.wob) * 0.035 }); } }
@@ -192,7 +199,7 @@ function helper(dt) {
   const k = Math.min(1, dt * (pilot ? 14 : 9)); if (fake.a < 0.1) { fake.x = q[0]; fake.y0 = q[1]; } else { fake.x += (q[0] - fake.x) * k; fake.y0 += (q[1] - fake.y0) * k; }
 }
 function picture(now, dt, real) {
-  models([], now, { among: turnedThings(things()) }); if (fire && fire[1] > 0.02) { const [x, y] = onScreen(base, 0, clay.h * clamp(fire[0], 0.1, 0.9), 0); glow(x, y, 190 * U, 0xff7a1e, 0.34 * fire[1] * (0.9 + 0.1 * Math.sin(time * 21))); } line(); drawSmoke(true); if (phase === "won" || (phase === "show" && t > 0.25)) { const [x, y] = onScreen(base, 0, clay.h * 0.6, 0); glow(x, y, 230 * U, 0xffe2a8, 0.10); }
+  tableTop(now); models([], now, { among: turnedThings(things()) }); if (fire && fire[1] > 0.02) { const [x, y] = onScreen(base, 0, clay.h * clamp(fire[0], 0.1, 0.9), 0); glow(x, y, 190 * U, 0xff7a1e, 0.34 * fire[1] * (0.9 + 0.1 * Math.sin(time * 21))); } line(); drawSmoke(true); if (phase === "won" || (phase === "show" && t > 0.25)) { const [x, y] = onScreen(base, 0, clay.h * 0.6, 0); glow(x, y, 230 * U, 0xffe2a8, 0.10); }
   if (lag.on && !pilot) { cutHand(); if (brush) { const [x, y] = lag.pts[8]; draw(pics.dot, x, y, 26 * U, 26 * U, 0, 0.75, brush.c, 0); } } if (fake.a > 0.02) demoPoint(fake.x, fake.y0, (pilot ? 0.96 : 0.82) * fake.a); drawParts(); lv.frame(real);
   under(() => { room(0.30, [[X, H * 0.40, 250 * U, 0xffe4c0, 0.42 + (fire ? 0.5 * fire[1] : 0)], [lag.on ? lag.cx : W * 0.7, lag.on ? lag.cy : H * 0.6, 200 * U, 0xfff0da, 0.55]]); if (pic) draw(pic, W / 2, H / 2, W, H); }); end();
 }
@@ -221,7 +228,7 @@ export async function open() {
   icons.brush = brushIcon(); openOutline(n); openEdge(); openLathe(); readySmoke(); ready = true; const own = free; await lv.open(); if (alive && own) { lv.rest(true); fresh(); }
 }
 export function resize() { layout(); lv.resize(); }
-export function close() { alive = ready = false; lv.close(); pic = null; closeMirror(); closeOutline(); quiet(); closeLathe(); closeModels(); Object.values(icons).forEach(drop); icons = {}; shelf = []; pot = clay = job = null; bands = []; box = null; closeScore(); dropDemo(); clearParts(); clearSmoke(); dropSmoke(); }
-export const debug = () => ({ ready, phase, t: +t.toFixed(2), which, id: pot?.id || "", n: clay?.n ?? 0, h: +(clay?.h || 0).toFixed(3), hold: !!hold, brush: brush ? bands.indexOf(brush) : -1, bands: bands.map((b) => +b.done.toFixed(2)), pilot, free, mode, tool, blind: !!job?.blind, still: !!lv.hold, shelf: shelf.length, help: +fake.a.toFixed(2), end: pot?.end || "", wet: +wet.toFixed(2), late: late(), lv: lv.debug() });
+export function close() { alive = ready = false; lv.close(); pic = null; closeMirror(); closeOutline(); quiet(); closeLathe(); dropKept(table); table.is = ""; closeModels(); Object.values(icons).forEach(drop); icons = {}; shelf = []; pot = clay = job = null; bands = []; box = null; closeScore(); dropDemo(); clearParts(); clearSmoke(); dropSmoke(); }
+export const debug = () => ({ ready, phase, t: +t.toFixed(2), which, id: pot?.id || "", n: clay?.n ?? 0, h: +(clay?.h || 0).toFixed(3), hold: !!hold, brush: brush ? bands.indexOf(brush) : -1, bands: bands.map((b) => +b.done.toFixed(2)), pilot, free, mode, tool, blind: !!job?.blind, still: !!lv.hold, at: lag.on ? [Math.round(lag.pts[8][0]), Math.round(lag.pts[8][1])] : null, shelf: shelf.length, help: +fake.a.toFixed(2), end: pot?.end || "", wet: +wet.toFixed(2), late: late(), lv: lv.debug() });
 /** For the tests: where the line lies at a height from 0 to 1, where a row is painted, and so on. */
 export const test = { lv, plan, line: (y, s = 1) => onScreen(base, s * at(clay.T || clay.r, y), y * clay.h, 0).slice(0, 2).map(Math.round), wall: (y, s = 1) => onScreen(base, s * at(clay.r, y), y * clay.h, 0).slice(0, 2).map(Math.round), row: (i) => { const b = bands[i]; return b && onScreen(base, 0.05, b.y, at(clay.r, b.y / clay.h)).slice(0, 2).map(Math.round); }, open: (y) => open_(clay, y), rows: () => bands, clay: () => clay, shape: () => { clay.r.set(clay.T); shaped(); }, paint: () => { bands.forEach((b) => { b.done = 1; }); phase = "dry"; t = 0; }, make(id, dye = 0, dress = 0, rows = 4) { coins = []; flowers = []; fill = 0; lid = 9; pot = { ...POTS[id], id, r: curve(POTS[id].r), dye, dress, rows }; clay = lump(pot); clay.r.set(clay.T); clay.done.fill(1); clay.n = N; bands = dressed(pot.r, pot.h, dress, dye, rows).map((b) => ({ ...b, done: 1, from: 0 })); trace(); }, phase(p, at_ = 0) { phase = p; t = at_; }, finish: () => { fire = [2, 0, 0]; finished(); }, burn: () => burns(), change, IDS, still(f) { alive = !f; }, shelf: () => shelf };

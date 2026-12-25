@@ -49,7 +49,6 @@ vec4 nd(vec3 x){ vec3 p=floor(x), w=x-p, u=w*w*(3.-2.*w), d=6.*w*(1.-w); ivec3 i
 float rad(float y){ float h=clamp(y/shed.y,0.,1.)*${RN - 1}.; int i=int(h); return mix(R[i],R[min(i+1,${RN - 1})],h-float(i)); }
 float gap(vec3 q){ float p=length(q.xz); if(q.y>shed.y) return length(vec2(max(p-rad(shed.y),0.),q.y-shed.y)); return (p-rad(max(q.y,0.)))*.82; }
 void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; float nv=clamp(dot(n,v),0.,1.), f=1.-nv; f=f*f*f*f*f;
-  if(kind==5){ float g=(.05+.95*pow(1.-nv,1.9))*al; o=vec4(dye*g,g*.30); return; }
   float cs=cos(turn), sn=sin(turn), r0=length(O.xz); vec3 P=vec3(O.x*cs+O.z*sn,O.y,O.z*cs-O.x*sn), T=normalize(vec3(-n.y*O.x,0.,-n.y*O.z)/max(r0,1e-3)+vec3(0.,1.,0.)*.001); vec3 no=transpose(Q)*n, me=vec3(-no.y*O.x/max(r0,1e-3),length(no.xz),-no.y*O.z/max(r0,1e-3)); me=normalize(me+1e-4);
   bool in_=kind==0&&s>rim+1.5; float h=O.y/top, an=atan(P.z,P.x); vec3 c=dye, G=vec3(0.), glow=vec3(0.); float rough=.8, coat=0., shine=1., metal=0.;
   if(kind==0){ vec4 a=nd(P*vec3(9.,13.,9.)), b=steps>0 ? nd(P*46.) : vec4(.5,0.,0.,0.); float ring=O.y*34.+an*.159155+a.x*1.1, w=6.2831853*ring, front=fire.x, bk=smoothstep(front+.10,front-.06,h+(a.x-.5)*.16);
@@ -76,15 +75,17 @@ void main(){ vec3 n=normalize(N), v=normalize(E); if(!gl_FrontFacing) n=-n; floa
   if(touch.w>0.){ vec3 e=vec3(eye.x,-eye.y,eye.z)-E-touch.xyz; float d=dot(e,e)/(touch.w*touch.w); ao*=1.-.50*exp(-d*1.1); sun*=1.-.55*exp(-d*.7); coat=mix(coat,1.,step(.5,wet)*.5*exp(-d)); }
   vec3 lit=mix(vec3(.10,.088,.08),vec3(.30,.345,.42),n.y*.5+.5)*mix(.22,1.,ao)+vec3(2.25,2.12,1.92)*max(nl,0.)*sun*mix(1.,ao,.25)+(vec3(.42,.47,.55)*max(dot(n,vec3(.80,.18,.57)),0.)+vec3(.5,.55,.62)*max(dot(n,vec3(.25,.45,-.86)),0.))*ao;
   vec3 r=reflect(-v,n), hv=normalize(L+v); float so=clamp(ao*1.4-.25,0.,1.)*mix(.5,1.,max(sun,step(r.y,0.))), nh=max(dot(n,hv),0.); vec3 x;
-  if(metal>.5) x=c*around(r,1.8)*so*1.1+c*lit*.62+vec3(1.,.86,.5)*pow(nh,22.)*.9*sun; else { x=c*lit+around(r,rough*5.5)*(.04+(1.-rough)*f*.8)*so; float fc=(.04+.96*f)*coat; x=x*(1.-fc*.6)+around(r,mix(3.4,.9,coat))*fc*so*.85+vec3(1.,.97,.92)*pow(nh,mix(26.,120.,coat))*mix(.05,.85,coat*coat)*sun*max(nl,0.); }
+  if(metal>.5) x=c*around(r,1.8)*so*1.1+c*(.34+lit*.62)+vec3(1.,.86,.5)*pow(nh,22.)*.9*sun; else { x=c*lit+around(r,rough*5.5)*(.04+(1.-rough)*f*.8)*so; float fc=(.04+.96*f)*coat; x=x*(1.-fc*.6)+around(r,mix(3.4,.9,coat))*fc*so*.85+vec3(1.,.97,.92)*pow(nh,mix(26.,120.,coat))*mix(.05,.85,coat*coat)*sun*max(nl,0.); }
   x=x*light+glow; x=x*(1.06+x*.25)/(1.+x*.72); x=sqrt(clamp(x,0.,1.)); o=vec4(x*al,al); }`;
 
+// The glass that shows how a pot shall look: a small program of its own. Drawing it with the big one, but without writing the depth, cost a weak phone half a second more while the game loaded.
+const GLASSF = HEAD + `centroid in vec3 N, E, O; uniform vec3 dye; uniform float al; out vec4 o; void main(){ float g=(.05+.95*pow(1.-abs(dot(normalize(N),normalize(E))),1.9))*al; o=vec4(dye*g,g*.30); }`;
 // A flat picture that stands among them (a flower in a vase): its foot lies at a place in the room.
 const FLATV = HEAD + `uniform vec4 at, eye, box; uniform vec3 size; uniform vec2 deep; out vec2 uv; void main(){ vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); float c=cos(size.z), s=sin(size.z); vec2 q=vec2((k.x-.5)*size.x,k.y*size.y); q=vec2(q.x*c+q.y*s,q.y*c-q.x*s); vec3 w=vec3(at.x+q.x,at.y-q.y,at.z); float e=(eye.z-w.z)/eye.z;
   uv=vec2(mix(box.x,box.z,k.x),mix(box.w,box.y,k.y)); gl_Position=vec4((w.x-eye.x)/eye.x,(w.y-eye.y)/eye.y,deep.x+deep.y*e,e); }`;
 const FLATF = HEAD + `in vec2 uv; uniform sampler2D pic; uniform float al; out vec4 o; void main(){ vec4 c=texture(pic,uv); if(c.a<.05) discard; o=c*al; }`;
 
-let P = null, F = null, art = null, grids = {};
+let P = null, F = null, C = null, art = null, grids = {};
 /** Two nets that the line is pulled over: a fine one for what stands in the middle, a coarse one for small things. */
 function grid(many) {
   if (grids[many]) return grids[many]; const gl = stage.gl, v = new Float32Array(K * (many + 1) * 2), ix = new Uint16Array((K - 1) * many * 6), vao = gl.createVertexArray(); let n = 0; for (let j = 0; j <= many; j++) for (let i = 0; i < K; i++) { v[n++] = i; v[n++] = j / many; } n = 0;
@@ -113,7 +114,7 @@ function patterns() {
 export const patternOn = (c, k, a, b) => PATTERNS[k - 1](c, a, b);
 /** Builds what is needed while a game loads, so that nothing stops later. */
 export function openLathe() {
-  P ||= program(VS, FS); F ||= program(FLATV, FLATF); art ||= patterns(); grid(64); grid(28); if (P.tried) return; P.tried = true; const p = outlineOf(turning(), [1, 1], 1), o = { p, x: 0, y: 0, z: 0, size: 0.01, Q: leaning(0.3), rows: [{ a: 0.2, b: 0.5, c: 0xffffff, kind: 1 }] };
+  P ||= program(VS, FS); F ||= program(FLATV, FLATF); C ||= program(VS, GLASSF); art ||= patterns(); grid(64); grid(28); if (P.tried) return; P.tried = true; const p = outlineOf(turning(), [1, 1], 1), o = { p, x: 0, y: 0, z: 0, size: 0.01, Q: leaning(0.3), rows: [{ a: 0.2, b: 0.5, c: 0xffffff, kind: 1 }] };
   warm(() => models([], performance.now(), { alpha: 0, among: { ...turnedThings([o, { ...o, kind: GLASS }, { flat: pic.dot, x: 0, y: 0, z: 0, w: 0.01, h: 0.01 }]), box: [0, 0, 2, 2] } }));
 }
 export function closeLathe() { const gl = stage.gl; if (art) gl.deleteTexture(art); art = null; for (const k in grids) { const g = grids[k]; gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vb); gl.deleteBuffer(g.ib); } grids = {}; }
@@ -132,12 +133,13 @@ export function turnedThings(list) {
     const gl = stage.gl, u = P.u, best = quality.level > 3 ? 11 : quality.level > 1 ? 8 : 0; gl.useProgram(P.p); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, art); gl.uniform1i(u.art, 4); gl.uniform1i(u.sky, 0); gl.uniform4f(u.eye, stage.W / 2, stage.H / 2, lens.far, 0); gl.uniform2f(u.deep, deep[0], deep[1]); gl.uniform1f(u.now, (stage.t / 1000) % 100); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CCW); let net = null;
     for (const o of list) {
       if (o.flat) { const f = F.u, r = o.flat; gl.useProgram(F.p); gl.bindVertexArray(grid(28).vao); gl.disable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, r.t); gl.uniform1i(f.pic, 5); gl.uniform4f(f.eye, stage.W / 2, stage.H / 2, lens.far, 0); gl.uniform2f(f.deep, deep[0], deep[1]); gl.uniform4f(f.at, o.x, o.y, o.z, 0); gl.uniform4f(f.box, r.u0, r.v0, r.u1, r.v1); gl.uniform3f(f.size, o.w, o.h, o.turn || 0); gl.uniform1f(f.al, o.alpha ?? 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindTexture(gl.TEXTURE_2D, null); gl.enable(gl.CULL_FACE); gl.useProgram(P.p); net = null; continue; }
-      const p = o.p, c = o.cast?.p || p, g = grid(o.small ? 28 : 64), rows = o.rows || [], glass = o.kind === GLASS; if (g !== net) { net = g; gl.bindVertexArray(g.vao); }
+      const p = o.p, c = o.cast?.p || p, g = grid(o.small ? 28 : 64), rows = o.rows || []; if (g !== net) { net = g; gl.bindVertexArray(g.vao); }
+      if (o.kind === GLASS) { const q = C.u, d = o.dye || WHITE; gl.useProgram(C.p); gl.uniform4f(q.eye, stage.W / 2, stage.H / 2, lens.far, 0); gl.uniform2f(q.deep, deep[0], deep[1]); gl.uniform4fv(q.line, p.line); gl.uniform4f(q.at, o.x, o.y, o.z, o.size); gl.uniformMatrix3fv(q.Q, false, o.Q); gl.uniform2f(q.off, 0, 0); gl.uniform3f(q.dye, d[0], d[1], d[2]); gl.uniform1f(q.al, o.alpha ?? 1); gl.depthMask(false); gl.drawElements(gl.TRIANGLES, (p.n - 1) * g.many * 6, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.useProgram(P.p); continue; }
       gl.uniform4fv(u.line, p.line); gl.uniform1fv(u.R, c.R); gl.uniform4f(u.at, o.x, o.y, o.z, o.size); gl.uniformMatrix3fv(u.Q, false, o.Q); gl.uniform4f(u.shed, o.cast?.y || 0, c.top, p.wide, 0); gl.uniform1f(u.turn, o.turn || 0); gl.uniform1f(u.rim, p.rim); gl.uniform1f(u.top, p.top); gl.uniform1i(u.kind, o.kind || 0); gl.uniform1i(u.steps, o.small ? Math.min(best, 4) : best);
       gl.uniform3fv(u.raw, o.raw || RAW); gl.uniform3fv(u.dye, o.dye || WHITE); gl.uniform3fv(u.light, o.light || WHITE); gl.uniform1f(u.wet, o.wet || 0); gl.uniform1f(u.gloss, o.gloss || 0); gl.uniform1f(u.al, o.alpha ?? 1); gl.uniform2f(u.off, o.off?.[0] || 0, o.off?.[1] || 0); const f = o.fire; gl.uniform4f(u.fire, f ? f[0] : -1, f ? f[1] : 0, f ? f[2] : 0, o.slot || 0); const t = o.touch; if (t) gl.uniform4f(u.touch, t[0], -t[1], t[2], t[3]); else gl.uniform4f(u.touch, 0, 0, 0, 0);
       const n = Math.min(ROWS, rows.length); gl.uniform1i(u.rows, n); if (n) { for (let i = 0; i < n; i++) { const q = rows[i], h = q.hue || (q.hue = hue(q.c)); rowM.set([q.a, q.b, q.kind || 0, q.n || 1], i * 4); inkM.set([h[0], h[1], h[2], q.done ?? 1], i * 4); fromM[i] = (q.from || 0) - (o.turn || 0) * 0; } gl.uniform4fv(u.row, rowM); gl.uniform4fv(u.ink, inkM); gl.uniform1fv(u.from, fromM); }
       const s = Math.min(STANDS, o.stand?.length || 0); gl.uniform1i(u.stands, s); if (s) { for (let i = 0; i < s; i++) standM.set(o.stand[i], i * 4); gl.uniform4fv(u.stand, standM); }
-      if (glass) gl.depthMask(false); gl.drawElements(gl.TRIANGLES, (p.n - 1) * g.many * 6, gl.UNSIGNED_SHORT, 0); if (glass) gl.depthMask(true);
+      gl.drawElements(gl.TRIANGLES, (p.n - 1) * g.many * 6, gl.UNSIGNED_SHORT, 0);
     }
     gl.disable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
   } };

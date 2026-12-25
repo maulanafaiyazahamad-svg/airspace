@@ -33,8 +33,8 @@ const BEL = [1, 0.17, 1.7], DOTS = [2, 0.085, 1], TRI = [3, 0.12, 1], PHOOL = [4
 export const ROWS = [BEL, DOTS, TRI, PHOOL, LEHAR, PATTI, MOTI, KAIRI];
 // How a pot can be painted: [row, how far above or below the widest place (in units), which of the four colours], the most beautiful one first
 const DRESS = [
-  [[BEL, 0, 0], [RING, 0.125, 1], [RING, -0.125, 1], [PATTI, -0.24, 0]], [[PHOOL, 0, 0], [RING, 0.125, 1], [RING, -0.125, 1], [DOTS, 0.20, 0]], [[TRI, 0.02, 1], [WIDE, -0.08, 1], [DOTS, 0.13, 0], [RING, 0.20, 1]],
-  [[KAIRI, 0, 0], [RING, 0.13, 1], [RING, -0.13, 1], [LEHAR, -0.225, 2]], [[LEHAR, 0, 0], [WIDE, 0.12, 1], [WIDE, -0.12, 1], [MOTI, 0.22, 0]], [[PATTI, 0.03, 0], [WIDE, -0.085, 1], [MOTI, 0.16, 1], [RING, 0.23, 0]], [[MOTI, 0, 0], [WIDE, 0.095, 1], [WIDE, -0.095, 1], [BEL, 0.23, 0]],
+  [[BEL, 0, 0], [RING, 0.125, 1], [RING, -0.125, 1], [PATTI, -0.24, 0]], [[PHOOL, 0, 0], [RING, 0.125, 1], [RING, -0.125, 1], [DOTS, 0.20, 0]], [[TRI, 0.02, 1], [WIDE, -0.086, 1], [DOTS, 0.13, 0], [RING, 0.20, 1]],
+  [[KAIRI, 0, 0], [RING, 0.13, 1], [RING, -0.13, 1], [LEHAR, -0.225, 2]], [[LEHAR, 0, 0], [WIDE, 0.12, 1], [WIDE, -0.12, 1], [MOTI, 0.22, 0]], [[PATTI, 0.03, 0], [WIDE, -0.092, 1], [MOTI, 0.16, 1], [RING, 0.23, 0]], [[MOTI, 0, 0], [WIDE, 0.095, 1], [WIDE, -0.095, 1], [BEL, 0.23, 0]],
 ];
 /** The rows for a pot: [{ a, b, c, kind, n }], heights from 0 to 1. They stay on the pot, whatever its shape. */
 export function dressed(r, h, dress, dye, many = 4) {
