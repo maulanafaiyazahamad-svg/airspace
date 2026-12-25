@@ -8,6 +8,7 @@ import { stage, begin, end, room, draw, glow, shine, line, flush, forget, drop, 
 import { round, stalk, workshop, solids, solidsEnd, solid, dropSolids, spin } from "../engine/solid.js";
 import { mesh, drawMesh, dropMesh, openInk } from "../engine/ink.js";
 import { ptr } from "../engine/pointer.js";
+import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
 import { part, burst, moveParts, drawParts, clearParts, SHRED, RAG, DUST } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
 import { levels } from "../engine/levels.js";
@@ -239,7 +240,7 @@ export function frame(t, dt) {
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += real / 0.62; if (f.t >= 1) { flyers.splice(i, 1); arrive(f); } } for (const l of lamps) l.t += real; if (bunch) partyStep(real);
   for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const [, ids] = later.splice(i, 1)[0]; sayAll(typeof ids === "function" ? ids() : ids); quiet = 0; }
   if (phase === "play" && lv.ready && !lv.hold) { dry += real; quiet += real; if (quiet > 7.5 && away < 9 && !later.length) { quiet = 0; sayAll(question()); } }
-  lights.length = 0; lights.push([W * 0.3, H * 0.5, H * 0.5, 0xfff0d6, 0.34]); if (lit()) lights.push([W / 2, mix(sign.y, H * 0.33, sign.big), mix(170, 260, sign.big) * U, sign.c0, (0.42 + sign.flash * 0.28) * sign.fade]); room(0.46, lights);
+  lights.length = 0; lights.push([W * 0.3, H * 0.5, H * 0.5, 0xfff0d6, 0.34]); if (lit()) lights.push([W / 2, mix(sign.y, H * 0.33, sign.big), mix(170, 260, sign.big) * U, sign.c0, (0.42 + sign.flash * 0.28) * sign.fade]); room(0.46, lights); handLight();
   const help = phase === "play" && !job.rain && dry > 7 ? 0.5 + 0.5 * Math.sin(time * 5) : 0; if (help) for (const o of all) if (o.right && !o.whizz) glow(o.x, o.y, o.size * 2.1, 0xffffff, 0.2 + 0.4 * help);
   if (bunch?.r && bunch.state) for (const o of all) if (o.tie) { const k = o.size * 1.34; line(o.x - o.R[6] * k, o.y + o.R[7] * k, bunch.x, bunch.y - 56 * U, 1.6 * U, 0.85, 0xf4efe4); }
   for (const o of all) if (o.string) thread(o.string, U);
@@ -276,10 +277,10 @@ export async function open() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (PLAY[s.name]) name = s.name; knows = !!s.knows; if (s.places) { for (const k in PLAY) { const i = s.places[k]; if (i > 0 && read(PLAY[k].id).at === 1) put(PLAY[k].id, i + 1 + Math.floor(i / 4)); } remember(); } } catch {} items = PLAY[name].items;        // who had got as far as M before there were levels goes on there
   const box = el("div.sets"); buttons = {}; for (const k in PLAY) buttons[k] = el("button.round" + (k === name ? ".on" : ""), { air: () => choose(k), text: PLAY[k].face, label: PLAY[k].face }, box);
   const voices = Promise.all(PLAY[name].packs.map(loadVoice)); loadPoint(); for (const s of plan(read(PLAY[name].id).at).signs) want(s.end); await Promise.all([loadGlyphs(), document.fonts.load('700 100px Baloo', "Aअ1")]); if (!alive) return;
-  openInk(); openShine(); pictures(); sheetOpen(); await Promise.race([voices, new Promise((r) => setTimeout(r, 1500))]); if (!alive) return; await lv.open(); ready = alive;
+  openInk(); openShine(); openHandLight(); pictures(); sheetOpen(); await Promise.race([voices, new Promise((r) => setTimeout(r, 1500))]); if (!alive) return; await lv.open(); ready = alive;
 }
 export function close() {
-  alive = ready = false; lv.close(); hush(); dropDemo(); clearParts(); dropSigns(); pics.forEach(drop); pics.clear(); drop(ring); if (plate) drop(plate.all); ring = plate = shown = null; if (S) { stage.gl.deleteTexture(S.t); dropSolids(S.set); S = null; } all = []; flyers = []; buttons = {}; phase = "";
+  alive = ready = false; closeHandLight(); lv.close(); hush(); dropDemo(); clearParts(); dropSigns(); pics.forEach(drop); pics.clear(); drop(ring); if (plate) drop(plate.all); ring = plate = shown = null; if (S) { stage.gl.deleteTexture(S.t); dropSolids(S.set); S = null; } all = []; flyers = []; buttons = {}; phase = "";
 }
 export function resize() { layout(); if (!ready) return; lv.resize(); if (sign) { const { i, on, y, big, lit, off } = sign, t = turning; dropSigns(); show(i); Object.assign(sign, { on, y, big, lit, off }); turning = t; for (const f of flyers) { f.t = 1; f.s = sign; f.part = sign.g[Math.min(sign.g.length - 1, sign.lit)] || sign.g[0]; } } }
 export const look = { dim: 0 };

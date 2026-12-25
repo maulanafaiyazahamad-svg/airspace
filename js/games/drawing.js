@@ -4,6 +4,7 @@
 import { stage, begin, end, room, shine, glow, draw, pic, into, lay, layLight, surface, dropSurface, chain, soften, shade, drop, openShine } from "../engine/gl.js";
 import { mesh, drawMesh, dropMesh, growing, even, bend, lengthOf, openInk } from "../engine/ink.js";
 import { ptr, near, sighted, tips } from "../engine/pointer.js";
+import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
 import { penLine } from "../engine/pen.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK, DUST } from "../engine/parts.js";
 import { perfect, pairUp } from "../engine/shapes.js";
@@ -160,7 +161,7 @@ export function frame(now, dt) {
   dim += (DARK[dark] - dim) * Math.min(1, dt * 5); hud.classList.toggle("drawing", !!cur);
 
   const glowNow = cur && BRUSH[cur.kind].shines, L = glowNow ? lights.concat([[cur.bx, cur.by, 170, cur.kind === "rainbow" ? 0xffffff : cur.c0, 0.6]]) : lights;
-  begin(now); room(dim, L);
+  begin(now); room(dim, L); handLight(0.85 - 0.2 * dim);
   if (baked) lay(ink); else for (const s of strokes) if (!held?.set.has(s)) paintLine(s, false);
   if (cur) { const T = way.tail(cur.bx, cur.by); if (BRUSH[cur.kind].stamps) { const p = cur.pts; cur.pts = p.concat(T); paintLine(cur, false); cur.pts = p; } else { cur.m = pen.mesh(T); paintLine(cur, false); } }
   if (melting && melting.s.m) paintLine(melting.s, false); if (halo?.on) layLight(halo[0], sym ? 0.8 : 1.3);
@@ -209,11 +210,11 @@ function restore() {
   try { const o = JSON.parse(localStorage.getItem(KEY()) || "null"); if (!o) return; const k = stage.W / o.w; for (const [kind, c0, c1, R, gid, s0, j, f] of o.d) { if (!BRUSH[kind]) continue; const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([(f[i] / 2) * k, (f[i + 1] / 2 - o.h / 2) * k + stage.H / 2]); if (pts.length < 2) continue; add({ id: nextId++, gid, kind, c0, c1, R: R * k, pts, s0, joinA: !!(j & 1), joinB: !!(j & 2), t: 0 }); nextId = Math.max(nextId, gid + 1); if (BRUSH[kind].stamps) want(kind); } } catch {}
 }
 export async function open(o) {
-  opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; cur = held = melting = null; flying = []; rub = false; ready = true; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts(); openInk(); openShine();
+  opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; cur = held = melting = null; flying = []; rub = false; ready = true; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts(); openInk(); openShine(); openHandLight();
   if (sym && brush === "neon") colour = COLOURS[4]; buildTray(); restore(); paintTray();
 }
 export function close() {
-  if (cur) stop(false); if (melting) { add(melting.s); melting = null; } put(); alive = false; hud.classList.remove("drawing"); all.forEach((s) => dropMesh(s.m)); all.clear(); strokes = []; past = []; flying = []; held = null; pen.drop(); dropSurface(ink); ink = null; halo?.forEach(dropSurface); halo = null; haloKey = ""; stamps.forEach(drop); stamps.clear(); tray = more = null;
+  if (cur) stop(false); if (melting) { add(melting.s); melting = null; } put(); alive = false; closeHandLight(); hud.classList.remove("drawing"); all.forEach((s) => dropMesh(s.m)); all.clear(); strokes = []; past = []; flying = []; held = null; pen.drop(); dropSurface(ink); ink = null; halo?.forEach(dropSurface); halo = null; haloKey = ""; stamps.forEach(drop); stamps.clear(); tray = more = null;
 }
 /** For the tests. */
 export const debug = () => ({ strokes: strokes.map((s) => ({ kind: s.kind, n: s.pts.length, box: s.box.map((v, i) => Math.round(v + (i % 2 ? s.y : s.x))), len: Math.round(s.len) })), drawing: !!cur, held: !!held, past: past.length, brush, colour, baked });

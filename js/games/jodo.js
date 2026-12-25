@@ -165,9 +165,9 @@ export function frame(now, dt) {
     for (const p of pieces) { const Q = p.spin ? after(p.Q, about(1, 0, 0, p.spin)) : p.Q, e = { alpha: p.a, far: p.mode === "float" }; put(list, p.part, p.x, p.y, p.k, Q, e); if (p.more) { const l = list[list.length - 1]; p.more.forEach((x) => list.push({ ...l, part: x })); } }
     if (d && d.closed !== undefined && demo.t > 0.85) { const h = home(d.q), k = small(demo.p.part); put(list, demo.p.part, d.px, d.py, k + (1.02 - k) * d.b, between(demo.p.Q, h.Q, d.b), { alpha: 0.8 * d.a, far: true }); }
     drawSmoke(false); models(list, now, { sweep: ended > 0.35 ? [((ended - 0.35) / 0.75 - 0.5) * W * 1.5, 70 * U, 1.5] : null }); drawSmoke(true);
-    cutHand();
+    if (d) demoHand(d.x, d.y, d.closed, 0.92 * d.a); cutHand();
   }
-  drawParts(); if (d) demoHand(d.x, d.y, d.closed, 0.92 * d.a); lv.frame(pass); behind(() => room(dark, lights)); end();
+  drawParts(); lv.frame(pass); behind(() => room(dark, lights)); end();
 }
 
 /* ---------- for the tests ---------- */

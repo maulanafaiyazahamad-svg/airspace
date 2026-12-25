@@ -6,6 +6,7 @@ import { openScore, closeScore, number } from "../engine/score.js";
 import { levels } from "../engine/levels.js";
 import { picture } from "../engine/assets.js";
 import { ptr } from "../engine/pointer.js";
+import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
 import { solids, solidsEnd, solid, turned, spin } from "../engine/solid.js";
 import { burst, moveParts, drawParts, clearParts, SHRED, RAG, DUST } from "../engine/parts.js";
 import * as sfx from "../engine/sfx.js";
@@ -124,7 +125,7 @@ export function frame(t, dt) {
   real = Math.min(dt, 0.05); time += real; begin(t); if (!O) { end(); return; }
   if (!lv.paused) hands(real); slow = Math.max(0, slow - real); const d = lv.paused ? 0 : real * (slow > 0 ? 0.3 : 1) * (waiting ? 1 : pace) * (balls.length > 1 ? 0.86 : 1); for (let left = d; left > 0; left -= 0.02) for (const o of balls) moveBall(o, Math.min(0.02, left)); balls = balls.filter((o) => !o.gone && !(o.leaving && o.low > 1.2)); moveParts(real);
   moveGem(d); for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= lv.paused ? 0 : real) <= 0) { const [, id, more] = later[i]; later.splice(i, 1); if (!more) say(id); else if (lv.playing) { balls.push(make(id, W * (more % 2 ? 0.28 : 0.72), -90 * U)); if (more === 1) say("ball_do"); } }
-  const b = balls[0] || { x: W / 2, y: H * 0.4 }; lights.length = 0; lights.push([W * 0.25, H * 0.06, H * 0.5, 0xfff0d6, 0.45], [b.x, b.y, 190 * U, 0xffffff, 0.24]); room(0.46, lights);
+  const b = balls[0] || { x: W / 2, y: H * 0.4 }; lights.length = 0; lights.push([W * 0.25, H * 0.06, H * 0.5, 0xfff0d6, 0.45], [b.x, b.y, 190 * U, 0xffffff, 0.24]); room(0.46, lights); handLight();
   // the count, big and quiet behind the ball
   pop = Math.max(0, pop - real * 3.2); if (count) { const k = (count > 99 ? 0.74 : 1) * (1 + 0.35 * Math.sin(Math.min(1, 1 - pop) * 3.1416) * pop); number(count, W / 2, H * 0.42, 230 * U * k, (0.34 + 0.5 * pop) * (lv.playing ? 1 : 0.4)); } drawGem();
   for (const o of balls) { const h = clamp((floor - o.y) / H, 0, 1), r = radius(o); shade(o.x, floor + 2 * U, r * (1.5 - 0.5 * h), r * (0.24 - 0.06 * h), 0.62 * (1 - h) ** 1.3 + 0.1); }
@@ -152,10 +153,10 @@ function pictures() {
 }
 export async function open() {
   alive = true; time = count = hops = pop = idle = taught = slow = 0; pace = 1; rings = []; later = []; gem = null; waiting = true; was.on = false; was.lost = 9; clearParts(); balls = []; shows = true;
-  try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); loadVoice("gino"); loadVoice("ball"); loadVoice("wah");
+  try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadPoint(); openHandLight(); loadVoice("gino"); loadVoice("ball"); loadVoice("wah");
   const [o, g] = await Promise.all([loadBalls(() => alive), picture("level/star.webp")]); if (!alive || !o) { dropBalls(o); drop(g); return; } O = o; gold = g; W = 0; layout(); openScore(); pictures(); await lv.open();
 }
-export function close() { alive = false; lv.close(); hush(); clearParts(); dropBalls(O); O = null; drop(ring); drop(gold); ring = gold = null; closeScore(); dropDemo(); balls = []; rings = []; later = []; gem = null; }
+export function close() { alive = false; closeHandLight(); lv.close(); hush(); clearParts(); dropBalls(O); O = null; drop(ring); drop(gold); ring = gold = null; closeScore(); dropDemo(); balls = []; rings = []; later = []; gem = null; }
 export function resize() { if (O) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!O, balls: balls.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(radius(o)), Math.round(o.vy), !!o.low]), count, waiting, pace: +pace.toFixed(2), gem: gem && [Math.round(gem.x), Math.round(gem.y)], lv: lv.debug() });

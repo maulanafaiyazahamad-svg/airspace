@@ -225,8 +225,8 @@ function picture(now, dt, real) {
   const down = [], front = [], hand = lag.on && !pilot; for (const c of cards) (c.open > 0.5 && !flat() ? front : down).push(posed(c)); piles.forEach((p, w) => p.forEach((c, i) => { const [x, y] = slot(w, i, p.length + joins.filter((j) => j.who === w).length); down.push({ x, y, z: i * 1.6 * U, size: pileSize(), Q: around(w ? -0.16 : 0.16, 0.05, (w ? -1 : 1) * 0.05), face: c.face, dye }); }));
   if (phase === "deal" && t < 0.35 + cards.length * 0.045 + 0.5) down.sort(far); for (const j of joins) front.push(...joined(j)); for (const c of down) dim(c, 0.5);
   drawCards(down, now, { things: H && !(!rival() && arm.y < -200 * U) && (!H.apart || H.flying) ? H.list([]) : [], hand: hand ? lines() : null, move: [15 * U, 24 * U], soft: 13 * U });
-  if (hand) cutHand(); if (front.length) { front.sort(far); for (const c of front) dim(c, 0.42); drawCards(front, now); }
-  counts(); if (fake.a > 0.02) demoPoint(fake.x, fake.y, (pilot ? 0.96 : 0.8) * fake.a); drawParts(); if (result) prize(); lv.frame(real);
+  if (hand && fake.a > 0.02) demoPoint(fake.x, fake.y, 0.8 * fake.a, true); if (hand) cutHand(); if (front.length) { front.sort(far); for (const c of front) dim(c, 0.42); drawCards(front, now); }
+  counts(); if (!hand && fake.a > 0.02) demoPoint(fake.x, fake.y, (pilot ? 0.96 : 0.8) * fake.a, true); drawParts(); if (result) prize(); lv.frame(real);
   under(() => { room(0.46, [[lag.on ? lag.cx : W / 2, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.7], [W / 2, HH * 0.4, 280 * U, turn && phase !== "deal" ? 0xbfe0ff : 0xffe9c8, 0.35]]); behind(); }); end();
 }
 /** The pairs everybody has: the player's on the left, the other one's on the right. The one whose turn it is stands out. */

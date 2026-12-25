@@ -3,6 +3,7 @@
 // give some back, a hot chilli costs some. In between it rains fruit, or a giant one comes that takes many cuts.
 import { stage, begin, end, room, draw, quad, glow, text, drop, pic, region, paint, box } from "../engine/gl.js";
 import { ptr } from "../engine/pointer.js";
+import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
 import { ui } from "../engine/ui.js";
 import { quality } from "../engine/quality.js";
 import { sheet } from "../engine/assets.js";
@@ -231,7 +232,7 @@ const lights = [];
 export function frame(now, real) {
   real = Math.min(real, 0.05); time += real; begin(now); if (!S || !O) { end(); return; }
   moveBlade(real); slow = Math.max(0, slow - real); speed += ((slow > 0 ? 0.22 : 1) - speed) * Math.min(1, real * 30); const dt = lv.paused ? 0 : real * speed; move(dt); heat = Math.max(0, heat - real * 1.1); shakeT = Math.max(0, shakeT - real);
-  lights.length = 0; lights.push([W * 0.2, H * 0.05, H * 0.5, 0xfff0d0, 0.5], [glass.x, glass.y + glass.h * 0.4, 150 * U, 0xffd9a0, 0.42]); if (heat > 0) lights.push([W / 2, H / 2, H * 0.6, 0xff3010, heat * 0.95]); room(0.4 + heat * 0.12, lights);
+  lights.length = 0; lights.push([W * 0.2, H * 0.05, H * 0.5, 0xfff0d0, 0.5], [glass.x, glass.y + glass.h * 0.4, 150 * U, 0xffd9a0, 0.42]); if (heat > 0) lights.push([W / 2, H / 2, H * 0.6, 0xff3010, heat * 0.95]); room(0.4 + heat * 0.12, lights); handLight();
   for (const s of splats) { const k = Math.min(1, s.t / 0.09), e = 0.55 + 0.45 * (1 - (1 - k) ** 3) + 0.05 * Math.min(1, s.t), r = S["chheenta" + s.k]; draw(r, s.x, s.y, s.r * 2.5 * e, (s.r * 1.75 * e * r.h) / r.w, s.rot, 0.86 * clamp((1.5 - s.t) * 1.5, 0, 1), s.rgb); }
   if (giant) drawGiant(); for (const o of fruit) if (o.gold) glow(o.x, o.y, o.size * 2.4, 0xffc02a, 0.75); else if (!o.gone && !job.rain && !job.giant && lv.playing && !o.f.hot && job.want.some((w, i) => w[0] === o.n && lv.need(i) > 0)) glow(o.x, o.y, o.size * 1.65, 0xffe6a0, 0.5);
   solids(O.set);
@@ -258,11 +259,11 @@ function teach(dt) {
 /* ---------- screen ---------- */
 export async function open() {
   alive = true; time = heat = slow = shakeT = 0; speed = 1; fruit = []; halves = []; splats = []; stream = []; slashes = []; queue = []; wait = 0.5; made = cuts = 0; quiet = 0; num = hover = glass = giant = null; job = plan(1); taught = 0; clearParts(); Object.assign(blade, { on: false, had: false, lost: 9, path: [], row: 0, rowT: 9, v: 0, vx: 0, vy: 0 });
-  helped = false; try { helped = localStorage.getItem("shahzad.knows.cut") === "1"; } catch {} if (!helped) loadPoint(); loadVoice("phal"); loadVoice("wah");
+  helped = false; try { helped = localStorage.getItem("shahzad.knows.cut") === "1"; } catch {} if (!helped) loadPoint(); openHandLight(); loadVoice("phal"); loadVoice("wah");
   const [s, o] = await Promise.all([sheet("khel/phal"), orchard(() => alive)]); if (!alive || !o) { drop(s.all); fell(o); return; }
   S = s; O = o; disc = region(paint(96, 96, (c) => { const g = c.createRadialGradient(48, 48, 0, 48, 48, 46); g.addColorStop(0, "#fff"); g.addColorStop(0.8, "#f4f4f4"); g.addColorStop(1, "#d8d8d8"); c.fillStyle = g; c.beginPath(); c.arc(48, 48, 46, 0, 7); c.fill(); }), { mip: true }); streak = region(paint(8, 32, (c) => { for (let i = 0; i < 32; i++) { const q = 1 - Math.abs((i + 0.5) / 16 - 1); c.fillStyle = `rgba(255,255,255,${q ** 1.4})`; c.fillRect(0, i, 8, 1); } })); layout(); G = 500 * U * (H / (760 * U)); await lv.open();
 }
-export function close() { alive = false; lv.close(); hush(); clearParts(); if (S) { drop(S.all); drop(disc); drop(streak); S = null; } fell(O); O = null; dropDemo(); fruit = []; halves = []; splats = []; stream = []; slashes = []; queue = []; glass = hover = num = giant = null; }
+export function close() { alive = false; closeHandLight(); lv.close(); hush(); clearParts(); if (S) { drop(S.all); drop(disc); drop(streak); S = null; } fell(O); O = null; dropDemo(); fruit = []; halves = []; splats = []; stream = []; slashes = []; queue = []; glass = hover = num = giant = null; }
 export function resize() { if (S) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!O, fruit: fruit.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(o.size)]), halves: halves.length, cuts, lv: lv.debug(), giant: giant ? [Math.round(giant.x), Math.round(giant.y), giant.cuts] : null, gold: fruit.some((o) => o.gold), juice: glass ? +(glass.fill / CELLS).toFixed(3) : 0, mode: glass?.mode, hover: !!hover && hover.vy > -90 * U, blade: [Math.round(blade.x), Math.round(blade.y), Math.round(blade.v)], made });

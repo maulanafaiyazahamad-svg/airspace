@@ -212,8 +212,8 @@ function picture(now, dt, real) {
   for (const [k, x, y, z, a] of all) disc(k, x, y, z, a); draw(edge, cx, seat.y + (h * (739 + 39)) / 817, w, (h * 78) / 817);                        // the near side of the frame hides what lies behind it
   for (const c of trays[0]) if (c.t >= 0) { shadow(c.k, c.x, c.y, c.z, c.t < 0.5 ? 0 : 2.15, 0.8); } for (const c of trays[0]) if (c.t >= 0) disc(c.k, c.x, c.y, c.z);
   if (H && !(!rival() && arm.y < -100 * U)) { const p = H.point(3, [0, 0, 0.3]); if (!arm.gone && p[1] > -40 * U) shade(p[0] + 16 * U, p[1] + 34 * U, 74 * U, 62 * U, 0.34); if (!H.apart || H.flying) models(H.list([]), now); }
-  drawParts(); if (lag.on && !pilot && handTop() < bottom + 24 * U) cutHand(); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
-  if (hold && s) band(pilot ? fake : lag); else if (fake.pull && s && phase === "mine") band(fake, fake.pull, 0.8 * fake.a); counts(bottom); if (fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); lv.frame(real); end();
+  const help = lag.on && !pilot && fake.a > 0.02; drawParts(); if (help) demoHand(fake.gx, fake.gy, fake.grab, 0.8 * fake.a); if (lag.on && !pilot && (help || handTop() < bottom + 24 * U)) cutHand(); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
+  if (hold && s) band(pilot ? fake : lag); else if (fake.pull && s && phase === "mine") band(fake, fake.pull, 0.8 * fake.a); counts(bottom); if (!help && fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); lv.frame(real); end();
 }
 /** The rubber between the fingers and the striker: the further, the hotter. */
 function band(p, h = hold, a = 1) {

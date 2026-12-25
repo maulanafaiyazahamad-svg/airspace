@@ -272,7 +272,7 @@ function basket(over) {
 }
 /** Until the first mango is picked: a hand comes, takes one, pulls it off and puts it into the basket. Meanwhile that one (lent) is missing on the tree, afterwards it grows there again. */
 function teach() {
-  const n = Math.floor((calm - 2.4) / 4.6), t = (calm - 2.4) % 4.6; if (lesson?.n !== n || !lesson.p.m) { const p = spots.find((s) => s.m && s.m.grow >= 1 && s.L > 100 * U) || spots.find((s) => s.m); if (!p) return; lesson = { n, p, fell: false }; }
+  const n = Math.floor((calm - 2.4) / 4.6), t = (calm - 2.4) % 4.6; if (lesson?.n !== n || !lesson.p.m) { const away = (s) => !ptr.on || Math.abs(s.m.x - ptr.gx) > 150 * U || Math.abs(s.m.y - ptr.gy) > 190 * U, ripe = spots.filter((s) => s.m && s.m.grow >= 1), p = ripe.find((s) => s.L > 100 * U && away(s)) || ripe.find(away) || ripe[0] || spots.find((s) => s.m); if (!p) return; lesson = { n, p, fell: false }; }
   const m = lesson.p.m, k1 = ease(t / 0.9), k2 = ease((t - 1.25) / 0.5), k3 = ease((t - 1.75) / 0.95), a = clamp(t * 3, 0, 1) * clamp((3.6 - t) * 3, 0, 1); if (a <= 0) return;
   const x0 = W * 0.86, y0 = H * 0.86, lift = (1 - k3) * 0 + Math.sin(k3 * 3.14) * -26 * U; let x = x0 + (m.x - x0) * k1, y = y0 + (m.y - y0) * k1; y += k2 * 62 * U; x += (bk.x - x) * k3; y += (bk.y - 46 * U - y) * k3 + lift;
   const closed = t > 1.05 && t < 3.0, drop1 = clamp((t - 3.0) / 0.28, 0, 1);

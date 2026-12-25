@@ -1,6 +1,7 @@
 // The hand that shows without words what to do: it comes, takes something, moves, lets go. It is the hand in 3D (hand3d.js), so its fingers really
 // close, and its arm comes from below the screen like the arm of somebody who sits next to the player.
 import { stage } from "./gl.js";
+import { ptr } from "./pointer.js";
 import { seen } from "./model.js";
 import { loadHand3d, handReady, newHand, turned, settle, reach, drawHands, mixed, POSES } from "./hand3d.js";
 
@@ -22,8 +23,13 @@ export function demoHand(x, y, closed, a = 0.96) {
   if (!handReady() || a <= 0.01) return; const h = mine("pinch", "almost"), k = toward(h, closed ? 1 : 0, 0.07); mixed(POSES.almost, POSES.pinch, k, h.pose);
   turned(h, 1.0, 0.04, -0.5 + (x / stage.W - 0.5) * 0.3); show(h, x, y, 0, [4, 8], a);
 }
-/** A pointing finger, its tip at x, y. */
-export function demoPoint(x, y, a = 0.96) { if (!handReady() || a <= 0.01) return; const h = mine("point", "point"); turned(h, 0.12, -0.42, -0.24 + (x / stage.W - 0.5) * 0.3); show(h, x, y, 0, 8, a); }
+/** Two hands on top of each other are a muddle: where the player's hand is, the drawn one goes out of its way. Gives how much of it stays. */
+function room(h, x, y) {
+  const s = (size() + ptr.size) / 2, e = ptr.on ? Math.hypot((ptr.cx - x - size() * 0.35) / (1.15 * s), (ptr.cy - y - size() * 1.35) / (1.9 * s)) : 9, want = Math.max(0, Math.min(1, (e - 0.95) / 0.35));
+  return (h.room = h.fresh ? want : h.room + (want - h.room) * (1 - Math.exp(-step / 0.12)));
+}
+/** A pointing finger, its tip at x, y. stay: also where the player's hand is, for games in which that one is cut out afterwards (cutHand) and so lies in front of it. */
+export function demoPoint(x, y, a = 0.96, stay = false) { if (!handReady() || a <= 0.01) return; const h = mine("point", "point"); if (!stay && (a *= room(h, x, y)) <= 0.01) return; turned(h, 0.12, -0.42, -0.24 + (x / stage.W - 0.5) * 0.3); show(h, x, y, 0, 8, a); }
 /** An open hand, seen from inside or from its back, its middle at x, y. */
 export function demoOpen(x, y, a = 0.96, back = false) { if (!handReady() || a <= 0.01) return null; const h = mine(back ? "back" : "open", "open"); turned(h, back ? 0 : Math.PI, 0, 0); show(h, x, y, 0, 9, a); return h; }
 export const demoBack = (x, y, a) => demoOpen(x, y, a, true);

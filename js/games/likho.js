@@ -4,6 +4,7 @@
 import { stage, begin, end, shine, glow, draw, pic, room, flush, fingers, drop, openShine, openFingers } from "../engine/gl.js";
 import { mesh, drawMesh, dropMesh, openInk } from "../engine/ink.js";
 import { ptr, holding, near } from "../engine/pointer.js";
+import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
 import { demoPoint, loadDemo, dropDemo } from "../engine/demo.js";
@@ -105,7 +106,7 @@ export function frame(now, dt) {
   if (L) { L.flash = Math.max(0, L.flash - dt * 1.9); for (const s of S) if (s.lit > 8 && !off(s)) for (let d = Math.min(60, s.lit / 2); d < s.lit; d += 130) { const [x, y] = pointAt(s, d); lights.push([x + L.dx, y + L.dy, 210, L.c0, (0.34 + L.flash * 0.7) * L.a * Math.min(1, s.lit / 90)]); } }
   const writing = phase === "write" && ptr.on && !ui.busy && ptr.sign !== "fist", hot = writing && idle < 0.12;
   if (writing) lights.push([ptr.x, ptr.y, hot ? 190 : 120, L.c0, hot ? 0.75 : 0.3]);
-  begin(now); room(0.60 - 0.12 * (L ? L.flash : 0), lights);
+  begin(now); room(0.60 - 0.12 * (L ? L.flash : 0), lights); handLight();
 
   if (L) {
     const lamp = writing ? [ptr.x, ptr.y, hot ? 1 : 0.65] : [0, 0, 0], o = { c0: L.c0, c1: L.c1, x: L.dx, y: L.dy, a: L.a, lamp };
@@ -141,7 +142,7 @@ function away(vx, vy) { L.held = false; phase = "out"; t0 = time; const v = Math
 function jump(i) { hush(); carried = null; clearParts(); build(i); }
 function paintStrip() { if (!strip) return; [...strip.children].forEach((c, i) => { c.classList.toggle("on", i === at); c.classList.toggle("done", doneSet.has(i)); }); const c = strip.children[at]; if (c) strip.scrollTo({ left: c.offsetLeft - strip.clientWidth / 2 + c.offsetWidth / 2, behavior: "smooth" }); }
 export async function open(opt) {
-  alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); openInk(); openShine(); openFingers(); doneSet = new Set();
+  alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); openInk(); openShine(); openFingers(); openHandLight(); doneSet = new Set();
   try { const d = localStorage.getItem("shahzad.likho." + setName); if (d) doneSet = new Set(d.split(",").map(Number)); } catch {}
   strip = el("div.strip"); set.items.forEach((it, i) => { const b = el("button.chip", { text: it.g, label: it.g }, strip); b.type = "button"; b.addEventListener("click", () => jump(i)); });
   nextBtn = el("button.round.next", { air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });
@@ -151,7 +152,7 @@ export async function open(opt) {
   let first = 0; while (first < set.items.length - 1 && doneSet.has(first)) first++; if (doneSet.size >= set.items.length) first = 0;
   build(first);
 }
-export function close() { alive = false; hush(); free(); pics.forEach(drop); pics.clear(); things = []; carried = null; strip = nextBtn = null; phase = ""; dropDemo(); }
+export function close() { alive = false; closeHandLight(); hush(); free(); pics.forEach(drop); pics.clear(); things = []; carried = null; strip = nextBtn = null; phase = ""; dropDemo(); }
 export function resize() { if (L) build(at); }
 export const look = { dim: 0 };
 /** For the tests. */
