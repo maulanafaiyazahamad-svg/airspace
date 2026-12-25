@@ -1,6 +1,7 @@
 // The robot's hand: how its fingers bend, how it falls apart and puts itself together again. Used by the games against
 // the robot. The model is tools/jodo/haath.py: fingers grow along z, the back of the hand looks to -y, the thumb is at +x.
 import { loadModel, dropModel, about, after, rotate, between, facing, lens } from "../engine/model.js";
+import { region, paint } from "../engine/gl.js";
 
 const PI = Math.PI, D = PI / 180, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rand = (a, b) => a + Math.random() * (b - a);
 // where the four fingers begin, and how big they are
@@ -66,3 +67,5 @@ export async function loadHand() {
   }
   H.floor = 1e9; place(); return H;
 }
+/** The robot's face, for a plate at the top of the screen. */
+export const robotFace = () => region(paint(96, 96, (c) => { c.scale(4, 4); c.lineWidth = 2.1; c.lineCap = c.lineJoin = "round"; c.strokeStyle = c.fillStyle = "#cfe6ff"; c.beginPath(); c.roundRect(4.5, 8, 15, 11, 3); c.moveTo(12, 8); c.lineTo(12, 4.6); c.moveTo(2.4, 12.4); c.lineTo(2.4, 15.4); c.moveTo(21.6, 12.4); c.lineTo(21.6, 15.4); c.moveTo(9.6, 16.3); c.lineTo(14.4, 16.3); c.stroke(); for (const [x, y, r] of [[12, 3.6, 1.5], [9.2, 12.8, 1.6], [14.8, 12.8, 1.6]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }), { mip: true });

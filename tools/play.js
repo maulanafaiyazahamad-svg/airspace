@@ -48,6 +48,14 @@ function bots() {
         if (D().phase !== "mine" || D().pilot || D().t < 0.6) { await wait(0.05); continue; } await wait(p.react * 4); const L = T().L, g = T2.thinks(L.map((b) => ({ ...b, y: -b.y })), T2.LINE, skill); let r; do r = g.next(); while (!r.done); const w = r.value; if (!w) break; T().aim(w.x); T().shoot(T2.magnet(L, w.x, -T2.LINE, -w.a + bell() * err), w.v * (0.92 + 0.2 * Math.random())); await wait(0.3);
       }
     },
+    // remembers like tools/jodi/misses.mjs; the finger is left out, only its time is taken
+    async jodi(p) {
+      await show("open", 206, 1100); let M = null, my = -1; const [note, keep, first, follow] = p.react > 0.5 ? [0.6, 0.82, 2, 0.5] : p.react > 0.3 ? [0.85, 0.92, 5, 0.85] : [0.95, 0.97, 8, 1], { memory } = await import("/js/games/yaad.js"); while (on()) {
+        const d = D(); if (d.phase !== "mine" || d.pilot) { if (d.phase === "deal") M = null; await wait(0.05); continue; } const all = T().cards(), ids = all.filter((c) => c.shut).map((c) => c.id); if (!ids.length) { await wait(0.05); continue; }
+        if (!M) { M = memory(note, keep); my = d.wrong; if (d.kind !== "blind") for (const c of [...all].sort(() => Math.random() - 0.5).slice(0, first)) M.known.set(c.id, c.pair); } if (d.wrong > my) { my = d.wrong; M.sleep(); if (d.kind === "swap" && my % 2 === 0) for (const id of ids.sort(() => Math.random() - 0.5).slice(0, 2)) if (Math.random() > follow) M.forget(id); }
+        const open = d.open.length ? all.find((c) => c.id === d.open[0]) : null, id = open ? M.second(ids, open.pair) : M.first(ids); await wait(p.react + 0.5); M.see(id, all.find((c) => c.id === id).pair); T().flip(id); await wait(0.1);
+      }
+    },
     // sees which way the fingers twitch, or guesses. The sign itself is always read right
     async patthar(p) {
       const S = ["fist", "open", "v"], N = ["patthar", "kaagaz", "kainchi"]; await show("fist", 206, 700); let my = -1; while (on()) {

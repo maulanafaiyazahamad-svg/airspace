@@ -8,6 +8,7 @@
 //   lv.keep()                or: three stars from the start, lv.slip() takes one away, lv.fill(k) moves the bar
 //   lv.count(9, 5, 7)        or: nine tries. lv.spend() after one that did not end the level: the third star goes out after the fifth, the second after the seventh
 //   lv.goals([{ n: 5, icon(x, y, size, dt) {} }])       what is still to be done, small under the bar; lv.got(0, x, y) sends one of it there, lv.back(0) takes one away again.
+//                            left: 120 among the options of levels(): so many pixels are taken by the game's own buttons there
 //                            stock: true = something that is used up instead (lv.use(1)), rival: true = what the other one still has to do
 //   lv.lives(3, icon), lv.hurt()                          how many mistakes are left
 //   lv.rest(true)            no levels for a while (two people play against each other)
@@ -32,9 +33,9 @@ const SHAPES = { again: "M19.5 8.5A8 8 0 1 0 20 14M20 3.5v5h-5", next: "M8.5 5.2
 const NAMES = ["star", "star0", "badge", "badge0", "lock"];
 
 export function levels(id, o) {
-  let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null, intro = null;
+  let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null, anew = null, intro = null;
   let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null;
-  const later = (s, f) => { const t = setTimeout(() => { timers = timers.filter((q) => q !== t); if (alive) f(); }, s * 1000); timers.push(t); return t; }, quiet = () => { timers.forEach(clearTimeout); timers = []; auto = null; };
+  const later = (s, f) => { const t = setTimeout(() => { timers = timers.filter((q) => q !== t); if (alive) f(); }, s * 1000); timers.push(t); return t; }, quiet = () => { timers.forEach(clearTimeout); timers = []; auto = anew = null; };
   const pic = (name, cls = "") => `<img class="${cls}" src="${pics[name]}" alt="" draggable="false">`, again = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
 
   /* ---------- the bar at the top ---------- */
@@ -69,7 +70,7 @@ export function levels(id, o) {
 
   /* ---------- the pages ---------- */
   function open(cls) { shut(); ui.panel = true; top.classList.toggle("off", cls === "map"); page = el("div.lv-page." + cls); dot = el("i.lv-dot", {}, page); layoutChanged(); return page; }
-  function shut() { auto = null; top?.classList.remove("off"); if (page) { page.remove(); page = dot = null; layoutChanged(); } ui.panel = false; }
+  function shut() { auto = anew = null; top?.classList.remove("off"); if (page) { page.remove(); page = dot = null; layoutChanged(); } ui.panel = false; }
   const press = (name, label, f, parent) => el("button.lv-btn." + name, { air: () => { sfx.pop(1.15); f(); }, label, html: `<svg viewBox="0 0 24 24"><path d="${SHAPES[name]}"/></svg>` }, parent);
   function result(won, s) {
     const p = open(won ? "won" : "lost"), mid = el("div.lv-mid", {}, p); if (won) el("div.lv-rays", {}, mid); el("div.lv-name", { html: `Level <b>${n}</b>` }, mid);
@@ -79,10 +80,10 @@ export function levels(id, o) {
   }
   /** Light flies off a star: a few small pieces that only move, which costs a phone nothing. */
   function sparks(e) { for (let i = 0; i < 9; i++) { const q = document.createElement("i"), a = (i / 9) * 6.283 + Math.random() * 0.5, d = 58 + Math.random() * 46; q.style.setProperty("--x", (Math.cos(a) * d).toFixed(0) + "px"); q.style.setProperty("--y", (Math.sin(a) * d).toFixed(0) + "px"); e.append(q); } }
-  /** The ring around a button fills up, then it is pressed by itself. A finger on any button stops that. */
+  /** The ring around a button fills up, then it is pressed by itself. A finger on any button stops that, and when it is gone the ring begins again. */
   function byItself(b, wait) {
     const r = document.createElement("div"); r.className = "lv-ring"; r.innerHTML = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="100"/></svg>'; r.style.animationDelay = wait + "s"; r.firstChild.style.setProperty("--wait", WAIT + "s"); r.firstChild.style.setProperty("--late", wait + "s"); b.append(r);
-    const t = later(wait + WAIT, () => b.click()); auto = () => { auto = null; clearTimeout(t); r.remove(); }; return b;
+    const t = later(wait + WAIT, () => b.click()); anew = null; auto = () => { auto = null; clearTimeout(t); r.remove(); anew = () => byItself(b, 0.5); }; return b;
   }
   function map(at = Math.floor((n - 1) / PAGE)) {
     const me = read(id), pages = Math.ceil((me.at + 1) / PAGE), p = open("map"); at = clamp(at, 0, pages - 1); quiet();
@@ -101,8 +102,8 @@ export function levels(id, o) {
   }
   /** What is to be done and how many mistakes are left. At the start it stands big in the middle, then it flies up under the bar. */
   function row(dt) {
-    if (!wants.length && !lives) return; const e = ease((begun - SHOW + 0.1) / 0.42), z = mix(1.85, 1, e) * (0.3 + 0.7 * ease(begun / 0.25)), y = mix(stage.H * 0.52, y0, e), gap = 10 * z, a = ease(begun / 0.2); let w = wants.reduce((s, q) => s + q.w * z + gap, -gap) + (lives ? (wants.length ? gap * 1.6 : gap) + lives.n * 31 * z : 0), x = stage.W / 2 - w / 2;
-    const big = Math.min(1, (stage.W - 20) / w); if (big < 1) { x = stage.W / 2 - (w * big) / 2; } const Z = z * big;
+    if (!wants.length && !lives) return; const e = ease((begun - SHOW + 0.1) / 0.42), z = mix(1.85, 1, e) * (0.3 + 0.7 * ease(begun / 0.25)), y = mix(stage.H * 0.52, y0, e), gap = 10 * z, a = ease(begun / 0.2); let w = wants.reduce((s, q) => s + q.w * z + gap, -gap) + (lives ? (wants.length ? gap * 1.6 : gap) + lives.n * 31 * z : 0), x = Math.max(stage.W / 2 - w / 2, (o.left || 0) * e);
+    const big = Math.min(1, (stage.W - 20) / w); if (big < 1) { x = Math.max(stage.W / 2 - (w * big) / 2, 10); } const Z = z * big;
     for (const q of wants) {
       q.x = x + 25 * Z; q.y = y; q.bump = Math.max(0, q.bump - dt * 3.4); q.done += ((q.left <= 0 ? 1 : 0) - q.done) * Math.min(1, dt * 9); const jump = Z * (1 + 0.32 * Math.sin(q.bump * 3.1416)), W = q.w * Z, d = String(q.left).length;
       draw(plate, x + W / 2, y, W * 1.057, 47 * Z, 0, 0.66 * a, q.side ? (q.left < (q.stock ? 3 : 1) ? 0xb3151c : q.rival ? 0x123a72 : 0x0a0f18) : q.left <= 0 ? 0x128a43 : 0x0a0f18); q.icon(q.x, y, 36 * jump, dt); if (q.left <= 0 && !q.side) draw(tick, x + W - 24 * Z, y, 27 * jump * (0.5 + 0.5 * q.done), null, 0, q.done); else number(q.left, x + W - (13 + 8 * d) * Z, y + 1.5 * Z, 33 * jump, a); x += W + gap * big;
@@ -118,7 +119,7 @@ export function levels(id, o) {
   }
   function frame(dt) {
     if (!top) return; if (state !== "play" || !page) begun += dt; clock(dt); shown += (k - shown) * Math.min(1, dt * (mode === "time" ? 20 : 8)); const v = (shown * 100 - 100).toFixed(1); if (v !== last) { last = v; fill.style.transform = `translateX(${v}%)`; }
-    row(dt); fly(dt); if (dot) { dot.style.opacity = ptr.on ? 1 : 0; if (ptr.on) dot.style.transform = `translate(${ptr.x.toFixed(1)}px,${ptr.y.toFixed(1)}px)`; if (auto && ui.over) auto(); }
+    row(dt); fly(dt); if (dot) { dot.style.opacity = ptr.on ? 1 : 0; if (ptr.on) dot.style.transform = `translate(${ptr.x.toFixed(1)}px,${ptr.y.toFixed(1)}px)`; if (auto && ui.over) auto(); else if (anew && !ui.over) anew(); }
   }
 
   const api = {
