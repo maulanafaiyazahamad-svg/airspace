@@ -3,9 +3,12 @@
 // shown: across both sides of every bone and around every fingertip, where does the colour change from that of the skin to that of the wall? A side is looked at as a whole, so a pattern on the wall can't fool one place of it.
 // From all fingers together comes how far the whole hand has moved; that counts for the palm, and for a finger in front of something of its own colour. The outline keeps its smooth shape, it is only laid where the hand is.
 import { stage, program, HEAD, FULL, surface, into, forget, warm, pic, cameraPicture, viewUniform, cutOut } from "./gl.js";
-import { silhouette } from "./outline.js";
+import { quality } from "./quality.js";
+import { silhouette, fit } from "./outline.js";
+import { openMatte, matte, again, room, forgetRoom } from "./matte.js";
 
-const LINES = 32, AROUND = 30; let P = null, broken = false; const A = new Float32Array(LINES * 4), B = new Float32Array(LINES * 3);
+const feel = ([r, g, b]) => { const k = 4.4 / (r + g + b + 0.06); return [(r - g) * 0.707 * k, b * 1.225 * k, Math.log(0.3 * r + 0.6 * g + 0.1 * b + 0.06) * 0.55]; };
+const LINES = 32, AROUND = 30; let lines = [], P = null, broken = false, shown = null, empty = null, before = 0, tried = -1; const A = new Float32Array(LINES * 4), New = new Float32Array(LINES * 4), B = new Float32Array(LINES * 3);
 const GEO = `uniform vec4 a[${LINES}]; uniform vec3 r[${LINES}]; uniform sampler2D s;
   `;
 function programs() {
@@ -44,17 +47,24 @@ function programs() {
   return { see, agree, cut, one: surface(2, LINES), two: surface(1, LINES) };
 }
 /** Builds the programs while a game is loading, so that nothing stops when the hand comes in front of something for the first time. */
-export function openEdge() { if (P || broken) return; try { P = programs(); } catch (e) { broken = true; console.warn(e); return; } A.fill(0); B.fill(0); warm(() => cut(pic.white.t, 0, 0, 0, 0, 1)); }
+export function openEdge() {
+  if (broken) return; if (!P) try { P = programs(); } catch (e) { broken = true; console.warn(e); return; }
+  if (tried !== quality.level) { tried = quality.level; A.fill(0); B.fill(0); A.set([60, 200, 90, 300]); B.set([30, 30, 1]); lines = [[60, 200, 90, 300, 30, 30, 1, 1, 0]]; const white = pic.white.t, whole = { sx: 1 / stage.W, sy: 1 / stage.H, ox: 0, oy: 0 }; warm(() => { cut(white, whole.sx, whole.sy, 0, 0, 1); again(); room(white, whole, true); }); }
+  fresh(); forgetRoom();
+}
 /** The first n lines of A and B, laid along the edges of the camera's picture t, are taken out of what is on the screen. */
 function cut(t, sx, sy, ox, oy, n) {
   const gl = stage.gl, use = (p, t) => { gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform4fv(p.u.a, A); gl.uniform3fv(p.u.r, B); };
-  gl.disable(gl.BLEND); gl.bindVertexArray(null); into(P.one); use(P.see, t); gl.uniform4f(P.see.u.cam, sx, sy, ox, oy); gl.drawArrays(gl.TRIANGLES, 0, 3); into(P.two); use(P.agree, P.one.t); gl.drawArrays(gl.TRIANGLES, 0, 3); into(null);
+  gl.disable(gl.BLEND); gl.bindVertexArray(null); into(P.one); use(P.see, t); gl.uniform4f(P.see.u.cam, sx, sy, ox, oy); gl.drawArrays(gl.TRIANGLES, 0, 3); into(P.two); use(P.agree, P.one.t); gl.drawArrays(gl.TRIANGLES, 0, 3); into(null); if (openMatte()) { matte(lines, A, B, n, P.two.t, t, { sx, sy, ox, oy }, fit.tone && feel(fit.tone)); return; }
   gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); use(P.cut, P.two.t); viewUniform(P.cut.u.view); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, AROUND * 2 + 2, n); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); forget();
 }
 /** Takes the player's hand out of everything drawn on the screen so far, so that the camera's picture shows there: the hand is in front of it. What still belongs behind goes under().
- *  Needs mirror() and outline() in every frame. A chip that can't build the programs gets the measured outline as it is. */
+ *  Needs mirror() and outline() in every frame. Call it also while there is no hand: then it remembers what the room looks like, and tells the hand from it better when it comes. A chip that can't build the programs gets the measured outline as it is. */
 export function cutHand() {
-  const all = silhouette(); if (!all.length) return; openEdge(); const cam = P ? cameraPicture() : null; if (!cam) { cutOut(all); return; }
-  const n = Math.min(LINES, all.length); B.fill(0); for (let i = 0; i < n; i++) { const b = all[i]; A.set([b[0], b[1], b[2], b[3]], i * 4); B.set([b[4], b[5], b[6] || 0], i * 3); }
-  cut(cam.t, cam.sx, cam.sy, cam.ox, cam.oy, n);
+  const all = silhouette(), n = Math.min(LINES, all.length); if (!P) openEdge(); const cam = P ? cameraPicture() : null; if (!cam) { cutOut(all); return; }
+  if (!n) { if (cam.at !== empty) { empty = cam.at; room(cam.t, cam); } return; }
+  let moved = n === before ? 0 : 9; B.fill(0); for (let i = 0; i < n; i++) { const b = all[i]; for (let j = 0; j < 4; j++) { moved = Math.max(moved, Math.abs(A[i * 4 + j] - b[j])); New[i * 4 + j] = b[j]; } B[i * 3] = b[4]; B[i * 3 + 1] = b[5]; B[i * 3 + 2] = b[6] || 0; }
+  if (cam.at === shown && moved < 1 && again()) return; shown = cam.at; before = n; A.set(New); lines = all; cut(cam.t, cam.sx, cam.sy, cam.ox, cam.oy, n);
 }
+/** The next cutHand() looks at everything anew, even if it is the same picture. */
+export function fresh() { shown = empty = null; }

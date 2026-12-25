@@ -3,9 +3,9 @@
 // stage shows the one for which the place of the hand is known. Everything comes a little late, but nothing slips.
 import { hand, video, view, eachFrame } from "../core.js";
 import { stage, fit, draw, forget, lateCamera, cameraTexture, cameraPicture } from "./gl.js";
-import { ptr } from "./pointer.js";
+import { ptr, handOf } from "./pointer.js";
 
-const KEEP = 9, N = 21;
+const KEEP = 9, N = 21, LONGEST = 0.42;                     // LONGEST: how late the picture may be at most, for a phone whose tracker needs long
 let shots = [], sights = [], off = null, latency = 0.05, delay = 0.09, every = 0.05, lastTake = 0, lastVideo = -1, facing = "";
 /** The hand as it is in the picture that is shown now. */
 export const worn = {
@@ -17,7 +17,7 @@ export const worn = {
   a: 0,                                    // fades in and out with the hand
 };
 function take(now) {
-  if (!video.videoWidth || video.readyState < 2 || now - lastTake < 22) return;       // a camera with 60 pictures a second: every second one
+  if (!video.videoWidth || video.readyState < 2 || now - lastTake < Math.max(22, delay * 145)) return;       // a camera with 60 pictures a second: every second one; fewer still where they have to be kept for long
   if (facing !== view.facing) { facing = view.facing; shots.forEach((s) => (s.at = 0)); sights = []; }
   const gl = stage.gl, s = shots.length < KEEP ? { t: cameraTexture(), w: 0, h: 0, at: 0 } : shots.shift();
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.t);
@@ -31,14 +31,15 @@ function sighting(type) {
   const l = Math.max(0, (performance.now() - t) / 1000); latency += (l - latency) * (l > latency ? 0.35 : 0.04);
   sights.push({ t, p: hand.raw.map((q) => [q[0], q[1]]), w: hand.world, side: hand.side }); if (sights.length > 12) sights.shift();
 }
-export function openMirror() { closeMirror(); stage.camera = true; fit(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; }
-export function closeMirror() { if (stage.camera) { stage.camera = false; fit(); } eachFrame.delete(take); off?.(); off = null; lateCamera(null); const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
+/** play = true: ptr is the hand of the shown picture as well, see front.js. */
+export function openMirror(play = false) { closeMirror(); stage.camera = true; fit(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; if (play) handOf(pick); }
+export function closeMirror() { if (stage.camera) { stage.camera = false; fit(); } handOf(null); eachFrame.delete(take); off?.(); off = null; lateCamera(null); now_ = null; picked = -1; const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
 
 const heavy = new Float64Array(16);                        // how much every sighting counts
 /** Where every point of the hand was at time t: a straight line laid through the sightings around it, over a longer time while a point rests, so that it doesn't tremble. */
 function estimate(t) {
   const n = sights.length, last = sights[n - 1]; let near = 0; for (let k = 1; k < n; k++) if (Math.abs(sights[k].t - t) < Math.abs(sights[near].t - t)) near = k;
-  if (Math.abs(sights[near].t - t) > Math.max(170, every * 1700)) return null;
+  if (Math.abs(sights[near].t - t) > (hand.present && t > last.t ? 800 : Math.max(170, every * 1700))) return null;      // a tracker that is slow has not lost the hand
   t = Math.min(t, last.t + 90); const a = sights[Math.max(0, near - 1)], b = sights[Math.min(n - 1, near + 1)], gap = Math.max(20, b.t - a.t) / 1000, S = sights[near].p, size = Math.hypot(S[9][0] - S[0][0], S[9][1] - S[0][1]) || 1;
   const whole = Math.hypot(b.p[0][0] + b.p[9][0] - a.p[0][0] - a.p[9][0], b.p[0][1] + b.p[9][1] - a.p[0][1] - a.p[9][1]) / 2 / gap / size;
   let laid = -1; for (let i = 0; i < N; i++) {
@@ -59,18 +60,21 @@ function follow(dt) {
   if (was && dt > 0) { lag.vx += ((x - lag.gx) / dt - lag.vx) * k; lag.vy += ((y - lag.gy) / dt - lag.vy) * k; } else lag.vx = lag.vy = 0; lag.gx = x; lag.gy = y; lag.cx = (P[0][0] + kx * 4) / 5; lag.cy = (P[0][1] + ky * 4) / 5; lag.cvx = worn.vx; lag.cvy = worn.vy; lag.every = ptr.every;
   const size = Math.hypot(P[9][0] - P[0][0], P[9][1] - P[0][1]) || 1; lag.size = was ? lag.size + (size - lag.size) * Math.min(1, dt * 10) : size; const g = ptr.on && ptr.grab; if (g !== lag.grab) { lag.grab = g; lag[g ? "down" : "up"] = true; }
 }
-/** Shows the picture that belongs to the known hand and works out where the hand is in it. Call it first in every frame. Returns false while there is no picture yet, or the picture. With quiet = true it isn't drawn: then draw what it returns over the whole stage in under(), behind everything. */
-export function mirror(now, dt, quiet = false) {
-  if (now - lastTake > 200 && video.currentTime !== lastVideo) take(now);              // nobody asks for pictures (the scripted hand of the tests)
-  const want = Math.max(0.03, Math.min(0.24, latency + every * 0.55)), step = dt * 0.15; delay += Math.max(-step, Math.min(step, want - delay));
+let picked = -1, now_ = null;                              // the frame for which the picture was chosen, and that picture
+function pick(now, dt) {
+  if (picked === now) return worn; picked = now; if (now - lastTake > 200 && video.currentTime !== lastVideo) take(now);              // nobody asks for pictures (the scripted hand of the tests)
+  const want = Math.max(0.03, Math.min(LONGEST, latency + every * 0.55)), step = dt * 0.15; delay += Math.max(-step, Math.min(step, want - delay));
   const T = now - delay * 1000; let s = null; for (const q of shots) if (q.at && (q.at <= T || !s)) s = q;
-  lateCamera(s); const seen = s && sights.length ? estimate(s.at) : null;
+  lateCamera(s); now_ = s; const seen = s && sights.length ? estimate(s.at) : null;
   if (seen) {
     if (!worn.on) { worn.on = true; worn.seen = 0; worn.world = null; } worn.at = s.at; worn.right = seen.side !== "Left";
     if (seen.w) { const k = worn.world ? 1 - Math.exp(-dt / 0.05) : 1; worn.world ||= seen.w.map((q) => q.slice()); for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) worn.world[i][j] += (seen.w[i][j] - worn.world[i][j]) * k; } else worn.world = null;
   } else worn.on = false;
-  worn.seen += worn.on ? dt : 0; worn.a += ((worn.on ? 1 : 0) - worn.a) * Math.min(1, dt * (worn.on ? 12 : 16)); follow(dt);
-  const c = s && cameraPicture(); if (!c) return false;
+  worn.seen += worn.on ? dt : 0; worn.a += ((worn.on ? 1 : 0) - worn.a) * Math.min(1, dt * (worn.on ? 12 : 16)); return worn;
+}
+/** Shows the picture that belongs to the known hand and works out where the hand is in it. Call it first in every frame. Returns false while there is no picture yet, or the picture. With quiet = true it isn't drawn: then draw what it returns over the whole stage in under(), behind everything. */
+export function mirror(now, dt, quiet = false) {
+  pick(now, dt); follow(dt); const c = now_ && cameraPicture(); if (!c) return false;
   const pic = { t: c.t, u0: c.ox, v0: c.oy, u1: c.ox + stage.W * c.sx, v1: c.oy + stage.H * c.sy, w: 1, h: 1 }; if (!quiet) draw(pic, stage.W / 2, stage.H / 2, stage.W, stage.H); return pic;
 }
 export const late = () => ({ delay: Math.round(delay * 1000), latency: Math.round(latency * 1000), every: Math.round(every * 1000), shots: shots.length });

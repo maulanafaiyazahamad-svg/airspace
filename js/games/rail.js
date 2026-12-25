@@ -5,16 +5,16 @@
 // With the button + a robot helps: its hand brings some of the fruit, the player adds the rest, and the wagon says 2 + 3 = 5. Later it takes some away.
 // Levels: a train is a level, and the time only runs while a wagon waits for the player. Some wagons come full and without a number: how many are there?
 // Every fifth train is a fast one that never quite stops, every tenth has big wagons which are filled in several goes.
-import { stage, begin, end, room, draw, drop, glow, cutOut, under, region, part as cut, paint, openFingers } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, region, part as cut, paint } from "../engine/gl.js";
+import { openFront, closeFront, front, cutHand, back as behind } from "../engine/front.js";
 import { models, loadModel, dropModel, closeModels, facing, about, after, rotate, seen } from "../engine/model.js";
 import { solids, solid, solidsEnd, turned, spin } from "../engine/solid.js";
 import { openCount, counting, count, shows, which } from "../engine/count.js";
 import { openScore, closeScore, number } from "../engine/score.js";
-import { ptr, whole } from "../engine/pointer.js";
+import { ptr } from "../engine/pointer.js";
 import { burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { puff, moveSmoke, drawSmoke, readySmoke, dropSmoke, clearSmoke } from "../engine/smoke.js";
 import { demoSign, demoTips, loadDemo, dropDemo } from "../engine/demo.js";
-import { quality } from "../engine/quality.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import { levels } from "../engine/levels.js";
 import { el } from "../engine/ui.js";
@@ -226,7 +226,7 @@ function choose(m) { if (!ready || m === mode) return; set(m); keep(); lv.start(
 
 /* ---------- one frame ---------- */
 export function frame(now, real) {
-  if (!ready || !train) { begin(now); room(0.25, []); end(); return; } const pass = Math.min(real, 0.05), dt = lv.paused ? 0 : pass; layout(); time += dt; t += dt; counting(dt); who(dt); showing(dt);
+  if (!ready || !train) { begin(now); front(now, real); cutHand(); behind(() => room(0.25, [])); end(); return; } const pass = Math.min(real, 0.05), dt = lv.paused ? 0 : pass; layout(); time += dt; t += dt; counting(dt); who(dt); showing(dt);
   if (phase === "come" || phase === "go") { if (!go && lv.ready && t > (job.fast ? 0.05 : 0.2)) asked(); } else if (phase === "ask") asks(dt); else if (phase === "drop") drops(); else if (phase === "sum") { if (t > 2.6) onwards(); } else if (phase === "leave") { if (!go) { if (lv.playing) arrive(true); else phase = "gone"; } } else if (phase && phase !== "gone") parties(dt);
   lv.hold = pilot || phase !== "ask" || !!car()?.wait; for (const c of train.cars) if (c.full && c.plate < 1) c.plate = Math.min(1, c.plate + dt * 3.4);
   rolls(dt); see(dt); reaches(dt); hangs(dt); moveParts(dt); moveSmoke(dt); for (const p of pops) p.t += dt; pops = pops.filter((p) => p.t < 1);
@@ -254,7 +254,7 @@ function showing(dt) {
 }
 const LIST = [];
 function picture(now, dt, pass) {
-  const ring = C.k > 0 && curl > 0.3, all = LIST, sides = []; all.length = 0; begin(now); const back = () => under(() => room(ring ? 0.36 : 0.44, [[W / 2, C.y - 0.9 * C.size, 280 * U, 0xffeccc, 0.75], [me.x, me.y, 190 * U, 0xfff0da, 0.75 * me.a]]));         // the room comes last, behind it all
+  const ring = C.k > 0 && curl > 0.3, all = LIST, sides = []; all.length = 0; begin(now); front(now, pass); const back = () => behind(() => room(ring ? 0.36 : 0.44, [[W / 2, C.y - 0.9 * C.size, 280 * U, 0xffeccc, 0.75], [me.x, me.y, 190 * U, 0xfff0da, 0.75 * me.a]]));         // the room comes last, behind it all
   if (ghost.a > 0.02) ghost.hand = demoSign(ghost.n, ghost.x, ghost.y, ghost.big, view.facing === "user", ghost.a * 0.98);
   drawSmoke(false); const edge = W / 2 / C.size + 1.5, open = C.k ? Math.min(12.6, PI / C.k + 1e-3) : edge, first = Math.ceil((cam - open - off) / PIECE), lastP = Math.floor((cam + open - off) / PIECE - 1e-6), bend = C.k ? [0, 0, 0, C.k] : null;
   for (let i = first; i <= lastP; i++) all.push(bit(on(i * PIECE + off - cam), "track", [0, 0, 0], train.dye, { casts: false, bend }));
@@ -272,12 +272,12 @@ function straight(all, sides, now, room) {
   if (H && arm.y > -1.5) H.list(all); models(all, now); const lie = [];
   train.cars.forEach((c, i) => { if (Math.abs(reach(i)) > W / 2 / C.size + 1.2) return; if (c.lit) for (let k = 0; k < c.n; k++) if (!c.load.some((q) => q.k === k) && i === at && phase === "ask") { const [x, y, s] = above(i, k, 0.03); glow(x, y, 34 * U * s, AMBER, 0.2 + 0.14 * Math.sin(time * 4.4 - k * 0.9)); } for (const q of [...c.load].sort((a, b) => a.k - b.k)) { const sq = Math.exp(-q.t * 9) * Math.cos(q.t * 30) * 0.12, [x, y, s] = above(i, q.k, 0.135 - sq * 0.3); lie.push({ x, y, s, R: q.R, good: c.good, red: 0 }); } });
   solids(F.set); for (const f of [...lie, ...up.filter((f) => f.state === "drop")]) fruit(f); solidsEnd(); if (sides.length) models(sides, now); train.cars.forEach((c, i) => { if (!c.count || c.plate > 0.4 || Math.abs(reach(i)) > W / 2 / C.size + 0.4) return; const [x, y, k] = plateAt(c, i), mine = i === at && phase === "ask" && !c.wait, w = 66 * U * k * (1 - c.plate * 2.4) * (mine && !hold ? 1 + 0.08 * Math.max(0, Math.sin(time * 5)) ** 3 : 1); draw(plates[2], x, y, w, w); });
-  if (ptr.on && !pilot && handTop() < C.y + 0.4 * C.size) cutOut(whole(!quality.fingers)); room();                                    // the hand is nearer than the train
+  if (!ptr.on || (!pilot && handTop() < C.y + 0.4 * C.size)) cutHand(); room();                                    // the hand is nearer than the train
   const air = [...gone, ...up.filter((f) => f.state !== "drop")]; if (air.length) { for (const f of air) if (f.state === "up") glow(f.x, f.y, 40 * U * f.s, 0xfff2c8, 0.16 + 0.3 * hold); solids(F.set); for (const f of air) fruit(f); solidsEnd(); }
 }
 const fruit = (f) => { const g = FRUIT[f.good]; if (f.s > 0.02) solid(F.things[f.good], 0, f.x, f.y, big(f.good) * f.s, f.R, g.gloss, 1, f.red ? [1, 0.12, 0.08, f.red] : null); };
 /** The train runs around the hand: what is behind it, the hand out of the camera's picture, what is before it. */
-function around(all, now, room) { const back = [], front = []; for (const q of all) { const m = rotate(q.Q, T.parts[q.part].mid); (q.z + m[2] * q.size < 0 ? back : front).push(q); } models(back, now); if (ptr.on) cutOut(whole(!quality.fingers)); room(); models(front, now); }
+function around(all, now, room) { const back = [], front = []; for (const q of all) { const m = rotate(q.Q, T.parts[q.part].mid); (q.z + m[2] * q.size < 0 ? back : front).push(q); } models(back, now); cutHand(); room(); models(front, now); }
 /** Where the number of a wagon is on the screen. */
 function plateAt(c, i) { const o = on(reach(i), c.y), p = bit(o, "cup", [0, -0.56, 0.59]); return seen(p.x, p.y, p.z); }
 /** 2 + 3 = 5, over the wagon and beside the buttons. */
@@ -303,10 +303,10 @@ export async function open() {
   alive = true; ready = false; own = job = null; icons = []; T = F = H = train = null; ghost.hand = null; time = way = v = cam = off = curl = low = 0; phase = ""; t = 0; at = trains = 0; up = []; gone = []; pops = []; later = []; marks = []; hold = stuck = wrong = 0; spoken = 0; helped = pilot = false; here = 0; away = 0; ghost.a = me.a = crowd = 0; arm.y = -1.6; arm.vy = 0; clearParts(); clearSmoke(); openCount(); layout(); me.x = W / 2; me.y = HH * 0.75;
   mode = "ginti"; knows = false; try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (s.m === "jod") mode = "jod"; knows = !!s.k; } catch {}
   const box = el("div.sets"); buttons = {}; for (const [k, face] of [["ginti", "1"], ["jod", "+"]]) buttons[k] = el("button.round" + (k === mode ? ".on" : ""), { air: () => choose(k), text: face, label: k === "ginti" ? "Ginti" : "Jod", point: true }, box);
-  loadVoice("rail"); loadVoice("rail3"); readySmoke(); openFingers({ cut: true }); openScore();
+  loadVoice("rail"); loadVoice("rail3"); readySmoke(); openFront(); openScore();
   const [m, f] = await Promise.all([loadModel("rail"), orchard(() => alive, Object.keys(GOODS)), mode === "jod" ? robot() : 0, loadDemo(), document.fonts.load("700 74px Baloo", "?")]); if (!alive) { dropModel(m); fell(f); return; } T = m; F = f; plates = enamel(); await lv.open(); ready = alive;
 }
-export function close() { alive = ready = false; lv.close(); hush(); dropModel(T); fell(F); H?.drop(); dropDemo(); if (plates) drop(plates.all); T = F = H = plates = train = null; closeModels(); closeScore(); dropSmoke(); clearParts(); up = []; gone = []; buttons = {}; phase = ""; }
+export function close() { alive = ready = false; closeFront(); lv.close(); hush(); dropModel(T); fell(F); H?.drop(); dropDemo(); if (plates) drop(plates.all); T = F = H = plates = train = null; closeModels(); closeScore(); dropSmoke(); clearParts(); up = []; gone = []; buttons = {}; phase = ""; }
 export function resize() { layout(); lv.resize(); }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: ready && !!phase, on: ptr.on, phase, mode, trains, t: +t.toFixed(2), at, n: train?.cars[at]?.n, need: train ? need() : 0, bot: train?.cars[at]?.bot, count: !!train?.cars[at]?.count, big: !!train?.cars[at]?.big, wait: !!train?.cars[at]?.wait, up: up.length, hold: +hold.toFixed(2), sees: count.n, load: train?.cars.map((c) => c.load.length), pilot, helped, pos: +pos.toFixed(2), curl: +curl.toFixed(2), ghost: +ghost.a.toFixed(2), crowd: +crowd.toFixed(2), gear, v: +v.toFixed(1), lv: lv.debug() });

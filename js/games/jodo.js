@@ -2,9 +2,10 @@
 // When the last one sits, the thing comes to life (vahan.js) and then the pieces of the next one arrive.
 // Levels: something half built within the time. Later the pieces drift about, the thing turns by itself, and its empty places aren't shown. Every fifth
 // level is a workshop: one broken thing rolls in after the other. The buttons with the car, the rocket and the helicopter are for building without a clock.
-import { stage, begin, end, room, draw, drop, glow, pic, fingers, openFingers, region, paint, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, pic, region, paint, part as cut } from "../engine/gl.js";
+import { openFront, closeFront, front, cutHand, back as behind } from "../engine/front.js";
 import { loadModel, dropModel, closeModels, models, facing, about, after, between, rotate, seen, lens } from "../engine/model.js";
-import { ptr, holding, grip, near } from "../engine/pointer.js";
+import { ptr, grip, near } from "../engine/pointer.js";
 import { quality } from "../engine/quality.js";
 import { el, ui } from "../engine/ui.js";
 import { levels } from "../engine/levels.js";
@@ -70,11 +71,11 @@ function drawIcons() {
 }
 const upcoming = () => LINE[(LINE.indexOf(name) + 1) % LINE.length];
 export async function open() {
-  alive = true; ready = false; time = 0; job = null; step = 0; m = K = live = null; shelf.clear(); const old = saved(); knows = !!old.knows; free = !!old.free; layout(); clearParts(); readySmoke(); openFingers(); warm(); drawIcons(); loadVoice("jodo"); loadVoice("wah"); if (!knows) loadDemo();
+  alive = true; ready = false; time = 0; job = null; step = 0; m = K = live = null; shelf.clear(); const old = saved(); knows = !!old.knows; free = !!old.free; layout(); clearParts(); readySmoke(); openFront(); warm(); drawIcons(); loadVoice("jodo"); loadVoice("wah"); if (!knows) loadDemo();
   const box = el("div.sets"); buttons = {}; for (const id of ["levels", ...LINE]) buttons[id] = el("button.round", { label: id, html: ICON[id], point: true, air: () => choose(id) }, box);
   const first = free && THINGS[old.next] ? old.next : plan(read("jodo").at).things[0].id; await load(first).catch(() => {}); if (!alive) return; await lv.open(); if (!alive) return; if (free) { lv.rest(true); job = null; mark(first); await bring(first, { tell: false }); } mark(first); ready = alive;
 }
-export function close() { alive = ready = false; asked++; lv.close(); hush(); clearParts(); dropSmoke(); dropDemo(); dropVahan(); const now = m; m = live = K = null; for (const p of shelf.values()) p.then((n) => n !== now && dropModel(n), () => {}); shelf.clear(); dropModel(now); if (small_) drop(small_.all); small_ = null; pieces = []; places = []; held = null; closeModels(); }
+export function close() { alive = ready = false; asked++; closeFront(); lv.close(); hush(); clearParts(); dropSmoke(); dropDemo(); dropVahan(); const now = m; m = live = K = null; for (const p of shelf.values()) p.then((n) => n !== now && dropModel(n), () => {}); shelf.clear(); dropModel(now); if (small_) drop(small_.all); small_ = null; pieces = []; places = []; held = null; closeModels(); }
 export const resize = () => { layout(); lv.resize(); };
 export const look = { dim: 0 };
 
@@ -94,7 +95,7 @@ function supply() {
   const kind = queue.shift(), part = K.shape?.[kind] || kind; pieces.push({ kind, part, more: K.places.find((p) => p[0] === kind)[4], slot, x: W * (0.5 + (HOMES[slot][0] - 0.5) * 0.3), y: H * 0.42, k: 0.05, vx: 0, vy: 0, Q: facing(rand(0, 6), rand(-0.5, 0.5)), yaw: rand(0, 6), ph: rand(0, 6), mode: "float", age: 0, spin: 0, vs: 0, a: 0 });
 }
 const fits = (p) => places.filter((q) => q.kind === p.kind && !q.full && !q.coming);
-function take(p) { held = p; p.mode = "held"; grip(Math.min(2 * bigness(p), 108 * U), G); p.ox = p.x - G[0]; p.oy = p.y - G[1]; p.t = 0; sfx.pick(); buzz(12); idle = 0; demo = null;
+function take(p) { held = p; p.mode = "held"; grip(Math.min(2 * bigness(p), 108 * U), G, true); p.ox = p.x - G[0]; p.oy = p.y - G[1]; p.t = 0; sfx.pick(); buzz(12); idle = 0; demo = null;
   // the thing turns so that a free place for this piece looks at us
   const free = fits(p); if (free.length && !free.some((q) => q.view == null || Math.abs(wrap(q.view - A.want)) < 0.3)) A.want += wrap(free[0].view - A.want); }
 const G = [0, 0];
@@ -121,7 +122,7 @@ function movePieces(dt) {
       const [hx, hy] = HOMES[p.slot], drift = free || !job ? 0 : job.sway, tx = hx * W + Math.sin(time * 0.9 + p.ph) * 7 * U + Math.sin(time * (0.45 + 0.4 * drift) + p.slot * 2.1) * 0.15 * W * drift, ty = hy * H + Math.sin(time * 1.3 + p.ph * 2) * 8 * U + Math.sin(time * 0.8 + p.slot * 1.7) * 0.035 * H * drift; p.vx += ((tx - p.x) * 26 - p.vx * 6.4) * dt; p.vy += ((ty - p.y) * 26 - p.vy * 6.4) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.k += (small(p.part) - p.k) * go(dt, 4.2);
       if (p.x < 30 * U || p.x > W - 30 * U) { p.vx *= -0.5; p.x = clamp(p.x, 30 * U, W - 30 * U); } p.yaw += dt * (0.55 + Math.min(4, Math.abs(p.vx) * 0.004)); p.Q = between(p.Q, facing(p.yaw, 0.28 + 0.22 * Math.sin(time * 0.7 + p.ph), 0.16 * Math.sin(time * 0.6 + p.ph)), go(dt, 7)); p.spin += p.vs * dt; p.vs *= Math.exp(-dt * 0.7);
     } else if (p.mode === "held") {
-      p.t += dt; const f = Math.exp(-dt * 10), px = p.x, py = p.y; p.ox *= f; p.oy *= f; grip(Math.min(2 * bigness(p), 108 * U), G); p.x = G[0] + p.ox; p.y = G[1] + p.oy; p.k += (1.09 - p.k) * go(dt, 9);
+      p.t += dt; const f = Math.exp(-dt * 10), px = p.x, py = p.y; p.ox *= f; p.oy *= f; grip(Math.min(2 * bigness(p), 108 * U), G, true); p.x = G[0] + p.ox; p.y = G[1] + p.oy; p.k += (1.09 - p.k) * go(dt, 9);
       const [q, d] = target(p), snap = 30 * U + 0.27 * radius(p.part); p.aim = q; const vx = (p.x - px) / Math.max(dt, 0.004), vy = (p.y - py) / Math.max(dt, 0.004); p.sw = (p.sw || 0) + (clamp(-vx * 0.00035 / U, -0.4, 0.4) - (p.sw || 0)) * go(dt, 7); if (p.part === "wheel") { p.vs += (vx * 0.018 / U - p.vs * 0.6) * go(dt, 5); p.spin += p.vs * dt; }
       if (q) { const h = home(q); p.Q = between(p.Q, after(about(0, 0, 1, p.sw), h.Q), go(dt, 8)); if (d < snap * 2.2) { const s = onScreen(q), pull = (1 - d / (snap * 2.2)) * 0.45; p.x += (s[0] - p.x) * pull; p.y += (s[1] - p.y) * pull; } if (d < snap && p.t > 0.12) fly(p, q); }
     } else if (p.mode === "fall") { p.vy += 2400 * U * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.yaw += dt * 4; p.Q = facing(p.yaw, 0.4); }
@@ -145,11 +146,11 @@ function demoAt() { const p = demo.p, t = demo.t, turned = (q) => (q.view == nul
 
 /* ---------- every picture ---------- */
 export function frame(now, dt) {
-  if (!m || !K) { begin(now); room(0.42, []); if (ready) lv.frame(dt); end(); return; } const pass = dt; if (lv.paused) dt = 0; time += dt; since += dt; S.W = W; S.H = H; S.U = U; S.bye = !free && ui.panel; if (!free) lv.hold = since < 0.6 || ended >= 0;
+  if (!m || !K) { begin(now); front(now, dt); cutHand(); if (ready) lv.frame(dt); behind(() => room(0.42, [])); end(); return; } const pass = dt; if (lv.paused) dt = 0; time += dt; since += dt; S.W = W; S.H = H; S.U = U; S.bye = !free && ui.panel; if (!free) lv.hold = since < 0.6 || ended >= 0;
   if (!live) { moveThing(dt); movePieces(dt); showHow(dt); if (ended >= 0) { ended += dt; if (cheer === 0 && ended > 0.55) { cheer = 1; sfx.hitBig(); if (more()) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.1); else say(K.ready, 0.1); for (let i = 0; i < 5; i++) burst(A.x + rand(-130, 130) * U, A.y + rand(-90, 90) * U, 12, 420 * U, [0xffd76a, 0xffffff, 0xff9a3c], { size: 2.8 * U, life: 0.8 }); } if (ended > 0.95 && cheer === 1 && more()) { cheer = 2; (name === "gaadi" ? sfx.vroom : sfx.swish)(0.8); } if (ended > 1.75) { if (more()) { step++; bring(job.things[step].id, { miss: job.things[step].n, look: job.n + step }); } else { A.ox = A.oy = 0; A.roll = 0; A.Q = facing(A.yaw, A.tip); held = null; live = start(S); if (free) load(upcoming()); } } } }
   else if (fade < 1) { live.move(dt); if (live.over) { fade += dt * 2; if (fade >= 1 && free) { const id = upcoming(); clear([id]); mark(id); bring(id); return; } } }
   moveSmoke(dt); moveParts(dt);
-  begin(now); const lights = live ? live.lights : [[A.x, A.y, 250 * U, 0xcfe2ff, 0.32 + 0.5 * (ended >= 0 ? ease(ended * 2) : 0)]]; room(live ? live.dim : 0.4, lights);
+  begin(now); front(now, pass); const dark = live ? live.dim : 0.4, lights = live ? live.lights : [[A.x, A.y, 250 * U, 0xcfe2ff, 0.32 + 0.5 * (ended >= 0 ? ease(ended * 2) : 0)]];
   const list = [], d = demo && demoAt();
   if (live && fade >= 1) {} else if (live) { live.under(); drawSmoke(false); live.list(list); models(list, now, { alpha: 1 - Math.min(1, fade), floor: live.floor, discs: live.discs }); drawSmoke(true); live.lamps(); }
   else {
@@ -164,9 +165,9 @@ export function frame(now, dt) {
     for (const p of pieces) { const Q = p.spin ? after(p.Q, about(1, 0, 0, p.spin)) : p.Q, e = { alpha: p.a, far: p.mode === "float" }; put(list, p.part, p.x, p.y, p.k, Q, e); if (p.more) { const l = list[list.length - 1]; p.more.forEach((x) => list.push({ ...l, part: x })); } }
     if (d && d.closed !== undefined && demo.t > 0.85) { const h = home(d.q), k = small(demo.p.part); put(list, demo.p.part, d.px, d.py, k + (1.02 - k) * d.b, between(demo.p.Q, h.Q, d.b), { alpha: 0.8 * d.a, far: true }); }
     drawSmoke(false); models(list, now, { sweep: ended > 0.35 ? [((ended - 0.35) / 0.75 - 0.5) * W * 1.5, 70 * U, 1.5] : null }); drawSmoke(true);
-    if (held) { const r = Math.min(bigness(held), 130 * U); fingers(holding(), [held.x, held.y, r * 1.35]); }
+    cutHand();
   }
-  drawParts(); if (d) demoHand(d.x, d.y, d.closed, 0.92 * d.a); lv.frame(pass); end();
+  drawParts(); if (d) demoHand(d.x, d.y, d.closed, 0.92 * d.a); lv.frame(pass); behind(() => room(dark, lights)); end();
 }
 
 /* ---------- for the tests ---------- */

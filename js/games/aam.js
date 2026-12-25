@@ -2,8 +2,9 @@
 // mangoes down too, and the basket can be carried under them. Every level asks for so many in so much time. Green ones jump out
 // of the basket again, a golden one counts three, wind shakes the tree, the basket slides, and in every fifth level the mangoes
 // fall by themselves and the basket follows the hand.
-import { stage, begin, end, room, draw, quad, glow, line, text, fingers, drop, pic, part as cut, openFingers } from "../engine/gl.js";
-import { ptr, holding, grip, hit, near } from "../engine/pointer.js";
+import { stage, begin, end, room, draw, quad, glow, line, text, drop, pic, part as cut } from "../engine/gl.js";
+import { ptr, grip, hit, near } from "../engine/pointer.js";
+import { openFront, closeFront, front, cutHand, back as behind } from "../engine/front.js";
 import { ui } from "../engine/ui.js";
 import { quality } from "../engine/quality.js";
 import { sheet } from "../engine/assets.js";
@@ -94,7 +95,7 @@ function pluck(m) {                                  // the stem breaks
 }
 function reach(x, y, extra) { let best = null, bd = 1e9; for (const m of mangoes) { if (m.state === "in" || m.state === "held" || m.grow < 0.7 || m.state === "gone") continue; const d = Math.hypot(m.x - x, m.y - y); if (d < m.h * 0.5 + extra && d < bd) { best = m; bd = d; } } return best; }
 const G2 = [0, 0];
-function take(m) { held = m; grip(m.h, G2); m.ox = m.x - G2[0]; m.oy = m.y - G2[1]; ticks = 0; calm = 0; if (m.state === "free") { m.state = "held"; sfx.pop(0.75); } else sfx.rustle(0.3); buzz(10); }
+function take(m) { held = m; m.hid = true; grip(m.h, G2, true); m.ox = m.x - G2[0]; m.oy = m.y - G2[1]; ticks = 0; calm = 0; if (m.state === "free") { m.state = "held"; sfx.pop(0.75); } else sfx.rustle(0.3); buzz(10); }
 /** The hand opened: a mango that is still on its stem swings back, a loose one flies. */
 function letGo() {
   const m = held; held = null; if (!m) return; calm = 0;
@@ -121,7 +122,7 @@ function moveMangoes(dt) {
     if (m.grow < 1) m.grow = Math.min(1, m.grow + dt / 1.3); else if (m.sour && m.state === "tree") { if (!job.rain && lv.ready && (m.sourT -= dt) <= 0) { m.sour = false; m.ripeT = 1.6; } }       // green ones get ripe too, or the tree would be full of them
     else if (m.ripe < 1 && m.state === "tree") m.ripe = Math.min(1, m.ripe + dt / m.ripeT);
     if (m === held) {
-      const f = Math.exp(-dt * 11), px = m.x; m.ox *= f; m.oy *= f; grip(m.h, G2); m.x = G2[0] + m.ox; m.y = G2[1] + m.oy;
+      const f = Math.exp(-dt * 11), px = m.x; m.ox *= f; m.oy *= f; grip(m.h, G2, true); m.x = G2[0] + m.ox; m.y = G2[1] + m.oy;
       if (m.spot) {
         const p = m.spot, [ax, ay] = at(p.b, p.s), dx = m.x - ax, dy = m.y - ay, d = Math.hypot(dx, dy), pull = clamp((d - m.h / 2 - p.L) / (SNAP * U), 0, 1);
         if (d > p.L * 0.5) m.th = Math.atan2(dx, dy); m.r = d - m.h / 2; m.rot += (-m.th - m.rot) * Math.min(1, dt * 14); m.pull = pull;
@@ -229,13 +230,14 @@ function drawStem(m) {
 }
 const shadow = (x, y, w, h, a) => draw(S.soft, x, y, w, h, 0, a, 0);
 export function frame(now, dt) {
-  dt = Math.min(dt, 0.05); const real = dt; if (!S || !main || !job) { begin(now); end(); return; } if (lv.paused) dt = 0; time += dt; lv.hold = (!helped && !job.rain) || bk.mode !== "stay";
+  dt = Math.min(dt, 0.05); const real = dt; begin(now); front(now, real); if (!S || !main || !job) { behind(); end(); return; } if (lv.paused) dt = 0; time += dt; lv.hold = (!helped && !job.rain) || bk.mode !== "stay";
   play(dt); moveWind(dt); moveTree(dt); moveBasket(dt); moveMangoes(dt); moveParts(dt);
   for (let i = leaves.length - 1; i >= 0; i--) { const l = leaves[i]; l.ph += dt * 2.6; l.vy += ((78 + 40 * Math.abs(Math.sin(l.ph))) * U - l.vy) * dt * 2.2; if (!l.blown) l.vx += (Math.cos(l.ph) * 95 * U - l.vx) * dt * 2.4; else if (l.x > W + 40) { leaves.splice(i, 1); continue; } l.x += l.vx * dt; l.y += l.vy * dt; l.rot += (l.vr + Math.cos(l.ph) * 1.4) * dt; if (l.y > floor + 30) leaves.splice(i, 1); }
 
-  lights.length = 0; lights.push([W * 0.78, H * 0.02, H * 0.42, 0xffd98a, 0.62]); if (held) lights.push([held.x, held.y, 150 * U, 0xffc46a, 0.3]);
-  begin(now); room(0.36, lights);
-  if (quality.level > 0) for (let i = 0; i < 4; i++) { const a = 0.075 + 0.035 * Math.sin(time * 0.5 + i * 1.9); draw(pic.dot, W * (0.98 - i * 0.24), H * (0.3 + i * 0.04), (90 + i * 26) * U, H * 1.25, 0.42 + i * 0.05, a, 0xffdf9c, 1); }
+  // The player's hand is in front of the tree and of what it holds. The basket and the mangoes on the ground stand nearer, or the arm would cover them; only a basket that is carried is behind the fingers too.
+  const loose = (m) => m.state === "free" || m.state === "gone", over = (m) => m.state === "free" && m.vy > 0 && m.y > bk.y - m.h * 1.2 && m.y < bk.y + 20 * U && Math.abs(m.x - bk.x) < bk.half * 0.86;
+  for (const m of mangoes) if (m.hid && m !== held && !(ptr.on && hit(m.x, m.y, m.w * 0.3))) m.hid = false;
+  const rest = (m) => { if (m === target) draw(S.soft, m.x, m.y, m.w * 2.3, m.h * 1.9, 0, 0.55, 0xffe9a8, 1); drawMango(m); };
   drawBranch(back, 0x8b9088); for (const l of bunches) if (l.b === back) drawBunch(l, 0x8ea08a);
   for (const l of bunches) if (l.b === main && !l.front) drawBunch(l, 0xd2dccb);
   drawBranch(main, 0xffffff);
@@ -243,22 +245,30 @@ export function frame(now, dt) {
   for (const m of mangoes) if (m.state === "tree") drawStem(m);
   for (const m of mangoes) if (m.state === "tree" && m !== held) { if (m === target) draw(S.soft, m.x, m.y, m.w * 2.3, m.h * 1.9, 0, 0.55, 0xffe9a8, 1); drawMango(m, m === target ? 1.05 : 1); }
   for (const l of bunches) if (l.front) drawBunch(l, 0xffffff);
-  for (const [x, y, w, r, f] of NEAR) { const s = S["dhundh" + r], k = w * U; draw(s, x * W - main.come * W * 0.6 * f, y * H + main.bend * 0.35, k * f, (k * s.h) / s.w, 0.05 * Math.sin(time * 0.7 + x * 9) + f * 0.35, 1); }
-
-  const over = (m) => m.state === "free" && m.vy > 0 && m.y > bk.y - m.h * 1.2 && m.y < bk.y + 20 * U && Math.abs(m.x - bk.x) < bk.half * 0.86;
-  const bw = bk.w * (1 + bk.sq * 0.55), bh = bk.h * (1 - bk.sq), by = bk.y + bk.h * 0.778 - bh / 2 + (bk.sq < 0 ? 0 : 0), up = clamp(1 - (bk.rest - bk.y) / (260 * U), 0.25, 1);
-  shadow(bk.x, floor - 1 * U, bk.w * 1.25 * (1.25 - up * 0.25), 44 * U, 0.75 * up);
-  for (const m of mangoes) if (m.state === "free" || m.state === "gone") { const q = clamp(1 - (floor - m.y) / (320 * U), 0, 1); shadow(m.x, floor - 2 * U, m.w * 1.5, 24 * U, 0.6 * q); }
-  draw(S.tokri_back, bk.x, by, bw, bh, bk.tilt); for (const m of bk.items) drawMango(m); for (const m of mangoes) if (over(m)) drawMango(m); draw(S.tokri_front, bk.x, by, bw, bh, bk.tilt);
-  for (const m of mangoes) if ((m.state === "free" && !over(m)) || m.state === "gone") { if (m === target) draw(S.soft, m.x, m.y, m.w * 2.3, m.h * 1.9, 0, 0.55, 0xffe9a8, 1); drawMango(m); }
-  for (const l of leaves) draw(S.ekpatta, l.x, l.y, l.w, (l.w * S.ekpatta.h) / S.ekpatta.w * (0.35 + 0.9 * Math.abs(Math.sin(l.ph * 0.9))), l.rot, 1, 0xffffff);
+  if (bk.held) basket(over);
   if (held) { shadow(held.x + 6 * U, held.y + 12 * U, held.w * 1.4, held.h * 1.25, 0.35); if (held.spot) drawStem(held); drawMango(held, 1.04); }
+  for (const m of mangoes) if (loose(m) && m.hid && !over(m)) rest(m);
+  cutHand();
+  for (const [x, y, w, r, f] of NEAR) { const s = S["dhundh" + r], k = w * U; draw(s, x * W - main.come * W * 0.6 * f, y * H + main.bend * 0.35, k * f, (k * s.h) / s.w, 0.05 * Math.sin(time * 0.7 + x * 9) + f * 0.35, 1); }
+  if (!bk.held) basket(over);
+  for (const m of mangoes) if (loose(m) && !(m.hid || over(m))) rest(m);
+  for (const l of leaves) draw(S.ekpatta, l.x, l.y, l.w, (l.w * S.ekpatta.h) / S.ekpatta.w * (0.35 + 0.9 * Math.abs(Math.sin(l.ph * 0.9))), l.rot, 1, 0xffffff);
   drawParts();
-  if (held) fingers(holding(), [held.x, held.y, held.h * 0.56]); else if (bk.held || shake) fingers(holding());
   if (!held && !shake && !bk.held && ptr.on && !ptr.grab) { glow(ptr.gx, ptr.gy, 17 * U, 0xffe9a8, 0.55); }
   if (num) { num.t += dt; const t = num.t, k = t > 0.45 ? 1 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), a = clamp((1.25 - t) * 4, 0, 1), r = text(String(num.n), 132, { fill: "#fffaf0", shadow: "rgba(60,20,0,.85)" }), y = bk.y - 104 * U - Math.max(0, t - 0.95) * 90 * U; if (a <= 0) num = null; else { glow(bk.x, y, 120 * U * k, 0xff9a1c, 0.5 * a); draw(r, bk.x, y, r.w * U * k, r.h * U * k, 0, a); } }
   lent = null; if (!helped && calm > 2.4 && !main.come && lv.ready) teach();
+  lights.length = 0; lights.push([W * 0.78, H * 0.02, H * 0.42, 0xffd98a, 0.62]); if (ptr.on) lights.push([ptr.cx, ptr.cy, 190 * U, 0xfff0da, 0.6]); if (held) lights.push([held.x, held.y, 150 * U, 0xffc46a, 0.3]);
+  behind(() => {
+    if (quality.level > 0) for (let i = 0; i < 4; i++) { const a = 0.075 + 0.035 * Math.sin(time * 0.5 + i * 1.9); draw(pic.dot, W * (0.98 - i * 0.24), H * (0.3 + i * 0.04), (90 + i * 26) * U, H * 1.25, 0.42 + i * 0.05, a, 0xffdf9c, 1); }
+    room(0.36, lights);
+  });
   lv.frame(real); end();
+}
+function basket(over) {
+  const bw = bk.w * (1 + bk.sq * 0.55), bh = bk.h * (1 - bk.sq), by = bk.y + bk.h * 0.778 - bh / 2, up = clamp(1 - (bk.rest - bk.y) / (260 * U), 0.25, 1);
+  shadow(bk.x, floor - 1 * U, bk.w * 1.25 * (1.25 - up * 0.25), 44 * U, 0.75 * up);
+  for (const m of mangoes) if (m.state === "free" || m.state === "gone") { const q = clamp(1 - (floor - m.y) / (320 * U), 0, 1); shadow(m.x, floor - 2 * U, m.w * 1.5, 24 * U, 0.6 * q); }
+  draw(S.tokri_back, bk.x, by, bw, bh, bk.tilt); for (const m of bk.items) drawMango(m); for (const m of mangoes) if (over(m)) drawMango(m); draw(S.tokri_front, bk.x, by, bw, bh, bk.tilt);
 }
 /** Until the first mango is picked: a hand comes, takes one, pulls it off and puts it into the basket. Meanwhile that one (lent) is missing on the tree, afterwards it grows there again. */
 function teach() {
@@ -274,10 +284,10 @@ function teach() {
 export async function open() {
   alive = true; time = calm = 0; count = 0; mangoes = []; leaves = []; bk = main = null; num = null; wonAt = -1; clearParts(); helped = false; try { helped = localStorage.getItem("shahzad.knows.take") === "1"; } catch {}
   loadVoice("gino"); loadVoice("wah"); if (!helped) loadDemo();
-  openFingers(); const s = await sheet("khel/aam"); if (!alive) { drop(s.all); return; }
+  const [s] = await Promise.all([sheet("khel/aam"), openFront()]); if (!alive) { drop(s.all); return; }
   S = s; S.stem = cut(S.all, S.at.daal[0] + 90, S.at.daal[1] + 128, 70, 14); layout(); sfx.rustle(1); await lv.open();
 }
-export function close() { alive = false; lv.close(); hush(); clearParts(); if (S) { drop(S.all); S = null; } dropDemo(); mangoes = []; bunches = []; spots = []; leaves = []; main = back = bk = held = shake = target = num = job = null; }
+export function close() { alive = false; lv.close(); closeFront(); hush(); clearParts(); if (S) { drop(S.all); S = null; } dropDemo(); mangoes = []; bunches = []; spots = []; leaves = []; main = back = bk = held = shake = target = num = job = null; }
 export function resize() { if (S) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
 export const debug = () => ({ lv: lv.debug(), sour: mangoes.filter((m) => m.sour).length, gust: +gust.toFixed(2), falls, count, held: held ? (held.spot ? "stem" : "loose") : "", basket: bk && [bk.x, bk.y, bk.half, bk.items.length, bk.mode, bk.held], tree: mangoes.filter((m) => m.state === "tree").map((m) => [Math.round(m.x), Math.round(m.y), +m.grow.toFixed(2)]), loose: mangoes.filter((m) => m.state === "free").map((m) => [Math.round(m.x), Math.round(m.y)]), shake: !!shake, come: main && main.come });

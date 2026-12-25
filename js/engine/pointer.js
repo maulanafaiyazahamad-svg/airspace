@@ -27,22 +27,26 @@ const PALM = [0, 5, 9, 13, 17];
 export const tips = [];
 /** Where the tracker last saw point i, without any guessing ahead. */
 export const sighted = (i) => hand.pts[i];
+/** For games that show the camera a moment late and put the player's hand in front of things (front.js): f(now, dt) gives the hand of the picture that is shown, and ptr is that hand, so that what is held sits exactly between
+ *  the fingers that are seen. Without it (null) ptr is guessed ahead of the tracker, for games that show the live camera. */
+let own = null, ownAt = 0;
+export function handOf(f) { own = f; ownAt = 0; resetPointer(); }
 export function resetPointer() { tone = null; ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
 
 export function track(now, dt) {
-  ptr.down = ptr.up = false;
-  if (!hand.present) {
+  ptr.down = ptr.up = false; const late = own ? own(now, dt) : null;
+  if (late ? !late.on : !hand.present) {
     if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; ptr.slap = 0; palmAt = null; trail = []; spots = []; quick = []; tips.length = 0; }
     was = false; return ptr;
   }
-  const fresh = !was, moved = hand.detT !== det, k = Math.exp(-dt / 0.042), max = hand.palm * 1.1;
+  const fresh = !was, moved = hand.detT !== det, k = Math.exp(-dt / 0.042), max = hand.palm * 1.1, gap = late ? (late.at - ownAt) / 1000 : dt; ownAt = late ? late.at : 0;      // gap 0: the same picture as before is still shown
   for (let i = 0; i < N; i++) {
-    hand.at(i, now, q); const p = P[i], e = err[i], b = prev[i];
-    if (fresh) { e[0] = e[1] = 0; }
+    const p = P[i], e = err[i], b = prev[i]; if (late) { q[0] = late.pts[i][0]; q[1] = late.pts[i][1]; } else hand.at(i, now, q);
+    if (fresh || late) { e[0] = e[1] = 0; }
     else if (moved) { e[0] = p[0] + b[0] * dt - q[0]; e[1] = p[1] + b[1] * dt - q[1]; if (Math.hypot(e[0], e[1]) > max) e[0] = e[1] = 0; }
     e[0] *= k; e[1] *= k;
     const x = q[0] + e[0], y = q[1] + e[1];
-    if (!fresh && dt > 0) { b[0] += ((x - p[0]) / dt - b[0]) * 0.5; b[1] += ((y - p[1]) / dt - b[1]) * 0.5; } else b[0] = b[1] = 0;
+    if (fresh || !(dt > 0)) b[0] = b[1] = 0; else if (gap > 0) { b[0] += ((x - p[0]) / gap - b[0]) * 0.5; b[1] += ((y - p[1]) / gap - b[1]) * 0.5; }
     p[0] = x; p[1] = y;
   }
   det = hand.detT; was = true;
@@ -71,12 +75,13 @@ export function track(now, dt) {
   const fistK = fist ? 1 : 0; ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
   const px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4;
   ptr.gx = px + (kx - px) * ptr._f; ptr.gy = py + (ky - py) * ptr._f;
-  trail.push(now, ptr.gx, ptr.gy); while (trail.length > 6 && now - trail[0] > 90) trail.splice(0, 3);
-  const span = (now - trail[0]) / 1000; if (span > 0.02) { ptr.vx = (ptr.gx - trail[1]) / span; ptr.vy = (ptr.gy - trail[2]) / span; } else ptr.vx = ptr.vy = 0;
+  const at = late ? late.at : now; if (!late || gap > 0 || fresh) trail.push(at, ptr.gx, ptr.gy); while (trail.length > 6 && at - trail[0] > 90) trail.splice(0, 3);
+  const span = (at - trail[0]) / 1000; if (span > 0.02) { ptr.vx = (ptr.gx - trail[1]) / span; ptr.vy = (ptr.gy - trail[2]) / span; } else ptr.vx = ptr.vy = 0;
   measure(now);
   // a throw: the hand opens a little after its fastest moment, so the fastest moment is remembered for a while
   if (ptr.fresh) pace();
   const fade = Math.exp(-Math.min(0.5, (now - paced) / 1000) / 0.16); paced = now; ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
+  if (late && ptr.fresh && !fresh && quick.length) { const [, , x, y] = quick[quick.length - 1]; if (Math.hypot(x, y) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = x; ptr.fy = y; } }      // the shown hand is a moment behind, a throw is as fast as the hand is now
   let top = 0; for (const [v, t] of quick) if (now - t < 260 && v > top) top = v; const f = Math.hypot(ptr.fx, ptr.fy); if (f > top * 1.2) { ptr.fx *= top * 1.2 / f; ptr.fy *= top * 1.2 / f; }
   return ptr;
 }
@@ -85,7 +90,7 @@ let paced = 0;                                        // dt is cut off when a ph
 // Nothing may fly off faster than the hand was really seen to move: the way between two sightings at least 45 ms apart.
 function pace() {
   const H = hand.pts; spots.push([(H[4][0] + H[8][0]) / 2, (H[4][1] + H[8][1]) / 2, (H[5][0] + H[9][0] + H[13][0] + H[17][0]) / 4, (H[5][1] + H[9][1] + H[13][1] + H[17][1]) / 4, hand.detT]); if (spots.length > 12) spots.shift();
-  const n = spots[spots.length - 1]; for (let i = spots.length - 2; i >= 0; i--) { const o = spots[i], g = (n[4] - o[4]) / 1000; if (g < 0.045 && i) continue; if (g > 0) quick.push([Math.max(Math.hypot(n[0] - o[0], n[1] - o[1]), Math.hypot(n[2] - o[2], n[3] - o[3])) / g, hand.detT]); break; } if (quick.length > 12) quick.shift();
+  const n = spots[spots.length - 1]; for (let i = spots.length - 2; i >= 0; i--) { const o = spots[i], g = (n[4] - o[4]) / 1000; if (g < 0.045 && i) continue; if (g > 0) { const j = ptr._f > 0.5 ? 2 : 0; quick.push([Math.max(Math.hypot(n[0] - o[0], n[1] - o[1]), Math.hypot(n[2] - o[2], n[3] - o[3])) / g, hand.detT, (n[j] - o[j]) / g, (n[j + 1] - o[j + 1]) / g]); } break; } if (quick.length > 12) quick.shift();
 }
 
 /* ---------- shapes of the hand, for touching and hiding things ---------- */
@@ -119,8 +124,8 @@ export function whole(plain = false, h = ptr) {
   if (plain) b1(1, 5, 1.3, 1.1); const x = P[0][0] - P[9][0], y = P[0][1] - P[9][1]; all.push([P[0][0], P[0][1], P[0][0] + x * 0.5, P[0][1] + y * 0.5, W * h.size * 2.4, W * h.size * 2.3]);
   const v = Math.hypot(h.cvx, h.cvy) / view.W; asked = performance.now(); all.tone = tone; all.skin = skinAt(h); all.core = h.exact ? 1 : Math.max(0, 1 - v * 2); all.a = h.exact ? 1 : Math.max(0, Math.min(1, 1.7 - v / 2.4)); return all;
 }
-/** Where the middle of a held thing of this height belongs: beyond the fingertips, so that they cover only its edge. */
-export function grip(h, out = [0, 0]) { const dx = ptr.gx - ptr.cx, dy = ptr.gy - ptr.cy, d = Math.hypot(dx, dy) || 1, k = (h * (0.21 + 0.2 * (ptr._f || 0))) / d; out[0] = ptr.gx + dx * k; out[1] = ptr.gy + dy * k; return out; }
+/** Where the middle of a held thing of this height belongs: beyond the fingertips, so that they cover only its edge. front: the whole hand is in front of it (front.js), so it has to stick out further. */
+export function grip(h, out = [0, 0], front = false) { const dx = ptr.gx - ptr.cx, dy = ptr.gy - ptr.cy, d = Math.hypot(dx, dy) || 1, f = ptr._f || 0, k = (h * (front ? 0.44 + 0.18 * f : 0.21 + 0.2 * f)) / d; out[0] = ptr.gx + dx * k; out[1] = ptr.gy + dy * k; return out; }
 export const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [5, 6], [6, 7], [7, 8], [9, 10], [10, 11], [11, 12], [13, 14], [14, 15], [15, 16], [17, 18], [18, 19], [19, 20], [0, 5], [0, 9], [0, 13], [0, 17], [5, 9], [9, 13], [13, 17]];
 /** How far a circle is inside the hand: {d, nx, ny, vx, vy} of the nearest bone, or null. */
 export function hit(x, y, r) {

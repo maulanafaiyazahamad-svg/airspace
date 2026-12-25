@@ -292,4 +292,4 @@ export function cutOut(bones, soft = 5) {
 /** Whatever fn draws goes behind everything that is there already. */
 export function under(fn) { flush(); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); fn(); flush(); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
 /** The whole camera picture as something to draw with (photos). */
-export function cameraPicture() { flush(); return cameraFrame() ? { t: bound, ...cam } : null; }
+export function cameraPicture() { flush(); return cameraFrame() ? { t: bound, at: late ? late.at : camTime, ...cam } : null; }

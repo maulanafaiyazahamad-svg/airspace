@@ -22,6 +22,8 @@ file.
     node tools/crush.js film.mjpeg 40 [front]    how often does a real tracked fist take and crush what floats to it? (Robo Haath)
     node tools/aim.js film.mjpeg 26 [front] [pictures]    how well does the real tracker play carrom? Every take, shot and direction (films from tools/art/mkcarrom.py)
     node tools/rim.js film.mjpeg 18 [pictures]    how cleanly is the hand cut out in front of a board? Room left around it and hand eaten away, in px (the film brings the truth: tools/art/mkcarrom.py)
+    node tools/cutlab.js film.mjpeg [out.png]     the same without a game, picture by picture, in about half a minute, and how much the edge shivers. Run it on several films of tools/handfilm.js after every change in `matte.js`, `edge.js` or `outline.js`
+    node tools/handfilm.js out back|palm room.png     makes such a film with the app's own hand in 40 seconds: any skin, dim light, a sleeve, blurred moves, a phone that shakes
     node tools/carrom/pull.mjs    does the striker stay where the pull began? Hands of many kinds, worked out in two seconds. Run it after every change in `takes()` or `began()`
     node tools/touch.js film.mjpeg 40 [front] [pictures]    does the card that a real tracked finger rests on turn over, and how soon? (Jodi Milao, films from tools/art/mkjodi.py)
     node tools/jodi/tune.mjs      how often do a small child, a grown-up and somebody with a very good memory win Jodi Milao on every level? Run it after every change in `LEVELS` of `yaad.js`
@@ -174,12 +176,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   The worker also measures the light and brightens a dark picture for the tracker.
 - `js/engine/`: what the games share.
   - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `fx`, `fy` is the speed of something let go, never faster than the hand was really seen to move (`pace()`). `grip()` says where a held
-    thing belongs, `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
+    thing belongs (`front`: in games with `front.js`), `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
     `ptr.palm` which side of the hand is seen. The colour of the player's hand is measured here while it is still.
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
-    and shadows. `fingers()` puts the real fingers in front of a thing
-    that is held: it shows only camera pixels with the colour of the hand. Never draw a held thing without it. `cutOut()` does the opposite: it takes the hand out of what is drawn, so that the
-    camera shows there, and `under()` then puts the room behind it all. That one works on weak phones too and fits the light of any room, use it for a hand in front of things that aren't held (Ginti Rail).
+    and shadows. `under()` puts something behind all that is drawn already. `fingers()` and `cutOut()` are the old ways to put the player's hand in front of a thing, in the live picture, at places guessed ahead: a hand that moves tears holes. **Take `front.js` instead.**
     **Nothing may be drawn with for the first time while somebody plays**: the chip needs up to a second for a new program on a weak phone. `loadModel()`, `loadHand3d()`, `workshop()`, `openOutline()` and `openEdge()` see to that by themselves. A game that uses lines,
     `shine()`, `fingers()` or `cutOut()` calls `openInk()`, `openShine()` or `openFingers()` while it loads, and a program of its own gets `tryOut(p)` (or `rehearseAmong(p)` if it draws inside `models()`). `FIRST=1 node tools/stutter.js <id> 6 0` must list nothing after "opens".
   - `solid.js`: real 3D things (round fruit, balls, long things) made from formulas, whole or cut in two, all in one buffer and one picture. Use it for anything that turns.
@@ -191,6 +191,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     Give things that look the same the same `dye` and `glow` object, a new one is sent to the chip every time.
   - `gems.js`: cut stones. The light is followed through the real sides of the stone, split into colours. Loaded by itself when a model has stones (`gems` in its file). `smoke.js`: smoke, steam and dust, in front of a thing or behind it.
   - `ink.js`, `pen.js`, `shapes.js`: glowing lines, the smooth line behind the fingertip, and making rough shapes perfect.
+  - `front.js`: **the player's own hand in front of what a game draws**, for games in the room (Aam Todo, Jodo, Ginti Rail). `openFront()` while it opens, `front(now, dt)` right after `begin(now)`, draw what lies behind the hand, `cutHand()` in every frame (also without a hand: then it learns what the
+    room looks like), draw what comes in front of it, at last `back(() => room(…))`. The camera is shown a moment late, and `ptr` is the hand of exactly that picture, so a held thing sits between the fingers one sees. `closeFront()` when it closes.
   - `mirror.js`, `outline.js`: for **things worn on the hand**. `mirror.js` shows the camera a moment late (80 to 200 ms), always the picture for
     which the hand is known, so nothing slips. `outline.js` then finds the real edges of fingers and arm in that picture, because the
     tracker's points lie 3 to 9 px beside the fingers. `fit` has the corrected points, widths, which side of every bone is seen, the arm, the
@@ -199,6 +201,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     `openOutline(await json("hand/naap.json"))`, `openEdge()` and `outline(worn, now, dt)`), then the picture inside `under()`. `lag` in `mirror.js` is `ptr` for the hand in the late picture: take that one for touching things, so that the finger is where one sees it. Carrom and Jodi Milao do all of it.
   - `edge.js`: the hand **in front of a board, cut out exactly**. `silhouette()` in `outline.js` gives the measured hand as thick lines, from a picture that is a little older. `edge.js` looks once more in the very picture that is shown, all on the
     chip: at six places along both sides of every bone, where does it stop looking like skin? All fingers together say how far the whole hand has moved, which counts for the palm. `kind` of a line: 1 look at its edges, 2 a bone before it, 4 one after it, 8 not a finger, 16 the thumb.
+  - `matte.js`: the last step of `cutHand()`, point by point, because lines don't know the ball of a thumb, a finger that points at the camera or the folds of a fist. Deep inside the lines is hand, far outside is room; the colours of both are spread over the band between, and every point there goes to the
+    one it resembles more, also compared with the room as it was before the hand came (`room()`, trusted only while it still fits beside the hand). Then neighbours of the same colour agree. All of it small (96 to 256 points wide around the hand) and only once per picture of the camera (`again()`). `knobs` has the numbers, try others with `KNOBS` in `tools/cutlab.js`.
   - `cord()` in `gl.js`: a line with smooth edges on every phone. `line()` has hard ones.
   - `hand3d.js`: **the one hand of the app**, real skin, nails, folds and a sleeve, from the MakeHuman body (`tools/hand3d/`). Every hand that isn't the player's own in the camera picture is this one (the owner said in December that the drawn hands looked
     wrong and blurred). `newHand()`, a pose from `POSES` (25 numbers, so `mixed()` moves from one to another), `turned(h, yaw, tip, roll)`, `x`, `y`, `z`, `K` (px from the wrist to the first joint of the middle finger), `settle(h, joint)`: that joint (or the middle of two) lies at x, y;
@@ -345,3 +349,8 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Short English words spoken alone by the Hindi voice were blurred ("duck" was heard as "jag"). Inside a short sentence ("ye hai duck!") every one is clear.
 - In Gubbare a wrong balloon that drifted into a resting finger, or that the hand only passed, counted as a mistake. A robot player found it: whatever costs something must have been meant (`came` in `hands()`).
 - Tests that waited 9 seconds for something failed when three of them ran at once. A game's own clock goes 0.05 seconds per picture at most, so on a busy machine 9 seconds are less than 2 in the game. Wait long (25 s) for what surely comes, it costs nothing when all is well.
+- In Aam Todo, Jodo and Ginti Rail single fingers were cut out of the live camera picture at places guessed ahead. A hand that moved tore holes into the mango it held and dragged the curtain along, and nobody had seen it, because the test films were as blurred as an old camera.
+  Look at a game with a film as sharp as a phone's camera (`tools/handfilm.js`, 720x1280) and at the size of a phone (`SCALE=2.625 tools/still.js`). On a computer without a graphics chip the tracker is late by half a second then, so give it a film in slow motion (every picture four times).
+- `matte()` went back early when the hand was below the edge of the screen and left the blending off, so everything after it was drawn as opaque squares for a moment. Whoever changes a state of the chip puts it back on every way out.
+- A throw fell short as soon as `ptr` was the hand of the late picture: that hand was still speeding up. How fast something flies comes from the newest sighting (`pace()`), not from the picture.
+- A tracker that needs longer than the late picture may wait has not lost the hand. `mirror.js` said so, and the hand came and went ten times a second on a slow machine.
