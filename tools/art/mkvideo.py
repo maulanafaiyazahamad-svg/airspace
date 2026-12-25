@@ -1,7 +1,9 @@
 # makes a fake camera film: a hand over a room, following a script of (seconds, pose, x, y, size)
-import numpy as np, sys, json, subprocess
+# BIG=1: 720x1280 like the camera of a phone, instead of 480x640. Render the poses with PX=1120 into another folder and name it in HANDS=handbig
+import numpy as np, sys, json, subprocess, os
 from PIL import Image, ImageFilter, ImageDraw
-W,H,FPS=480,640,30
+BIG=os.environ.get('BIG'); HANDS=os.environ.get('HANDS','handbig' if BIG else 'hand')
+W,H,FPS=(720,1280,30) if BIG else (480,640,30)
 rng=np.random.default_rng(4)
 bg=Image.new('RGB',(W,H),(196,186,172)); d=ImageDraw.Draw(bg)
 d.rectangle((0,430,W,H),fill=(122,98,80)); d.rectangle((300,60,440,300),fill=(150,170,186)); d.rectangle((310,70,430,290),fill=(214,226,236)); d.rectangle((20,250,170,440),fill=(92,74,66)); d.rectangle((30,120,130,210),fill=(70,96,110)); d.ellipse((210,360,300,450),fill=(160,60,50))
@@ -9,7 +11,7 @@ bg=bg.filter(ImageFilter.GaussianBlur(7))
 ARM=1.0                                            # how much picture is added below for the forearm
 def load(p):
     """the picture ends at the wrist; the tracker knows hands that hang on an arm, so the last good row is pulled down into one"""
-    im=Image.open(f'hand/{p}.png').convert('RGBA'); a=np.asarray(im).astype(np.float32); h,w=a.shape[:2]; al=a[...,3]>200; rows=np.where(al.sum(1)>w*0.05)[0]; bot=rows[-1]; y0=int(bot-0.055*h); row=a[y0]; xs=np.where(row[:,3]>128)[0]; c=(xs[0]+xs[-1])/2; half=(xs[-1]-xs[0])/2
+    im=Image.open(f'{HANDS}/{p}.png').convert('RGBA'); a=np.asarray(im).astype(np.float32); h,w=a.shape[:2]; al=a[...,3]>200; rows=np.where(al.sum(1)>w*0.05)[0]; bot=rows[-1]; y0=int(bot-0.055*h); row=a[y0]; xs=np.where(row[:,3]>128)[0]; c=(xs[0]+xs[-1])/2; half=(xs[-1]-xs[0])/2
     # the arm leans the way the wrist leans
     y1=int(y0-0.05*h); r1=np.where(a[y1][:,3]>128)[0]; lean=np.clip((c-(r1[0]+r1[-1])/2)/(y0-y1),-0.35,0.35)
     H2=int(h*(1+ARM)); out=np.zeros((H2,w,4),np.float32); out[:y0]=a[:y0]; X=np.arange(w)
@@ -17,7 +19,7 @@ def load(p):
         k=(y-y0)/h; s=1+0.55*k; cx=c+lean*(y-y0); src=np.clip((X-cx)/s+c,0,w-1); i=src.astype(int); f=(src-i)[:,None]; j=np.minimum(i+1,w-1); q=row[i]*(1-f)+row[j]*f; out[y]=q; out[y,:,:3]*=1-0.10*min(1,k)
     return Image.fromarray(out.clip(0,255).astype(np.uint8),'RGBA')
 pts={}
-for f in ('open','point','pinch1'): pts.update(json.load(open(f'hand/pts_{f}.json')))
+for f in ('open','point','pinch1'): pts.update(json.load(open(f'{HANDS}/pts_{f}.json')))
 cache={}
 def frame(pose,x,y,size,anchor):
     """puts landmark `anchor` of the pose at x,y ; size = pixels of the whole 0.30 m picture"""

@@ -1,7 +1,7 @@
 # films for playing the app with the real tracker: writes the letter A as the app shows it on a 412x915 screen, holds the hand open, grabs the letter and throws it; and one that draws a heart
 import json, sys, math, numpy as np
 from mkvideo import *
-side=sys.argv[1]; K=915/640; OX=(480*K-412)/2; cam=lambda p:((p[0]+OX)/K,p[1]/K); S=float(sys.argv[2]) if len(sys.argv)>2 else 560
+side=sys.argv[1]; K=915/H; OX=(W*K-412)/2; cam=lambda p:((p[0]+OX)/K,p[1]/K); S=(float(sys.argv[2]) if len(sys.argv)>2 else 560)*H/640
 try: bg=Image.open('../room/lythwood_lounge_0.png').convert('RGB').resize((W,H)); import mkvideo; mkvideo.bg=bg
 except Exception as e: print(e)
 def along(path,n):

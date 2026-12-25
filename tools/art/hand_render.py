@@ -2,7 +2,7 @@ import sys, math, bpy, json, numpy as np
 sys.path.insert(0,'.'); from handlib import *
 from mathutils import Vector
 H=load(); PO=json.load(open('poses.json'))
-S=0.30; PX=int(__import__('os').environ.get('PX','600')); SIDES=__import__('os').environ.get('SIDES','back,palm').split(',')
+S=0.30; PX=int(__import__('os').environ.get('PX','600')); SIDES=__import__('os').environ.get('SIDES','back,palm').split(','); OUT=__import__('os').environ.get('HANDS','hand')      # PX=1120 HANDS=handbig for films with BIG=1
 def forearm(V,faces):
     # the open edge at the wrist, pulled down into a forearm
     from collections import Counter
@@ -39,8 +39,8 @@ for side in SIDES:
         for q in me.polygons: q.use_smooth=True
         bpy.context.view_layer.objects.active=o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
         s=o.modifiers.new('s','SUBSURF'); s.levels=s.render_levels=2; me.materials.append(skin())
-        sc.render.filepath=f'{sys.path[0] if False else "."}/hand/{side}_{k}.png'; bpy.ops.render.render(write_still=True)
+        sc.render.filepath=f'{sys.path[0] if False else "."}/{OUT}/{side}_{k}.png'; bpy.ops.render.render(write_still=True)
         W[f'{side}_{k}']=[[round(float(q[0]),4),round(float(-q[2]),4),round(float(q[1]),4)] for q in P]
         pts[f'{side}_{k}']=[[round(float((q[0]/S+.5)),4),round(float(.5-(q[2]-.045)/S),4)] for q in P]
 tag=names[0]+('' if len(SIDES)>1 else '_'+SIDES[0])       # two runs for the two sides at once must not write into the same file
-json.dump(pts,open('hand/pts_'+tag+'.json','w')); json.dump(W,open('hand/world_'+tag+'.json','w'))
+json.dump(pts,open(OUT+'/pts_'+tag+'.json','w')); json.dump(W,open(OUT+'/world_'+tag+'.json','w'))

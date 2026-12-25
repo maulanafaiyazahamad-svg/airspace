@@ -1,7 +1,7 @@
 # film for Jodi Milao with the real tracker: a pointing finger goes from card to card and rests on each, after every second one it leaves the cards for a moment. node ../tools/jodi/places.mjs 4 > places.json; python mkjodi.py palm|back places.json
 # env TONE=dark or fair, DIM=0.3 as in mkcarrom.py. The number of the picture is written into its top as twelve black or white squares, jodi_<side>_<level>.json says when which card is meant
 import sys, os
-exec(open('mkplay.py').read().split("A=json.load")[0].replace("S=float(sys.argv[2]) if len(sys.argv)>2 else 560","S=float(os.environ.get('SIZE','520'))"))
+exec(open('mkplay.py').read().split("A=json.load")[0].replace("(float(sys.argv[2]) if len(sys.argv)>2 else 560)","float(os.environ.get('SIZE','520'))"))
 import mkvideo
 P=json.load(open(sys.argv[2])); TONE=os.environ.get('TONE',''); DIM=float(os.environ.get('DIM','1')); NAME=f"jodi_{side}_{P['level']}"+(f'_{TONE}' if TONE else '')+('_dim' if DIM<1 else '')
 if TONE:
