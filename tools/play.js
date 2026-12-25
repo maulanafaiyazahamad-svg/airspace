@@ -37,6 +37,25 @@ function bots() {
     async cricket(p) {
       await show("fist", 345, 800); while (on()) { const b = D().ball; if (!b || b.hit != null || D().phase !== "come" || b.z > 3.25 + rnd() * p.late * 9) { await wait(0.016); continue; } const [x, y] = b.at, s = Math.max(0.13, 330 / p.speed + rnd() * 0.05); await glide(x - 106 + rnd() * p.miss * 1.3, y + 18 + rnd() * p.miss * 1.3, s); await wait(0.1); await glide(345, 800, 0.3); await wait(0.5); }
     },
+    async patang(p) {
+      localStorage.setItem("shahzad.knows.patang", "1"); await show("open", 206, 680); let way = 1; while (on()) {
+        const d = D(), f = d.falls.filter((q) => q.y > 120 && q.y < 800).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0) || b.y - a.y)[0]; if (f) { await wait(p.react * (d.kite ? 0.8 : 0.4)); const g = D().falls.filter((q) => Math.hypot(q.x - f.x, q.y - f.y) < 170).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0]; if (!g) continue; const x = g.x + rnd() * p.miss * 1.6, y = Math.min(770, g.y + 60 + rnd() * p.miss * 1.6); await glide(clampX(x), y, Math.hypot(x - hx, y - hy) / p.speed); await wait(0.05); continue; }
+        if (!d.kite || d.kite.state !== "fly" || !d.others.some((o) => o.state === "fly")) { await glide(206, 680, Math.hypot(206 - hx, 680 - hy) / p.speed); await wait(0.1); continue; } way = -way; const x = way > 0 ? 330 + rnd() * 40 : 80 + rnd() * 40; await glide(x, 680 + rnd() * 30, Math.abs(x - hx) / (p.speed * 0.62)); await wait(p.react * 0.45);
+      }
+    },
+    // finds a good shot like tools/carrom/nishana.mjs and shoots it without a hand, as shakily as a hand in the air. The robot on the other side plays for itself
+    async carrom(p) {
+      const T2 = T().T, bell = () => { let q = 0; for (let i = 0; i < 6; i++) q += Math.random(); return (q - 3) * 1.41; }, [err, skill] = p.react > 0.5 ? [0.055, 0.35] : p.react > 0.3 ? [0.03, 0.8] : [0.012, 1]; await show("open", 206, 700); while (on()) {
+        if (D().phase !== "mine" || D().pilot || D().t < 0.6) { await wait(0.05); continue; } await wait(p.react * 4); const L = T().L, g = T2.thinks(L.map((b) => ({ ...b, y: -b.y })), T2.LINE, skill); let r; do r = g.next(); while (!r.done); const w = r.value; if (!w) break; T().aim(w.x); T().shoot(T2.magnet(L, w.x, -T2.LINE, -w.a + bell() * err), w.v * (0.92 + 0.2 * Math.random())); await wait(0.3);
+      }
+    },
+    // sees which way the fingers twitch, or guesses. The sign itself is always read right
+    async patthar(p) {
+      const S = ["fist", "open", "v"], N = ["patthar", "kaagaz", "kainchi"]; await show("fist", 206, 700); let my = -1; while (on()) {
+        const d = D(); if (d.phase === "count" && d.beat >= 2 && my < 0) { const c = N.indexOf(d.robot.choice), [, long, far, fake] = T().level(), sees = Math.max(0, Math.min(1, (long - p.react * 0.3) * far * 11)) * (1 - fake * (p.react > 0.5 ? 0.8 : 0.35)); my = Math.random() < sees ? (c + 1) % 3 : (Math.random() * 3) | 0; }
+        if (d.phase === "read" && my >= 0) { await wait(0.12); await show(S[my]); my = -2; } if (my === -2 && d.phase !== "read" && d.phase !== "count") { my = -1; await show("fist"); } await wait(0.03);
+      }
+    },
   };
   window.__bots.gubbare = async (p) => {
     const kid = p.react > 0.5, far = (o) => Math.hypot(o.x - hx, o.y - hy); let sign = -1; await show("open", 206, 850); while (on()) {
@@ -58,9 +77,9 @@ function bots() {
     while (jobs.length) {
       const [w, n] = jobs.shift(), got = []; for (let i = 0; i < +times; i++) {
         await p.evaluate(([n, me, go]) => { const t = window.shahzad.game.test; t.lv.test.put(n, Array(n - 1).fill(3)); window.__bots[go](me); }, [n, PEOPLE[w], go]); let s = 0, d = null; const full = await p.evaluate(() => window.shahzad.game.debug().lv.seconds); while (s < 150) { await p.clock.runFor(1000); s++; d = await p.evaluate(() => window.shahzad.game.debug().lv); if (d.state !== "play") break; }
-        got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s`); await p.clock.runFor(400); void full;
+        const gone = await p.evaluate(() => window.shahzad.game.debug().gone); got.push(d.state === "play" ? "?" + JSON.stringify(d.goals.length ? d.goals : d.value) : d.state === "won" ? d.stars : 0, `${s}s` + (gone ? `(${gone} lost)` : "")); await p.clock.runFor(400); void full;
       }
-      out.set(w + n, got);
+      out.set(w + n, got); console.log(w, n, ...got);
     }
     await c.close();
   }));

@@ -26,7 +26,7 @@ export function followMine(dt, { pinch = 0, least = 70, most = 130 } = {}) {
     }
   } else { const s = hand.side === "Left" ? -1 : 1, a = (ptr.angle + Math.PI / 2) * s; me.side = s; goal.R = [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]]; goal.pose.set(ptr.fist ? POSES.fist : ptr.sign === "point" ? POSES.point : ptr.grab ? POSES.pinch : POSES.relax); }
   const f = first ? 1 : 1 - Math.exp(-dt / 0.065); mixed(me.pose, goal.pose, f, sum); me.pose.set(sum);
-  if (pinch > 0) { const p = POSES.pinch; off += (pinch - off) * (first ? 1 : 1 - Math.exp(-dt / 0.12)); for (const i of [0, 1, 2, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24]) me.pose[i] += (p[i] - me.pose[i]) * off; }
+  off += (pinch - off) * (first ? 1 : 1 - Math.exp(-dt / 0.12)); if (off > 0.01) { const p = POSES.pinch; for (const i of [0, 1, 2, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24]) me.pose[i] += (p[i] - me.pose[i]) * off; }
   const y = unit(add(times(me.R[1], 1 - f), goal.R[1], f)), z0 = add(times(me.R[2], 1 - f), goal.R[2], f), x = unit(cross(y, z0)); if (Math.hypot(...z0) > 0.2) me.R = [x, y, cross(x, y)];
   const big = clamp(ptr.size * 1.08, least, most); me.K = me.K && !first ? me.K + (big - me.K) * Math.min(1, dt * 2.5) : big;
   me.x = ptr.cx; me.y = ptr.cy; me.z = 0; settle(me, MIDDLE); reach(me, stage.W * (0.5 + 0.3 * me.side), stage.H * 1.34, stage.H * 0.16, MIDDLE);

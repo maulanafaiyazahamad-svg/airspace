@@ -7,10 +7,10 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** One piece. k: 0 the striker, 1 black, 2 white, 3 the queen. */
 export const piece = (k, x, y) => ({ k, x, y, vx: 0, vy: 0, r: k ? COIN : STRIKER, w: k ? LIGHT : HEAVY, on: true, hole: 0 });
-/** The nineteen pieces as every game begins: the queen in the middle, around her in turns, the white ones as a Y. */
-export function rack() {
+/** The nineteen pieces as every game begins: the queen in the middle, around her in turns, the white ones as a Y. Or only thirteen or seven of them. */
+export function rack(n = 19) {
   const L = [piece(QUEEN, 0, 0)], put = (k, r, deg) => { const a = (deg * PI) / 180, j = () => (Math.random() - 0.5) * 0.05; L.push(piece(k, r * Math.cos(a) + j(), r * Math.sin(a) + j())); }, d = 2 * COIN * 1.016;
-  for (let i = 0; i < 6; i++) put(i % 2 ? BLACK : WHITE, d, 90 + 60 * i); for (let i = 0; i < 6; i++) { put(WHITE, d * 2, 90 + 60 * i); put(BLACK, d * Math.sqrt(3), 120 + 60 * i); } return L;
+  for (let i = 0; i < 6; i++) put(i % 2 ? BLACK : WHITE, d, 90 + 60 * i); if (n === 13) for (let i = 0; i < 6; i++) put(i % 2 ? WHITE : BLACK, d * Math.sqrt(3), 120 + 60 * i); if (n === 19) for (let i = 0; i < 6; i++) { put(WHITE, d * 2, 90 + 60 * i); put(BLACK, d * Math.sqrt(3), 120 + 60 * i); } return L;
 }
 export const still = (L) => { for (const b of L) if (b.on && (b.vx || b.vy)) return false; return true; };
 /** Moves everything by h seconds (h at most 1/400). ear(what, how hard, piece, other or place) hears "tak", "wall" and "hole". */

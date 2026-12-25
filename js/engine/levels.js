@@ -6,8 +6,11 @@
 //   lv.time(40)              the bar runs out within 40 seconds and the stars go out on the way. Empty: lost. The time waits while there is no hand
 //   lv.earn([5, 9, 14])      or: the bar fills with every lv.add(), a star lights up at each of the three numbers. The third wins at once, lv.done() ends it before
 //   lv.keep()                or: three stars from the start, lv.slip() takes one away, lv.fill(k) moves the bar
-//   lv.goals([{ n: 5, icon(x, y, size, dt) {} }])       what is still to be done, small under the bar; lv.got(0, x, y) sends one of it there
+//   lv.count(9, 5, 7)        or: nine tries. lv.spend() after one that did not end the level: the third star goes out after the fifth, the second after the seventh
+//   lv.goals([{ n: 5, icon(x, y, size, dt) {} }])       what is still to be done, small under the bar; lv.got(0, x, y) sends one of it there, lv.back(0) takes one away again.
+//                            stock: true = something that is used up instead (lv.use(1)), rival: true = what the other one still has to do
 //   lv.lives(3, icon), lv.hurt()                          how many mistakes are left
+//   lv.rest(true)            no levels for a while (two people play against each other)
 //   lv.win() / lv.lose()     the page with the stars comes; after it begin is called again
 //   lv.frame(dt)             last in every picture, before end()
 //   lv.ready                 the big number is gone: the first thing may come. lv.playing: false as soon as the level is decided. lv.paused: the map is open in the middle of a level
@@ -103,14 +106,14 @@ export function levels(id, o) {
     const big = Math.min(1, (stage.W - 20) / w); if (big < 1) { x = stage.W / 2 - (w * big) / 2; } const Z = z * big;
     for (const q of wants) {
       q.x = x + 25 * Z; q.y = y; q.bump = Math.max(0, q.bump - dt * 3.4); q.done += ((q.left <= 0 ? 1 : 0) - q.done) * Math.min(1, dt * 9); const jump = Z * (1 + 0.32 * Math.sin(q.bump * 3.1416)), W = q.w * Z, d = String(q.left).length;
-      draw(plate, x + W / 2, y, W * 1.057, 47 * Z, 0, 0.66 * a, q.left <= 0 ? 0x128a43 : 0x0a0f18); q.icon(q.x, y, 36 * jump, dt); if (q.left <= 0) draw(tick, x + W - 24 * Z, y, 27 * jump * (0.5 + 0.5 * q.done), null, 0, q.done); else number(q.left, x + W - (13 + 8 * d) * Z, y + 1.5 * Z, 33 * jump, a); x += W + gap * big;
+      draw(plate, x + W / 2, y, W * 1.057, 47 * Z, 0, 0.66 * a, q.side ? (q.left < (q.stock ? 3 : 1) ? 0xb3151c : q.rival ? 0x123a72 : 0x0a0f18) : q.left <= 0 ? 0x128a43 : 0x0a0f18); q.icon(q.x, y, 36 * jump, dt); if (q.left <= 0 && !q.side) draw(tick, x + W - 24 * Z, y, 27 * jump * (0.5 + 0.5 * q.done), null, 0, q.done); else number(q.left, x + W - (13 + 8 * d) * Z, y + 1.5 * Z, 33 * jump, a); x += W + gap * big;
     }
     if (lives) { if (wants.length) x += gap * 0.6 * big; lives.bump = Math.max(0, lives.bump - dt * 2.6); for (let i = 0; i < lives.n; i++) lives.icon(x + 15.5 * Z, y, 27 * Z * (i === lives.left ? 1 + 0.55 * Math.sin(lives.bump * 3.1416) : 1), i < lives.left, dt), (x += 31 * Z); }
   }
   function fly(dt) {
     for (let i = flying.length - 1; i >= 0; i--) {
       const f = flying[i], q = wants[f.i]; f.t += dt / 0.5; if (!q) { flying.splice(i, 1); continue; }
-      if (f.t >= 1) { flying.splice(i, 1); if (!q.left) continue; q.left--; q.bump = 1; sfx.ding(q.left ? 4 : 9); burst(q.x, q.y, 8, 200, [f.rgb, 0xffffff], { life: 0.4, size: 2, g: 200 }); if (!q.left) buzz(20); if (state === "play" && !wants.some((w) => w.left)) o.all?.(); continue; }
+      if (f.t >= 1) { flying.splice(i, 1); if (!q.left) continue; q.left--; q.bump = 1; if (!q.rival) sfx.ding(q.left ? 4 : 9); burst(q.x, q.y, 8, 200, [f.rgb, 0xffffff], { life: 0.4, size: 2, g: 200 }); if (!q.left) buzz(20); if (state === "play" && !wants.some((w) => w.left > 0 && !w.side)) o.all?.(); continue; }
       if (f.t < 0) continue; const e = ease(f.t), cx = f.x + (q.x - f.x) * 0.15, cy = Math.min(f.y, q.y) + Math.abs(f.y - q.y) * 0.2; for (let j = 5; j >= 0; j--) { const t = Math.max(0, e - j * 0.035), v = 1 - t; glow(v * v * f.x + 2 * v * t * cx + t * t * q.x, v * v * f.y + 2 * v * t * cy + t * t * q.y, 19 - j * 2.3, j ? f.rgb : 0xffffff, 0.8 - j * 0.12); }
     }
   }
@@ -134,9 +137,12 @@ export function levels(id, o) {
     time(s) { total = left = s * (1 + 0.15 * Math.min(4, fails)); setUp("time", CLOCK, 3, 1); },
     more(s) { if (mode !== "time" || state !== "play") return; left = clamp(left + s, 0.05, total); k = left / total; again(bar, s > 0 ? "gain" : "loss"); const m = CLOCK.filter((q) => k > q).length; while (lit < m) { star(lit++, true); shine(); } },
     earn(m) { steps = m; value = 0; setUp("earn", m.map((q) => (q / m[2]) * 0.95), 0, 0); }, add(v = 1) { if (mode !== "earn" || state !== "play") return; value += v; k = Math.min(1, value / steps[2]); while (lit < 3 && value >= steps[lit]) { star(lit++, true); shine(); } if (lit === 3) api.win(1.1); },
+    count(all, three, two) { total = left = all; setUp("count", [0.1, Math.max(0.26, (all - two) / all), Math.max(0.42, (all - three) / all)], 3, 1); steps = [0, two, three]; }, spend() { if (mode !== "count" || state !== "play") return; left = Math.max(0, left - 1); k = left / total; while (lit > 1 && total - left >= steps[lit - 1]) { star(--lit, false); shine(); } if (!left && lit) { star(0, false); lit = 0; shine(); } },
     keep() { setUp("keep", null, 3, 0); }, slip() { if (lit > 0) { star(--lit, false); shine(); } return lit; }, fill(v) { k = clamp(v, 0, 1); },
-    goals(list) { wants = list.map((q) => ({ ...q, left: q.n, bump: 0, done: 0, x: 0, y: 0, w: 65 + 17 * String(q.n).length })); }, got(i, x, y, rgb = 0xffd24a, delay = 0) { flying.push({ i, x, y, t: -delay / 0.5, rgb }); }, need(i) { return wants[i] ? wants[i].left - flying.filter((f) => f.i === i).length : 0; }, get goal() { return wants; },
+    goals(list) { wants = list.map((q) => ({ ...q, left: q.n, side: !!(q.stock || q.rival), bump: 0, done: 0, x: 0, y: 0, w: 65 + 17 * String(q.n).length })); }, got(i, x, y, rgb = 0xffd24a, delay = 0) { flying.push({ i, x, y, t: -delay / 0.5, rgb }); }, use(i, m = 1) { const q = wants[i]; if (q) { q.left = Math.max(0, q.left - m); q.bump = 1; } }, back(i, m = 1) { const q = wants[i]; if (q) { q.left += m; q.bump = 1; } }, need(i) { return wants[i] ? wants[i].left - flying.filter((f) => f.i === i).length : 0; }, get goal() { return wants; },
     lives(m, icon) { lives = { n: m, left: m, icon, bump: 0 }; }, hurt() { if (lives && lives.left > 0) { lives.left--; lives.bump = 1; } return lives ? lives.left : 0; }, get life() { return lives ? lives.left : 0; },
+    /** Two people play against each other: no bar, no goals. False: back to the level where it stopped, from its beginning. */
+    rest(on) { if (!alive) return; if (on) { quiet(); shut(); intro?.remove(); state = "rest"; mode = "none"; wants = []; flying = []; lives = null; top.classList.add("gone"); } else { top.classList.remove("gone"); start(n); } },
     done(delay = 0.8) { finish(lit > 0, lit, delay); }, win(delay = 1.1, s = Math.max(1, lit)) { finish(true, s, delay); }, lose(delay = 0.7) { finish(false, 0, delay); },
     debug: () => ({ n, state, playing: api.playing, ready: api.ready, bar: +k.toFixed(3), stars: lit, value, goals: wants.map((q) => q.left), lives: lives ? lives.left : null, page: page ? page.className.replace("lv-page ", "") : "", fails, seconds: +left.toFixed(1) }),
     test: { seconds(s) { left = s; runs = true; begun = 9; }, now() { begun = 9; }, put(at, all) { put(key(), at, all); start(at); } },
