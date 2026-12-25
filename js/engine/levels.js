@@ -29,6 +29,7 @@ const SHAPES = { again: "M19.5 8.5A8 8 0 1 0 20 14M20 3.5v5h-5", next: "M8.5 5.2
 const NAMES = ["star", "star0", "badge", "badge0", "lock"];
 
 export function levels(id, o) {
+  const key = typeof id === "function" ? id : () => id;                       // a game with several rows of levels gives a function that says which one is on
   let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null, intro = null;
   let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null;
   const later = (s, f) => { const t = setTimeout(() => { timers = timers.filter((q) => q !== t); if (alive) f(); }, s * 1000); timers.push(t); return t; }, quiet = () => { timers.forEach(clearTimeout); timers = []; auto = null; };
@@ -52,12 +53,12 @@ export function levels(id, o) {
 
   /* ---------- a level ---------- */
   function start(m) {
-    quiet(); shut(); if (m !== n) fails = 0; n = clamp(m, 1, read(id).at); state = "play"; begun = beat = away = 0; runs = api.hold = false; wants = []; flying = []; lives = null; badge.lastChild.textContent = n; badge.classList.toggle("long", n > 99); setUp("none", null, 0, 0);
+    quiet(); shut(); if (m !== n) fails = 0; n = clamp(m, 1, read(key()).at); state = "play"; begun = beat = away = 0; runs = api.hold = false; wants = []; flying = []; lives = null; badge.lastChild.textContent = n; badge.classList.toggle("long", n > 99); setUp("none", null, 0, 0);
     intro?.remove(); o.begin(n); const e = intro = el("div.lv-intro" + (wants.length || lives ? ".more" : ""), { html: `<span>Level</span><b>${n}</b>` }); sfx.level(); later(SHOW + 0.35, () => e.remove());
   }
   function finish(won, stars, delay) {
     if (state !== "play") return; if (page) shut(); state = won ? "won" : "lost"; bar.classList.remove("hurry"); const s = won ? clamp(stars, 1, 3) : 0;
-    if (won) { fails = 0; write(id, n, s); sfx.hitBig(); buzz(60); if (!o.quiet) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.25); paper(30); } else fails++;
+    if (won) { fails = 0; write(key(), n, s); sfx.hitBig(); buzz(60); if (!o.quiet) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.25); paper(30); } else fails++;
     later(delay, () => result(won, s));
   }
 
@@ -82,7 +83,7 @@ export function levels(id, o) {
     const t = later(wait + WAIT, () => b.click()); auto = () => { auto = null; clearTimeout(t); r.remove(); }; return b;
   }
   function map(at = Math.floor((n - 1) / PAGE)) {
-    const me = read(id), pages = Math.ceil((me.at + 1) / PAGE), p = open("map"); at = clamp(at, 0, pages - 1); quiet();
+    const me = read(key()), pages = Math.ceil((me.at + 1) / PAGE), p = open("map"); at = clamp(at, 0, pages - 1); quiet();
     el("div.lv-head", { html: `<b>${o.name || ""}</b><span>${pic("star")}${me.stars.reduce((a, b) => a + b, 0)}</span>` }, p); const grid = el("div.lv-grid", {}, p);
     for (let i = at * PAGE + 1; i <= (at + 1) * PAGE; i++) {
       const free = i <= me.at, s = me.stars[i - 1] || 0, b = el("button.lv-cell" + (free ? "" : ".shut") + (i === me.at ? ".new" : ""), { air: free ? () => { sfx.pop(1.15); start(i); } : null, label: "Level " + i, html: pic(free ? "badge" : "badge0", "disc") + (free ? `<b class="${i > 99 ? "long" : ""}">${i}</b><span>${[0, 1, 2].map((j) => pic(j < s ? "star" : "star0")).join("")}</span>` : pic("lock", "lock")) }, grid); if (!free) b.disabled = true;
@@ -125,7 +126,7 @@ export function levels(id, o) {
     async open() {
       alive = true; loadVoice("wah"); const got = await Promise.all(NAMES.map((p) => link(`level/${p}.webp`))); if (!alive) return; pics = Object.fromEntries(NAMES.map((p, i) => [p, got[i]])); openScore();
       plate = region(paint(148, 94, (c) => { c.fillStyle = "#fff"; c.beginPath(); c.roundRect(4, 4, 140, 86, 30); c.fill(); }), { mip: true }); tick = region(paint(64, 64, (c) => { c.strokeStyle = "#fff"; c.lineWidth = 11; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(12, 34); c.lineTo(27, 49); c.lineTo(53, 17); c.stroke(); }), { mip: true });
-      build(); document.addEventListener("shahzad:camera", place); start(read(id).at);
+      build(); document.addEventListener("shahzad:camera", place); start(read(key()).at);
     },
     close() { if (!alive) return; alive = false; quiet(); ui.panel = false; page = dot = top = null; state = ""; document.removeEventListener("shahzad:camera", place); if (plate) { drop(plate); drop(tick); plate = tick = null; closeScore(); } wants = []; flying = []; lives = null; fails = 0; },
     resize: place, frame, start, map,
@@ -138,7 +139,7 @@ export function levels(id, o) {
     lives(m, icon) { lives = { n: m, left: m, icon, bump: 0 }; }, hurt() { if (lives && lives.left > 0) { lives.left--; lives.bump = 1; } return lives ? lives.left : 0; }, get life() { return lives ? lives.left : 0; },
     done(delay = 0.8) { finish(lit > 0, lit, delay); }, win(delay = 1.1, s = Math.max(1, lit)) { finish(true, s, delay); }, lose(delay = 0.7) { finish(false, 0, delay); },
     debug: () => ({ n, state, playing: api.playing, ready: api.ready, bar: +k.toFixed(3), stars: lit, value, goals: wants.map((q) => q.left), lives: lives ? lives.left : null, page: page ? page.className.replace("lv-page ", "") : "", fails, seconds: +left.toFixed(1) }),
-    test: { seconds(s) { left = s; runs = true; begun = 9; }, now() { begun = 9; }, put(at, all) { put(id, at, all); start(at); } },
+    test: { seconds(s) { left = s; runs = true; begun = 9; }, now() { begun = 9; }, put(at, all) { put(key(), at, all); start(at); } },
   };
   return api;
 }
