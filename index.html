@@ -77,7 +77,7 @@ body:not(.styled) .sp-name { opacity: 0; }
 // The finished app is one file (dist/, made by tools/build.mjs) that stays on the phone, so only this page has to come from the internet when the app starts. While somebody works on the code, and
 // if anything goes wrong with the finished file, the app is put together from its many files in js/ and css/.
 (() => {
-  const APP = "app-10bdd7a1dd.js";
+  const APP = "app-1534582dc3.js";
   const styled = () => document.body.classList.add("styled");
   const loose = () => { for (const f of ["vendor/fonts/fonts.css", "css/app.css", "css/home.css", "css/hud.css", "css/levels.css"]) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = f; document.head.append(l); if (f.endsWith("app.css")) l.onload = styled; } const s = document.createElement("script"); s.type = "module"; s.src = "js/main.js"; document.head.append(s); };
   if (!APP || (/^(localhost|127\.)/.test(location.hostname) && !/[?&]built/.test(location.search))) return loose();
