@@ -11,15 +11,15 @@ export const at = (r, t) => { const v = clamp(t, 0, 1) * (r.length - 1), i = Mat
 /* ---------- the pots ---------- */
 // h: how high, r: the radii, from: how thick the lump is before, dye: the colours it can have after the fire (one of DYES), end: what happens with it when it is finished, closed: no opening at the top
 export const POTS = {
-  kulhad: { h: 0.80, r: [0.25, 0.275, 0.30, 0.328, 0.36, 0.395, 0.43], from: 0.27, end: "chai", dyes: [0, 0, 1] },
-  gamla: { h: 0.92, r: [0.31, 0.335, 0.362, 0.392, 0.425, 0.46, 0.495, 0.56, 0.57], from: 0.35, end: "paudha", dyes: [0, 1, 3] },
-  katora: { h: 0.56, r: [0.25, 0.37, 0.475, 0.55, 0.60, 0.625], from: 0.36, end: "paani", dyes: [2, 3, 5, 0] },
+  kulhad: { h: 0.80, r: [0.25, 0.275, 0.30, 0.328, 0.36, 0.395, 0.43], from: 0.205, end: "chai", dyes: [0, 0, 1] },
+  gamla: { h: 0.92, r: [0.31, 0.335, 0.362, 0.392, 0.425, 0.46, 0.495, 0.56, 0.57], from: 0.26, end: "paudha", dyes: [0, 1, 3] },
+  katora: { h: 0.56, r: [0.25, 0.37, 0.475, 0.55, 0.60, 0.625], from: 0.20, end: "paani", dyes: [2, 3, 5, 0] },
   matka: { h: 1.10, r: [0.29, 0.46, 0.59, 0.635, 0.58, 0.43, 0.29, 0.265, 0.33], from: 0.37, end: "paani", dyes: [0, 1, 0] },
   gullak: { h: 1.0, r: [0.31, 0.46, 0.56, 0.60, 0.575, 0.48, 0.30, 0.09], from: 0.37, end: "sikke", closed: true, dyes: [4, 3, 0, 2] },
   surahi: { h: 1.58, r: [0.30, 0.46, 0.555, 0.53, 0.38, 0.225, 0.155, 0.145, 0.16, 0.225], from: 0.33, end: "paani", dyes: [0, 2, 1] },
   phooldaan: { h: 1.32, r: [0.24, 0.31, 0.42, 0.50, 0.49, 0.38, 0.25, 0.18, 0.20, 0.31], from: 0.31, end: "phool", dyes: [2, 5, 3, 4] },
-  handi: { h: 0.76, r: [0.33, 0.52, 0.615, 0.62, 0.55, 0.45, 0.43, 0.51], from: 0.42, end: "bhaap", dyes: [1, 0, 6] },
-  bartan: { h: 1.42, r: [0.37, 0.46, 0.515, 0.535, 0.535, 0.51, 0.43, 0.32, 0.32, 0.35], from: 0.36, end: "dhakkan", dyes: [5, 6, 1] },
+  handi: { h: 0.76, r: [0.33, 0.52, 0.615, 0.62, 0.55, 0.45, 0.43, 0.51], from: 0.29, end: "bhaap", dyes: [1, 0, 6] },
+  bartan: { h: 1.42, r: [0.37, 0.46, 0.515, 0.535, 0.535, 0.51, 0.43, 0.32, 0.32, 0.35], from: 0.27, end: "dhakkan", dyes: [5, 6, 1] },
   gilaas: { h: 1.02, r: [0.27, 0.262, 0.262, 0.275, 0.30, 0.33, 0.365], from: 0.38, end: "paani", dyes: [2, 0, 4] },
 };
 export const IDS = Object.keys(POTS);
@@ -54,14 +54,17 @@ const FIRST = [
 const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = (x * 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; };
 /** Another shape of the same pot for every level: a little higher or lower, slimmer or rounder. */
 function varied(id, n, k) { const p = POTS[id], a = hash(n * 7 + k * 13 + 1), b = hash(n * 11 + k * 17 + 2), c = hash(n * 5 + k * 19 + 3), h = p.h * mix(0.92, 1.08, a), r = p.r.map((v, i) => clamp(v * (1 + (b - 0.5) * 0.16) + Math.sin((i / (p.r.length - 1)) * 5 + c * 6) * 0.018, 0.09, 0.64)); return { id, h: Math.min(h, 1.62), r: curve(r), from: p.from, end: p.end, closed: p.closed }; }
+/** From level 11 on: all ten pots come once in every ten levels, each time in another order. */
+const order = (b) => { const l = IDS.slice(); for (let i = l.length - 1; i > 0; i--) { const j = (hash(b * 31 + i * 7 + 5) * (i + 1)) | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
+function next(n) { const b = Math.floor((n - 1) / 10), l = order(b); if (l[0] === order(b - 1)[9]) [l[0], l[4]] = [l[4], l[0]]; return l[(n - 1) % 10]; }
 /** What level n asks for: { pots: [{ id, h, r, from, dye, dress, rows }], seconds, help (how far from the line the clay still finds it), tol (how exact), soft (how fast the clay follows), shop, near, blind } */
 export function plan(n) {
-  const k = Math.min(1, (n - 1) / 40), f = FIRST[n - 1], pick = (i) => IDS[(hash(n * 3 + i * 29) * IDS.length) | 0], shop = f ? !!f.shop : n % 5 === 0 && n % 10 !== 0;
-  let ids = f?.pots; if (!ids) { if (shop) { const small = ["kulhad", "gilaas", "katora", "gamla"], a = small[(hash(n) * small.length) | 0]; ids = n % 15 === 0 ? [a, small[(small.indexOf(a) + 1) % 4], a] : [a, a, a]; } else { let a = pick(0); const last = n > 1 ? plan(n - 1).pots[0].id : ""; if (a === last) a = IDS[(IDS.indexOf(a) + 3) % IDS.length]; ids = [a]; } }
+  const k = Math.min(1, (n - 1) / 40), f = FIRST[n - 1], shop = f ? !!f.shop : n % 5 === 0 && n % 10 !== 0;
+  let ids = f?.pots; if (!ids) { if (shop) { const small = ["kulhad", "gilaas", "katora", "gamla"], a = small[(hash(n) * small.length) | 0]; ids = n % 15 === 0 ? [a, small[(small.indexOf(a) + 1) % 4], a] : [a, a, a]; } else ids = [next(n)]; }
   const rows = f ? f.rows : shop ? (n > 20 ? 1 : 0) : 2 + ((hash(n + 77) * 3) | 0), blind = f ? !!f.blind : n % 10 === 0, near = f ? !!f.near : !shop && !blind && n % 4 === 1;
   const pots = ids.map((id, i) => { const p = f ? { id, h: POTS[id].h, r: curve(POTS[id].r), from: POTS[id].from, end: POTS[id].end, closed: POTS[id].closed } : varied(id, n, shop ? 0 : i), dyes = POTS[id].dyes, dye = dyes[(f ? i : (hash(n + i * 5 + 40) * dyes.length) | 0) % dyes.length]; return { ...p, dye, dress: f ? (n * 2 + i) % DRESS.length : (hash(n * 9 + i) * DRESS.length) | 0, rows }; });
-  const each = pots.map((p) => mix(15, 9, k) + (p.h - 0.8) * 5), seconds = Math.round(each.reduce((a, b) => a + b, 0) * (shop ? 0.72 : 1) + rows * pots.length * mix(3.4, 2.5, k) + (near ? 3 : 0) + (blind ? 5 : 0) + (n < 4 ? 8 : 0));
-  return { pots, seconds, shop, near, blind, help: mix(0.15, 0.085, k), tol: mix(0.034, 0.024, k), soft: mix(1.15, 1.6, k), rows };
+  const each = pots.map((p) => mix(11.5, 7, k) + (p.h - 0.8) * 4), seconds = Math.round(each.reduce((a, b) => a + b, 0) * (shop ? 0.8 : 1) + rows * pots.length * mix(2.6, 2, k) + (near ? 2 : 0) + (blind ? 4 : 0) + (n < 4 ? 8 : n < 7 ? 4 : 0));
+  return { pots, seconds, shop, near, blind, help: mix(0.15, 0.085, k), tol: mix(0.034, 0.024, k), soft: mix(1, 1.4, k), rows };
 }
 
 /* ---------- the clay ---------- */

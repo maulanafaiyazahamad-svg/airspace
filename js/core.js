@@ -367,6 +367,7 @@ export function noise(t, len, type, freq, q, vol, attack = 0.002) {
 export function ping(t, freq, len, vol) {
   // a struck metal plate: a few inharmonic partials that die away
   for (const [m, a] of [[1, 1], [2.76, 0.5], [5.4, 0.25], [8.9, 0.12]]) {
+    if (m > 1 && freq * m > 17000) break;                        // nobody hears that
     const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = freq * m;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * a, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + len / m ** 0.4);
     o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.05);
