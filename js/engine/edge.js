@@ -7,15 +7,15 @@ import { silhouette, fit, seeWith } from "./outline.js";
 import { openLearned, handIn, lookFirst, lookRest } from "./learned.js";
 
 export const knobs = { lo: 0.32, hi: 0.62, lines: false };  // so sure a point has to be: from here on it begins to show, from there on it is whole. lines: as on a phone that can't do it (for tools)
-const SLOW = 13;                                             // ms for one look at the hand: a chip that needs longer would stutter with it
+const slow = () => (quality.level < 2 ? 7 : 12);              // ms for one look at the hand: a chip that needs longer would stutter with it. A weak phone has the rest of the picture to draw too, so it may take less
 let P = null, out = null, shown = null, opening = null, job = null, busy = 0; const was = new Float32Array(42), soon = new Float32Array(42);
 /** Gets everything ready, so that nothing stops when the hand comes in front of something for the first time. pause(): waits until there is time, for the home screen; a game that opens calls it without and waits for the promise. */
 export function openEdge(pause) { out = shown = job = null; if (tired()) return Promise.resolve(false); const l = openLearned(pause); return (opening ||= l.then(async (ok) => { if (!ok) { opening = null; return false; } if (pause) await pause(); make(); return !!P; })); }
 function make() {
   P = program(HEAD + `uniform vec4 view, box; out vec2 uv; void main(){ uv=vec2(gl_VertexID&1,gl_VertexID>>1); gl_Position=vec4((box.xy+uv*box.zw)*view.xy+view.zw,0.,1.); }`, HEAD + `in vec2 uv; uniform sampler2D s; uniform vec2 h; out vec4 o; void main(){ o=vec4(0.,0.,0.,smoothstep(h.x,h.y,texture(s,uv).a)); }`);
   const some = Array.from({ length: 21 }, (_, i) => [200 + ((i + 3) >> 2) * 12, 500 - i * 9]), one = () => (out = handIn(some, pic.white.t, { sx: 1 / stage.W, sy: 1 / stage.H, ox: 0, oy: 0 }, quality.level)), wait = () => { into(null); stage.gl.readPixels(0, 0, 1, 1, stage.gl.RGBA, stage.gl.UNSIGNED_BYTE, new Uint8Array(4)); };
-  warm(() => { one(); hole(); wait(); edgeTime.ms = 1e9; for (let k = navigator.webdriver ? 4 : 0; k < 5 && edgeTime.ms > SLOW; k++) { const t = performance.now(); one(); one(); one(); wait(); edgeTime.ms = Math.min(edgeTime.ms, (performance.now() - t) / 3); } }); out = null;        // more than once: a chip that has slept needs a moment to wake up
-  if (edgeTime.ms > SLOW && !navigator.webdriver) P = null;        // a test has no graphics chip
+  warm(() => { one(); hole(); wait(); edgeTime.ms = 1e9; for (let k = navigator.webdriver ? 4 : 0; k < 5 && edgeTime.ms > slow(); k++) { const t = performance.now(); one(); one(); one(); wait(); edgeTime.ms = Math.min(edgeTime.ms, (performance.now() - t) / 3); } }); out = null;        // more than once: a chip that has slept needs a moment to wake up
+  if (edgeTime.ms > slow() && !navigator.webdriver) P = null;        // a test has no graphics chip
 }
 /** How long one look at the hand takes on this phone, for the page "Jaanch". */
 export const edgeTime = { ms: 0, whole: 0, halves: 0, get on() { return !!P; } };       // whole, halves: so many looks were done in one go, so many shared out
