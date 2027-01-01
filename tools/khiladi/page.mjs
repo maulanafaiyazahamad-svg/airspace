@@ -30,7 +30,7 @@ async function open(url) {
 let took = [];
 /** The hand as a real phone sees it: now and then, a moment late, trembling, sometimes not at all, and through the same path as the tracker's answers. */
 function like(ph) {
-  clock.step = 1000 / ph.fps; const hand = G.__hand, bell = () => Math.random() + Math.random() + Math.random() - 1.5; let now = null, drift = Array.from({ length: 42 }, () => 0), blind = 0; G.__phone = ph; G.__seen = { all: 0, lost: 0 };
+  clock.step = 1000 / ph.fps; const hand = G.__hand, bell = () => Math.random() + Math.random() + Math.random() - 1.5; G.shahzad.tracker.latency = ph.late; G.shahzad.tracker.own = ph.late * 0.6; G.shahzad.tracker.fps = Math.round(1000 / ph.every); let now = null, drift = Array.from({ length: 42 }, () => 0), blind = 0; G.__phone = ph; G.__seen = { all: 0, lost: 0 };
   const own = hand.inject.bind(hand); hand.inject = (p) => { now = p && { ...p, pts: p.pts.map((q) => [...q]) }; }; void own; let at = null;
   setInterval(() => { if (!G.__demo) return; const p = now, t = performance.now(); G.__seen.all++; const v = G.document.getElementById("cam"), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
     const c = p && p.pts[9], fast = p && at && Math.hypot(c[0] - at[0], c[1] - at[1]) / (ph.every / 1000); at = p ? [...c] : null; const off = p && (c[0] < -40 || c[0] > W + 40 || p.pts.filter((q) => q[1] > H).length > 12 || p.pts.filter((q) => q[1] < 0).length > 12);
