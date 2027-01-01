@@ -31,7 +31,7 @@ const read = (k) => { try { return localStorage.getItem(k); } catch { return nul
 let known = {}, game = "", calm = 0, slow = 0, pinned = false;
 export function startQuality() {
   try { known = JSON.parse(read(KEY)) || {}; } catch {} const s = read(FIXED); pinned = s !== null; setLevel(pinned ? +s : guess()); rest();       // FIXED is for tests and tools: one level for everything
-  lens.long = (navigator.deviceMemory || 4) <= 2 ? 640 : 1280;
+  lens.long = (navigator.deviceMemory || 4) <= 2 ? 640 : guess() < 2 ? 960 : 1280;          // every picture of the camera has to go to the graphics chip: on a weak phone a smaller one makes more difference than anything we draw
 }
 /** A game opens. */
 export function enter(id) { game = id; calm = slow = 0; if (!pinned && !quality.fixed) setLevel(known[id] ?? guess()); rest(2500); }

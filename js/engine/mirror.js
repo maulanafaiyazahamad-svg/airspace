@@ -16,12 +16,22 @@ export const worn = {
   vx: 0, vy: 0,                            // how fast the palm moves, px/s
   a: 0,                                    // fades in and out with the hand
 };
+// Some phones can show the camera's picture on the page but hand over nothing but black when it is to become a texture. Then it takes the way over a canvas, which costs a little more.
+let detour = null, looks = 0; try { if (localStorage.getItem("shahzad.detour") === "1") detour = document.createElement("canvas"); } catch {}
+function source() { if (!detour) return video; const k = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight)); detour.width = Math.round(video.videoWidth * k); detour.height = Math.round(video.videoHeight * k); detour.getContext("2d").drawImage(video, 0, 0, detour.width, detour.height); return detour; }
+function black(gl, t) {
+  const f = gl.createFramebuffer(), was = gl.getParameter(gl.FRAMEBUFFER_BINDING), d = new Uint8Array(4); let all = 0, own = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING); if (ok) for (let i = 1; i < 4; i++) for (let j = 1; j < 4; j++) { gl.readPixels((video.videoWidth * i) >> 2, (video.videoHeight * j) >> 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); all += d[0] + d[1] + d[2]; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.deleteFramebuffer(f); if (!ok || all > 30) return false;
+  const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }); c.width = c.height = 4; x.drawImage(video, 0, 0, 4, 4); x.getImageData(0, 0, 4, 4).data.forEach((v, i) => { if (i % 4 < 3) own += v; }); return own > 16 * 3 * 12;
+}
 function take(now) {
   if (!video.videoWidth || video.readyState < 2 || now - lastTake < Math.max(22, delay * 145)) return;       // a camera with 60 pictures a second: every second one; fewer still where they have to be kept for long
   if (facing !== view.facing) { facing = view.facing; shots.forEach((s) => (s.at = 0)); sights = []; }
   const gl = stage.gl, s = shots.length < KEEP ? { t: cameraTexture(), w: 0, h: 0, at: 0 } : shots.shift();
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.t);
-  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); s.w = video.videoWidth; s.h = video.videoHeight; s.at = now; } catch { s.at = 0; }
+  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source()); s.w = video.videoWidth; s.h = video.videoHeight; s.at = now; } catch { s.at = 0; }
+  if (!detour && ++looks < 40 && looks % 13 === 1 && s.at) try { if (black(gl, s.t)) { detour = document.createElement("canvas"); localStorage.setItem("shahzad.detour", "1"); } } catch {}
   shots.push(s); lastTake = now; lastVideo = video.currentTime; forget();
 }
 function sighting(type) {

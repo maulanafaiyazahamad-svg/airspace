@@ -15,25 +15,59 @@ const BASE = document.baseURI, near = (path) => new URL(path, BASE).href;
 /* ---------- camera ---------- */
 /** The longer side of the camera's picture. A small one looks blurred on a phone's screen, a weak phone can't carry a big one (quality.js). */
 export const lens = { long: 1280 };
-let stream = null, starting = null, side = "";              // side: which camera it is, front or back
+let stream = null, starting = null, side = "", wanted = false, movedAt = 0, moved = -1;              // side: which camera it is, front or back. movedAt: when its picture last changed
+/** What happened with the camera on this phone, for "Jaanch" (js/check.js). */
+export const cameraLog = { asked: 0, again: 0, why: "" };
 /** Opens the camera, or waits for it if it is opening already. */
 export function startCamera(facing = view.facing) {
   if (starting?.facing === facing) return starting.p;
   const before = starting?.p, p = open(facing, before).finally(() => { if (starting?.p === p) starting = null; }); starting = { facing, p }; return p;
 }
+const nap = (ms) => new Promise((k) => setTimeout(k, ms)), drop = (s) => s?.getTracks().forEach((t) => t.stop()), awake = async () => { while (document.hidden) await nap(200); };
+// A phone often says no for a moment: another app has just let go of the camera, this app let go of it a second ago, or it can't give a picture of that size. So it is asked again, with a little more time and with fewer wishes every time.
+const TRIES = [[0, 2], [150, 1], [350, 2], [700, 1], [1100, 1], [1600, 0], [2200, 1], [2800, 0]], PATIENCE = 7000;
+const wish = (facing, much) => (much === 2 ? { facingMode: { ideal: facing }, width: { ideal: lens.long }, height: { ideal: lens.long > 800 ? Math.round(lens.long * 9 / 16) : 480 }, frameRate: { ideal: 30 } } : much ? { facingMode: { ideal: facing }, width: { ideal: 640 } } : { facingMode: facing });
+/** Asks for the camera. One that never answers is asked once more after a while, and whichever answer comes first counts. The very first time somebody still has to allow it, and asking twice would be taken for a no. */
+let hanging = [];
+async function ask(facing, much) {
+  cameraLog.asked++; const p = navigator.mediaDevices.getUserMedia({ audio: false, video: wish(facing, much) }), one = { facing, p }; hanging.push(one); const gone = () => { hanging = hanging.filter((q) => q !== one); }; p.then(() => 0, gone);
+  const list = hanging.filter((q) => q.facing === facing), s = await Promise.race([...list.map((q) => q.p), nap(remember("shahzad.camera") ? PATIENCE : 60000).then(() => null)]); if (!s) throw Object.assign(new Error(), { name: "Silent" });
+  for (const q of list) q.p.then((r) => { hanging = hanging.filter((o) => o !== q); if (r !== s) drop(r); }, () => {}); return s;
+}
+/** Does a picture come? Some phones hand over a camera that stays dark for good. */
+async function shows(s, facing) {
+  video.srcObject = s; video.classList.toggle("mirror", facing === "user"); video.play().catch(() => {});
+  for (let t = 0; t < 4000; t += 30) { if (video.videoWidth && video.readyState >= 2) return true; if (t % 900 === 870 && video.paused) video.play().catch(() => {}); await nap(30); if (document.hidden) t = 0; } return false;
+}
 async function open(facing, before) {
-  if (before) await before.catch(() => {}); if (side === facing && cameraOn()) return;
-  if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null;
-  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: "NoCam" }); let s;
-  try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: lens.long }, height: { ideal: lens.long > 800 ? Math.round(lens.long * 9 / 16) : 480 }, frameRate: { ideal: 30 } } }); }
-  catch (e) { if (e.name === "NotAllowedError") throw e; s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing } }); }
-  stream = s; view.facing = side = facing; video.srcObject = s; video.classList.toggle("mirror", facing === "user");
-  await video.play(); if (!video.videoWidth) await new Promise((r) => video.addEventListener("loadedmetadata", r, { once: true }));
-  hand.reset(); schedule(); tuneCamera();
+  if (before) await before.catch(() => {}); wanted = true; if (side === facing && cameraOn() && alive()) return;
+  const was = cameraOn() && side !== facing ? side : ""; drop(stream); stream = null;
+  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: "NoCam" }); let why = null;
+  for (const [i, [ms, much]] of TRIES.entries()) {
+    if (was && i > 2) break; if (ms) await nap(ms); await awake(); let s; if (i) cameraLog.again++;
+    try { s = await ask(facing, much); } catch (e) { why = e; cameraLog.why = e.name; if (e.name === "NotAllowedError") throw e; continue; }
+    if (!(await shows(s, facing))) { why = Object.assign(new Error(), { name: cameraLog.why = "NoPicture" }); drop(s); video.srcObject = null; continue; }
+    stream = s; view.facing = side = facing; moved = video.currentTime; movedAt = performance.now(); for (const t of s.getVideoTracks()) t.addEventListener?.("ended", () => { if (stream === s) setTimeout(guard, 60); });
+    remember("shahzad.camera", "1"); hand.reset(); schedule(); tuneCamera(); return;
+  }
+  if (was) { side = ""; view.facing = was; await open(was); document.dispatchEvent(new Event("shahzad:camera")); return; }                // the other camera doesn't want to: back to the one that worked
+  throw why;
 }
 /** Nobody needs it: the phone stays cool. */
-export function stopCamera() { if (starting) return; stream?.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; }
+export function stopCamera() { if (starting) return; wanted = false; drop(stream); stream = null; video.srcObject = null; }
 export const cameraOn = () => !!stream && stream.getVideoTracks()[0]?.readyState === "live";
+/** Is its picture moving? A camera that another app took away may stand still without a word. */
+const alive = () => performance.now() - movedAt < 2600;
+export const cameraWell = () => cameraOn() && alive();
+// Looks after the camera for as long as somebody needs it: one that ended or stands still is opened again, by itself, and again later if that didn't help.
+let lookT = 0, looked = 0, calmT = 0;
+async function guard() {
+  const now = performance.now(); if (video.currentTime !== moved) { moved = video.currentTime; movedAt = now; if (now - calmT > 15000) looked = 0; }
+  if (document.hidden || now - lookT > 1500) { movedAt = Math.max(movedAt, now - 900); lookT = now; if (document.hidden) return; } lookT = now;                         // the app was away: the picture gets a moment to come back
+  if (!wanted || starting || (!stream && !looked)) return; if (stream && cameraOn() && video.paused) video.play().catch(() => {});
+  if (cameraWell() || now < calmT) return; calmT = now + Math.min(12000, 1500 * ++looked); side = ""; try { await startCamera(view.facing); } catch {}
+}
+setInterval(guard, 400);
 
 /* ---------- camera tuning: focus, exposure, torch ---------- */
 export const light = { level: 1, torch: false, canTorch: false, userTorch: null, boost: false };
@@ -140,18 +174,15 @@ async function build(delegate) {
   const { HandLandmarker } = await import(near("vendor/mediapipe/vision_bundle.mjs")), files = { wasmLoaderPath: near(wasm + ".js"), wasmBinaryPath: near(wasm + ".wasm") }, opts = { ...OPTIONS, baseOptions: { modelAssetBuffer: await model(), delegate } };
   try { landmarker?.close(); } catch {} landmarker = null; landmarker = await HandLandmarker.createFromOptions(files, opts); tracker.delegate = delegate; tracker.where = "page"; tracker.model = "full"; lastTs = 0; errRun = 0;
 }
-// Keeps hand tracking alive: restarts the camera if the phone stopped it, restarts detection if it
-// stalled, and rebuilds the tracker (falling back from the GPU to the CPU) if it keeps failing.
+// Keeps hand tracking alive: restarts detection if it stalled, and rebuilds the tracker (falling back from the GPU to the CPU) if it keeps failing.
 async function watchdog() {
   if (rebuilding || !stream) return;
-  const track = stream.getVideoTracks()[0];
-  if (!track || track.readyState === "ended") { if (!document.hidden && !starting) try { await startCamera(view.facing); } catch {} return; }
-  if (video.paused) { try { await video.play(); } catch {} }
+  if (!cameraOn()) return;            // guard() sees to that
   if (worker && !document.hidden && (errRun > 8 || (busyAt && performance.now() - busyAt > 9000))) { rebuilding = true; try { await leaveWorker(); } catch {} rebuilding = false; }
   else if (!worker && errRun > 8) { rebuilding = true; try { await build("CPU"); } catch {} rebuilding = false; }
   if (performance.now() - lastDetect > 1200) schedule();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); if (stream) video.play().catch(() => {}); setTimeout(watchdog, 300); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (busyAt) busyAt = performance.now(); movedAt = Math.max(movedAt, performance.now() - 900); if (stream) video.play().catch(() => {}); setTimeout(watchdog, 300); } });
 /** Called with the time of every new camera picture, just before the tracker may get it. engine/mirror.js keeps them. */
 export const eachFrame = new Set();
 let lastTs = 0, lastVT = -1, seen = 0, fpsT = performance.now(), pending = false;

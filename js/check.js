@@ -1,6 +1,6 @@
 // What happened on this phone: how long everything took to start, and where the picture stopped. It is only numbers, and they stay on the phone. The button "Jaanch" on the home screen shows them
 // on one page, so that the owner can send a screenshot of it. Nobody can measure a real phone from anywhere else.
-import { tracker, video } from "./core.js";
+import { tracker, video, cameraLog } from "./core.js";
 import { quality } from "./engine/quality.js";
 import { kept } from "./engine/assets.js";
 import { stage } from "./engine/gl.js";
@@ -33,7 +33,7 @@ export function showCheck() {
   const s = (ms) => (ms / 1000).toFixed(1), ua = navigator.userAgent, v = (r) => (ua.match(r) || [])[1] || "?", d = document.createElement("div"), set = video.srcObject?.getVideoTracks()[0]?.getSettings() || {}; d.id = "checkPage";
   const head = [`${VERSION} · ${v(/Android [\d.]+; ([^;)]+)/).replace(/ Build.*/, "")} · Android ${v(/Android ([\d.]+)/)} · Web ${v(/Chrome\/(\d+)/)}`, `${chip()} · RAM ${navigator.deviceMemory || "?"} · ${navigator.hardwareConcurrency} core · ${innerWidth}x${innerHeight} @${devicePixelRatio.toFixed(2)} · ${Math.round(1000 / quality.refresh)} Hz`,
     `shuru: app ${s(marks.app || 0)} · home ${s(marks.home || 0)} · camera ${marks.camera ? s(marks.camera) : "-"} · haath ${marks.tracker ? s(marks.tracker) : "-"}`,
-    `camera ${video.videoWidth}x${video.videoHeight} ${Math.round(set.frameRate || 0)} · ${tracker.model} ${tracker.delegate} ${tracker.where} ${tracker.bench ? tracker.bench.toFixed(0) + " ms" : "-"} · files ${kept.had}+${kept.came}/${kept.all}${kept.failed ? " !" + kept.failed : ""}`];
+    `camera ${cameraLog.asked}${cameraLog.again ? "(" + cameraLog.again + " " + cameraLog.why + ")" : ""} ${video.videoWidth}x${video.videoHeight} ${Math.round(set.frameRate || 0)} · ${tracker.model} ${tracker.delegate} ${tracker.where} ${tracker.bench ? tracker.bench.toFixed(0) + " ms" : "-"} · files ${kept.had}+${kept.came}/${kept.all}${kept.failed ? " !" + kept.failed : ""}`];
   const rows = list.slice().reverse().map(([ver, id, open, hand, secs, mid, slow, w, W, long, ours, worst, at, lv, own, late, fps, held, tasks]) => [id, s(open), hand ? s(hand) : "-", secs, mid + "/" + slow, w.toFixed(0) + "/" + W.toFixed(0), `${long}(${ours})`, worst ? `${worst}@${at}` : "-", lv, `${own}/${late}/${fps}`, held + "%", tasks]);
   const table = [["khel", "khula", "haath", "sec", "pic", "kaam", "atka", "sabse", "lev", "nazar", "dikha", "L"], ...rows];
   d.innerHTML = `<b>Is page ka screenshot bhej do</b>` + head.map((h) => `<p></p>`).join("") + `<table>${table.map((r) => `<tr>${r.map(() => "<td></td>").join("")}</tr>`).join("")}</table><button type="button">Band karo</button>`;

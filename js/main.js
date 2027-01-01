@@ -1,4 +1,4 @@
-import { view, startCamera, stopCamera, cameraOn, loadTracker, tracker, audio, light, setTorch, sharpness, hand } from "./core.js";
+import { view, startCamera, stopCamera, cameraOn, cameraWell, loadTracker, tracker, audio, light, setTorch, sharpness, hand } from "./core.js";
 import { VERSION } from "./version.js";
 import { TEXTS } from "./files.js";
 import { find } from "./catalog.js";
@@ -143,15 +143,15 @@ setInterval(async () => {
 })();
 
 const torchBtn = $("#torch");
-document.addEventListener("shahzad:camera", () => { torchBtn.hidden = !light.canTorch; torchBtn.classList.toggle("on", light.torch); });
+document.addEventListener("shahzad:camera", () => { paintCam(); torchBtn.hidden = !light.canTorch; torchBtn.classList.toggle("on", light.torch); });
 torchBtn.addEventListener("click", async () => { light.userTorch = !light.torch; await setTorch(!light.torch); });
-// Has a game been open for a moment and the tracker still isn't there (the very first start, a slow phone), then a small ring turns. Otherwise there is nothing to wait for.
+// Has a game been open for a moment and the tracker still isn't there (the very first start, a slow phone), or the camera has stopped and is coming back, then a small ring turns. Otherwise there is nothing to wait for.
 const ring = $("#loading"); let told = 0, turns = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   if (twice() && turns++ & 1) return;
   // one bad frame must not stop the app: report it and carry on
   if (active) { const t0 = performance.now(); try { active.frame(now); } catch (e) { if (told++ < 3) setTimeout(() => { throw e; }); } logFrame(now, performance.now() - t0, hand.present); }
-  const wait = !!active && !tracker.ready && !window.__demo; if (ring.hidden === wait) ring.hidden = !wait;
+  const wait = !!active && ((!tracker.ready && !window.__demo) || !cameraWell()); if (ring.hidden === wait) ring.hidden = !wait;
 }
 requestAnimationFrame(loop);
