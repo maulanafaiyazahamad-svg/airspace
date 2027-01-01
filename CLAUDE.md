@@ -59,9 +59,11 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     tools/khiladi/khel node tools/khiladi/heavy.js jodo          what costs the graphics chip most
     PHONE=weak tools/khiladi/khel node tools/khiladi/lag.js aam  how late is the hand, and how far beside its place
     PHONE=weak tools/khiladi/khel node tools/khiladi/likho.js abc child     can every letter be written?
+    PHONE=weak tools/khiladi/khel node tools/khiladi/kb.js child    does Air Keyboard write the key that somebody means?
+    PHONE=weak tools/khiladi/khel node tools/khiladi/robot.js 8     does every gesture of Robot do what it should, and nothing else?
     HANDS=1 tools/khiladi/khel node tools/khiladi/photo.js <folder> all 9   pictures of every game while it is played
 
-It can't check: a real hand with the real tracker, the speed of a real phone, sound, how buttons and numbers of the page look (they are drawn simply), Air Keyboard. Four tests fail there for that reason (keyboard twice, real tracker, the first one of Anguthi).
+It can't check: a real hand with the real tracker, the speed of a real phone, sound, how buttons and numbers of the page look (they are drawn simply). Two tests fail there for that reason (real tracker, the first one of Anguthi).
 
 ## How the app gets onto the phone, and why it is built
 
@@ -394,4 +396,5 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Clay that was right stopped just before the line when the finger left it, because it only went on while it was held. A test that failed one time in two showed it.
 - The camera was asked twice and then given up. Phones say no for a moment all the time (another app has just let go of it), some hand over a camera without a picture, and one that stops later came back only if the tracker ran. Eight of twelve such cases ended in "Camera start nahi hua" or a black screen.
 - In Jodo the glow could lead a wheel to its place on the far side of the car, where nothing snaps in, and level 4 never ended. A place that can't be seen doesn't count while another one can. A robot player found it: run `tools/play.js` several times per level, a fault that comes one time in three is easily missed.
+- On the way from an open to a pointing hand the fingers look closed for a moment. Robot took that for a fist, and the next open hand blew up the whole suit. The same when the hand simply left the picture at the side.
 - Somebody who played well waited ten seconds after every level and played for six. Look at the time between two levels, not only at the levels (`tools/khiladi/pace.js`).

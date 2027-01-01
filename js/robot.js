@@ -47,7 +47,7 @@ export function createRobot(root, glCanvas, fx) {
       keyL.intensity = 1.6 + lum * 1.8; renderer.toneMappingExposure = 0.85 + lum * 0.55;
     } catch {}
   }
-  let grip = 0, gripOn = false, gripSeen = 0, lostAt = 0, rum = null, laserSnd = null;
+  let grip = 0, gripOn = false, gripSeen = 0, lostAt = 0, atRim = false, rum = null, laserSnd = null;
   let timeScale = 1, slowHold = 0, shake = 0, lastBreak = 0, lastClink = 0, punch = 0;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
   const strike = { armL: 0, armR: 0 };
@@ -498,15 +498,17 @@ export function createRobot(root, glCanvas, fx) {
     /* --- open, close, open: lock on, crush, burst. Never aims, never misses. ---
        "Close" counts if the hand makes a fist, curls its fingers part-way, or simply drops out of
        the camera's view (a fist seen from behind is often lost by the tracker). */
-    if (P) lostAt = 0; else if (!lostAt) lostAt = now;
+    // a hand that was at the rim of the picture when it went simply left: that is no fist
+    if (P) { lostAt = 0; const q = P[9]; atRim = q[0] < 50 || q[0] > W - 50 || q[1] < 50 || q[1] > H - 50; } else if (!lostAt) lostAt = now;
     const openish = !!P && (sg === "open" || o > 1.5 || nExt >= 3) && sg !== "point" && sg !== "v";
-    const closed = (!!P && (fistNow || o < 1.38) && sg !== "point" && sg !== "v") || (!P && lostAt && now - lostAt > 90);
+    const closed = (!!P && (fistNow || o < 1.38) && sg !== "point" && sg !== "v") || (!P && !atRim && lostAt && now - lostAt > 90);
     if (intactCount && !carry) {
       if (burstPhase === "closed") {
         gripOn = true; grip = Math.min(1, grip + rdt / 0.35);
         if (P && Math.random() < grip * 0.6) buzz(14);
         if (openish && now - burstT > 90) { burstPhase = "idle"; gripOn = false; armedAt = 0; shatter(Math.max(0.75, grip)); grip = 0; }
-        else if (now - burstT > 2000) { burstPhase = "idle"; gripOn = false; }
+        // on the way from open to pointing the fingers pass through "closed": that is no fist
+        else if (pointNow || vNow || now - burstT > 2000) { burstPhase = "idle"; gripOn = false; }
       } else if (burstPhase === "armed") {
         if (closed) { burstPhase = "closed"; burstT = now; grip = 0; }
         else if (!openish && P) burstPhase = "idle";
