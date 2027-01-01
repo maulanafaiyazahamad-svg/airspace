@@ -112,7 +112,8 @@ function bots() {
   window.__blind = () => { for (const C of [WebGL2RenderingContext.prototype]) for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "bufferData", "bufferSubData", "texSubImage2D", "texImage2D"]) C[k] = () => {}; };
 }
 
-(async () => {
+if (require.main !== module) module.exports = { bots, kit, PEOPLE };
+else (async () => {
   const srv = await serve(), b = await launch(room()), list = span.split(",").flatMap((q) => { const [a, b = a] = q.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }), jobs = who.split(",").flatMap((w) => list.map((n) => [w, n])); const out = new Map(), print = () => { for (const w of who.split(",")) { console.log(w); for (const n of list) { const g = out.get(w + n); if (g) console.log("  level", String(n).padStart(3), " stars", g.filter((_, i) => i % 2 === 0).join(" "), "  ", g.filter((_, i) => i % 2).join(" ")); } } }; process.on("SIGTERM", () => { print(); process.exit(1); });
   await Promise.all([0, 1, 2].map(async () => {
     const c = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 0.5, permissions: ["camera"] }), p = await c.newPage(); p.on("pageerror", (e) => console.log("ERROR in the app:", String(e.stack || e).split("\n").slice(0, 3).join(" | "))); await p.clock.install();
