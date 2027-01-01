@@ -1,0 +1,20 @@
+// Looks like Playwright to the tools in this folder's parent, but plays the page in Node (page.mjs). Start a tool with it: tools/khiladi/khel node tools/test.js
+const { fork } = require("child_process"), path = require("path"), file = path.join(__dirname, "../../page.mjs");
+const code = (f) => (typeof f === "function" ? { src: f.toString(), fn: true } : { src: String(f), fn: false });
+class Page {
+  constructor(opt) { this.opt = opt; this.seen = {}; this.n = 0; this.wait = new Map(); this.inits = []; this.mouse = { move: async () => {}, down: async () => {}, up: async () => {}, click: async () => {} }; this.keyboard = { press: async () => {} }; this.store = {};
+    this.clock = { install: async () => {}, pauseAt: async () => { await this.ask("wait", 100); }, runFor: (ms) => this.ask("wait", ms), resume: async () => {} }; }
+  async start() { this.child = fork(file, [], { serialization: "advanced", stdio: ["ignore", process.env.LOUD ? "inherit" : "ignore", process.env.LOUD ? "inherit" : "ignore", "ipc"], execArgv: ["--no-warnings", "--max-old-space-size=3000"] }); const up = new Promise((k) => { this.up = k; });
+    this.child.on("message", (m) => { if (m.event === "up") return this.up(); if (m.event) { const l = this.seen[m.event] || []; if (m.event === "pageerror") { const e = new Error(m.message); e.stack = m.stack; l.forEach((f) => f(e)); } else if (m.event === "console") l.forEach((f) => f({ type: () => m.kind, text: () => m.text })); else l.forEach((f) => f(m)); return; } const w = this.wait.get(m.id); this.wait.delete(m.id); if (!w) return; if (m.error !== undefined) { const e = new Error(m.error); if (m.stack) e.stack = m.stack; w[1](e); } else w[0](m.ok); });
+    this.child.on("exit", (c) => { for (const w of this.wait.values()) w[1](new Error("the page is gone (" + c + ")")); this.wait.clear(); }); await up; await this.ask("setup", { ...this.opt, storage: this.store }); for (const c of this.inits) await this.ask("init", c); }
+  ask(what, arg) { return new Promise((ok, no) => { const id = ++this.n; this.wait.set(id, [ok, no]); this.child.send({ id, what, arg }); }); }
+  on(k, f) { (this.seen[k] ||= []).push(f); } once(k, f) { this.on(k, f); }
+  async addInitScript(f, arg) { this.inits.push(typeof f === "function" ? `(${f})(${JSON.stringify(arg) ?? ""})` : String(f)); }
+  async goto(url) { if (this.child) { this.store = await this.ask("store"); this.child.disconnect(); } await this.start(); this.url_ = url; await this.ask("goto", url); } async reload() { await this.goto(this.url_); }
+  evaluate(f, arg) { return this.ask("evaluate", { ...code(f), arg }); } waitForTimeout(ms) { return this.ask("wait", ms); } waitForFunction(f, arg, o = {}) { return this.ask("until", { src: typeof f === "function" ? f.toString() : `() => (${f})`, arg, timeout: o.timeout, polling: o.polling }); }
+  waitForSelector(s, o = {}) { return this.waitForFunction((q) => !!document.querySelector(q), s, o); } click(sel) { return this.ask("click", { sel }); } async screenshot(o = {}) { const b = await this.ask("shot", { file: o.path && path.resolve(o.path), scale: o.scale_ }); return b && Buffer.from(b, "base64"); }
+  async setViewportSize(v) { this.opt.viewport = v; } async exposeFunction() {} async close() { this.child?.disconnect(); this.child = null; } speed(fps) { return this.ask("speed", fps); } stats() { return this.ask("stats"); }
+}
+class Context { constructor(o) { this.o = o; this.pages = []; this.inits = []; } async addInitScript(f, a) { this.inits.push([f, a]); } async newPage() { const p = new Page({ ...this.o }); for (const [f, a] of this.inits) await p.addInitScript(f, a); this.pages.push(p); return p; } async close() { await Promise.all(this.pages.map((p) => p.close())); } async newCDPSession() { return { send: async () => ({}), on() {} }; } }
+class Browser { constructor() { this.all = []; } on() {} async newContext(o = {}) { const c = new Context(o); this.all.push(c); return c; } async newPage(o) { return (await this.newContext(o)).newPage(); } async close() { await Promise.all(this.all.map((c) => c.close())); } }
+exports.chromium = { launch: async () => new Browser() };

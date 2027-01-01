@@ -1,0 +1,6 @@
+{
+  "name": "khiladi",
+  "private": true,
+  "description": "Plays the app without any browser: see README.md",
+  "dependencies": { "@napi-rs/canvas": "1.2.1", "gl": "10.0.0-rc.4", "jsdom": "31.3.0" }
+}

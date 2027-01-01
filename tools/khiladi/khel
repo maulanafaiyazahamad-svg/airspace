@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs any tool of this folder's parent without a browser: tools/khiladi/khel node tools/test.js robot
+D=$(cd "$(dirname "$0")" && pwd); [ -d "$D/node_modules/gl" ] || (cd "$D" && npm install --no-audit --no-fund) || exit 1
+NODE_PATH="$D/mods" exec "$@"
