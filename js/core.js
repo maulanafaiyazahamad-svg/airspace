@@ -95,6 +95,7 @@ function lit(level) {
 /* ---------- tracker ---------- */
 // It runs in a worker and on the processor, so that drawing never waits for it and the graphics chip belongs to the game alone. Only a phone whose processor is too slow for that lets the chip do it.
 // The model inside the app is big. The quick one is twice as fast and as good (tools/hands/): its part for the points comes once from the internet, the part that finds hands is taken from the big one.
+let missed = 8;               // so often the tracker is loaded once more by itself when one of its files did not come
 let landmarker = null, loading = null, worker = null, busyAt = 0, frames = typeof VideoFrame !== "undefined" && remember("shahzad.frames") !== "0", lightT = 0, dark = 0;
 export const tracker = { ready: false, fps: 0, latency: 0, own: 0, delegate: "", where: "", model: "", bench: 0, gap: 0, rest: true };   // rest: nobody needs the hand, for example on the home screen. own: how long the looking itself takes. bench: the same, measured at the start
 const OPTIONS = { runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4 }, SEE = 640;       // SEE: the longer side of the picture it gets
@@ -111,7 +112,7 @@ export function loadTracker() {
   loading = (async () => {
     if (!(await startWorker())) await build("CPU");
     tracker.ready = true; schedule(); setInterval(watchdog, 500);
-  })(); loading.catch(() => { loading = null; }); return loading;
+  })(); loading.catch(() => { loading = null; if (!missed--) return; setTimeout(() => { if (!tracker.ready && !loading) loadTracker().catch(() => {}); }, 2500); }); return loading;
 }
 
 async function startWorker() {
