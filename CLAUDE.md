@@ -48,6 +48,21 @@ file.
 
 To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`, commit everything with `dist/`, run `tools/release.sh`. On `wip` leave `dist/` out of the commits: every build adds up to 2 MB to the repo for good.
 
+### Without a browser: `tools/khiladi/`
+
+`tools/khiladi/khel <any tool>` runs the tools above on a machine where no browser may be started: the whole app runs in Node, drawn by the same software renderer as in Chromium (npm packages `gl`, `@napi-rs/canvas`, `jsdom`), with a made-up clock. It is also much faster.
+`FAST=1` draws only the pictures that are saved: all tests in three minutes. `PHONE=weak|mid|strong` lets the hand be seen as on a real phone: seldom, late, trembling, sometimes not at all. `HANDS=1` paints a real looking hand into the camera's picture, so that a game can cut it out.
+
+    tools/khiladi/khel node tools/khiladi/camera.js phal,aam     twelve kinds of trouble with the camera (busy, silent, dark, stops, freezes): does the game open and go on? Run it after every change of the camera in `core.js`
+    PHONE=weak tools/khiladi/khel node tools/khiladi/doctor.js   every game in one line: our own work per picture, how late the picture is, programs the chip meets while somebody plays. GPU=1: how heavy the drawing is
+    PHONE=mid tools/khiladi/khel node tools/khiladi/pace.js      how long does somebody wait between two levels, and how long does nothing happen in one?
+    tools/khiladi/khel node tools/khiladi/heavy.js jodo          what costs the graphics chip most
+    PHONE=weak tools/khiladi/khel node tools/khiladi/lag.js aam  how late is the hand, and how far beside its place
+    PHONE=weak tools/khiladi/khel node tools/khiladi/likho.js abc child     can every letter be written?
+    HANDS=1 tools/khiladi/khel node tools/khiladi/photo.js <folder> all 9   pictures of every game while it is played
+
+It can't check: a real hand with the real tracker, the speed of a real phone, sound, how buttons and numbers of the page look (they are drawn simply), Air Keyboard. Four tests fail there for that reason (keyboard twice, real tracker, the first one of Anguthi).
+
 ## How the app gets onto the phone, and why it is built
 
 The Android app fetches every file that isn't inside the APK from GitHub, at **every** start and **one after the other**, about 0.2 seconds each. Up to v43 that were 28 files for the home screen and 14 to 27 for a game, and
@@ -116,7 +131,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | the finished rocket | counts down and takes off, its capsule comes back on a parachute and can be caught with the hand |
 | | (levels) | something half built within the time. Later the pieces drift about, the thing turns by itself, and its empty places are only seen while a piece is held. Every fifth level is a workshop: three broken things roll in one after the other |
 | | the buttons star / car, rocket, helicopter | the levels / building that one without levels and without a clock. Every time it is finished it gets another colour |
-| All games with levels | the blue number at the top, a tap or a finger held on it | the map with all levels. After a level the next one begins by itself after 5 seconds, a finger on one of the buttons stops that until it is gone |
+| All games with levels | the blue number at the top, a tap or a finger held on it | the map with all levels. After a level the next one begins by itself after 2 seconds, a finger on one of the buttons stops that until it is gone |
 | Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud. So many are asked for in so much time. Green ones jump out of the basket again and cost 3 seconds, a golden one counts three |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
@@ -181,6 +196,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly. The tracker runs on the processor, so that the graphics chip belongs to the game, and with a quick model for the points
   (`assets/model/hand_points_lite.tflite`, made by `tools/hands/`): half the time, the same quality. A very strong phone gets the full model, one that is too slow tries the graphics chip at its next start (`measured()`).
   The worker also measures the light and brightens a dark picture for the tracker.
+  The camera: `open()` asks up to eight times with fewer wishes each time, and only takes a camera that gives a picture. `guard()` opens it again when it ended or its picture stands still. `cameraLog` goes to "Jaanch".
 - `js/engine/`: what the games share.
   - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `fx`, `fy` is the speed of something let go, never faster than the hand was really seen to move (`pace()`). `grip()` says where a held
     thing belongs (`front`: in games with `front.js`), `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
@@ -232,6 +248,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     (`lv.earn([a, b, c])`, `lv.add(1)`), or loses stars by mistakes (`lv.keep()`, `lv.slip()`), or counts tries (`lv.count(all, three, two)`, `lv.spend()`). `lv.goals()` what is still to be done, with `stock` what is used up, with `rival` what the other one still has to do, `lv.rest(true)` no levels while two people play, `lv.lives()` how many mistakes are left. The first thing may come when `lv.ready`; `lv.paused` means the map is open: give the game a `dt` of 0.
     Ten levels are made by hand (`FIRST`), after them `plan(n)` works them out: the same number is always the same level. The function for `begin` is called `setUp`, because `begin` belongs to `gl.js`. Which level somebody has reached lies in localStorage (`shahzad.lv.<id>`) and shows on the home screen.
     A game with several rows of levels gives `levels()` a function instead of the id (`() => ROWS[mode]`), and `lv.start(1e9)` begins the highest open level after a change of the row (Gubbare, Ginti Rail).
+    `lv.got()` also counts things done right after one another and shows ×2, ×3 …, from the third on with a little time back (`calm: true` turns it off, `above` moves it up). `patience()` gives a phone that sees the hand late up to a third more time, `lv.late` tells a game how late (Cricket waits for the bat).
+  - `camWindow()` in `ui.js`: the camera in a small window, for painted worlds (Cricket, Patang), so that nobody thinks the camera is off.
+  - `openMirror(play, fast)`: fast for games in which the hand has to be quick: the picture is less late and the hand in it is guessed up to 60 ms ahead.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
   - `quality.js`: five levels. It guesses from the phone and follows the real frame times. While somebody plays it only goes down, never up, because the change can be seen. What fits is remembered for every game. `shahzad.fixed` in localStorage pins one level (tools and tests).
   - `parts.js` sparks, `sfx.js` sounds, `voice.js` spoken words (`say` one, `sayAll` several in a row), `ui.js` buttons that work in the air, `assets.js` loading.
@@ -373,3 +392,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - Grain, boards and shadows of a wooden table were worked out for every pixel in every picture, although nothing on it moved. That took more than the pot. Ask of everything large: does it have to be new every time?
 - The same program with another setting of depth or blending is a new program for the chip: half a second more on a weak phone while a game loads. Something simple (glass) gets a small program of its own.
 - Clay that was right stopped just before the line when the finger left it, because it only went on while it was held. A test that failed one time in two showed it.
+- The camera was asked twice and then given up. Phones say no for a moment all the time (another app has just let go of it), some hand over a camera without a picture, and one that stops later came back only if the tracker ran. Eight of twelve such cases ended in "Camera start nahi hua" or a black screen.
+- In Jodo the glow could lead a wheel to its place on the far side of the car, where nothing snaps in, and level 4 never ended. A place that can't be seen doesn't count while another one can. A robot player found it: run `tools/play.js` several times per level, a fault that comes one time in three is easily missed.
+- Somebody who played well waited ten seconds after every level and played for six. Look at the time between two levels, not only at the levels (`tools/khiladi/pace.js`).
