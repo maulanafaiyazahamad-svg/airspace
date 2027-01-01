@@ -63,6 +63,8 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     PHONE=weak tools/khiladi/khel node tools/khiladi/robot.js 8     does every gesture of Robot do what it should, and nothing else?
     HANDS=1 tools/khiladi/khel node tools/khiladi/photo.js <folder> all 9   pictures of every game while it is played
 
+`blind("draws")` (and `FAST=1`) leaves out all drawing until a picture is saved. What the app reads back from the chip is then old or empty: `outline.js` finds the edges of the hand in the wrong place, and henna and rings drift off the fingers. So no pictures of Sajo that way (`photo.js` draws everything there).
+
 It can't check: a real hand with the real tracker, the speed of a real phone, sound, how buttons and numbers of the page look (they are drawn simply). Two tests fail there for that reason (real tracker, the first one of Anguthi).
 
 ## How the app gets onto the phone, and why it is built
