@@ -126,10 +126,11 @@ export function createKeyboard(root, fx) {
   }
   function keyAt(x, y, sticky) {
     x -= kbShow.x; y -= kbShow.y;
-    if (sticky) { const h = rects.find((q) => q.el === sticky); if (h && x > h.x - 10 && x < h.x + h.w + 10 && y > h.y - 10 && y < h.y + h.h + 10) return sticky; }
-    let best = null, bd = 1e9;
-    for (const q of rects) if (x > q.x - 5 && x < q.x + q.w + 5 && y > q.y - 5 && y < q.y + q.h + 5) {
-      const dd = Math.hypot(x - (q.x + q.w / 2), y - (q.y + q.h / 2)); if (dd < bd) { bd = dd; best = q.el; }
+    // The nearest key, also from the gap beside it. The one that is lit keeps the finger for a few pixels, so that it doesn't flicker; more would hold on to a key that a quick hand only overshot.
+    let best = null, bd = 15;
+    for (const q of rects) {
+      const ox = Math.abs(x - q.x - q.w / 2) - q.w / 2, oy = Math.abs(y - q.y - q.h / 2) - q.h / 2, dd = (ox > 0 || oy > 0 ? Math.hypot(Math.max(0, ox), Math.max(0, oy)) : Math.max(ox, oy) * 0.2) - (q.el === sticky ? 4 : 0);
+      if (dd < bd) { bd = dd; best = q.el; }
     }
     return best;
   }
@@ -140,7 +141,7 @@ export function createKeyboard(root, fx) {
     if (type === "pinchdown" && !kbGrab) {
       // the key the ball rested on most in the last moment, not one it brushed while fingers closed
       const since = t - 160, tally = new Map();
-      for (let i = 1; i < hist.length; i++) { const a = hist[i - 1]; if (hist[i].t < since || !a.el) continue; tally.set(a.el, (tally.get(a.el) || 0) + (hist[i].t - Math.max(a.t, since))); }
+      for (let i = 1; i < hist.length; i++) { const a = hist[i - 1]; if (hist[i].t < since || !a.el) continue; tally.set(a.el, (tally.get(a.el) || 0) + (hist[i].t - Math.max(a.t, since)) * (0.35 + 0.65 * (a.t - since) / 160)); }
       let target = hover, best = -1; for (const [el, ms] of tally) if (ms > best) { best = ms; target = el; }
       if (target && t - lastPress > 170) { lastPress = t; holdT = t; repT = t; press(target); }
       else if (!target && overTerm(cur[0], cur[1])) { tGrab = { x: cur[0], y: cur[1], ox: tOff.x, oy: tOff.y }; term.classList.add("grab"); tick(900, 0.08); buzz(12); }
@@ -170,7 +171,8 @@ export function createKeyboard(root, fx) {
 
     if (hand.present) {
       const P = predicted(now);
-      tgt[0] = (P[4][0] + P[8][0]) / 2; tgt[1] = (P[4][1] + P[8][1]) / 2;
+      // Guessed ahead only a little: a hand that stops on a key must not be shown beyond it.
+      const Q = hand.pts; tgt[0] = (Q[4][0] + Q[8][0]) / 2 * 0.65 + (P[4][0] + P[8][0]) / 2 * 0.35; tgt[1] = (Q[4][1] + Q[8][1]) / 2 * 0.65 + (P[4][1] + P[8][1]) / 2 * 0.35;
       if (!curOn) { cur[0] = tgt[0]; cur[1] = tgt[1]; curOn = true; }
       const k = 1 - Math.exp(-dt * 30); cur[0] += (tgt[0] - cur[0]) * k; cur[1] += (tgt[1] - cur[1]) * k;
 
