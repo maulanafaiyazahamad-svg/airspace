@@ -29,8 +29,8 @@ function layout() { const w0 = W, h0 = H; W = stage.W; H = stage.H; U = Math.min
 const FIRST = [{ balls: ["gubbara"], n: 12 }, { balls: ["beach"], n: 14 }, { balls: ["gubbara"], n: 18, gems: 1 }, { balls: ["football"], n: 17, gems: 1 }, { balls: ["gubbara", "beach"], n: 22 }, { balls: ["basket"], n: 20, gems: 1 }, { balls: ["tennis"], n: 18, gems: 1 }, { balls: ["beach", "football"], n: 26, gems: 1 }, { balls: ["leather"], n: 20, gems: 1 }, { balls: ["gubbara", "beach", "gubbara"], n: 34, gems: 1 }];
 /** The same number is always the same level. */
 function plan(n) {
-  let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1009) / 1009, one = () => KINDS[1 + Math.floor(d(1) * (KINDS.length - 1))], light = ["gubbara", "beach"]; l = n % 5 === 0 ? { balls: ["gubbara", light[n % 2], one()], n: 34 + 16 * k } : n % 5 === 3 ? { balls: [light[(n >> 1) % 2], one()], n: 26 + 14 * k } : { balls: [one()], n: 20 + 16 * k }; l.gems = 1; }
-  const m = Math.round(l.n); return { gems: 0, ...l, n: m, marks: [Math.round(m * 0.35), Math.round(m * 0.68), m], pace: 0.94 + 0.36 * k, stray: 55 + 175 * Math.min(1, (n - 1) / 14) };
+  let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1009) / 1009, one = () => KINDS[1 + Math.floor(d(1) * (KINDS.length - 1))], light = ["gubbara", "beach"]; l = n % 5 === 0 ? { balls: ["gubbara", light[n % 2], one()], n: 30 + 10 * k } : n % 5 === 3 ? { balls: [light[(n >> 1) % 2], one()], n: 26 + 14 * k } : { balls: [one()], n: 20 + 16 * k }; l.gems = 1; }
+  const m = Math.round(l.n); return { gems: 0, ...l, n: m, marks: [Math.round(m * 0.35), Math.round(m * 0.68), m], pace: 0.96 + 0.42 * k, stray: 60 + 215 * Math.min(1, (n - 1) / 11) };
 }
 const lv = levels("ball", { name: "Ball Uchhalo", begin: setUp });
 function setUp(n) {

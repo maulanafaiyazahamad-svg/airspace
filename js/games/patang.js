@@ -35,7 +35,7 @@ function plan(n) {
     const w = n % 5, others = 3 + Math.round(d(1) + k), any = [0, 18 + 8 * k, 0, 12 + 6 * k, 15 + 7 * k][w], black = [0, 3, 6 + 3 * k, 3 + 3 * k, 4 + 3 * k][w], gold = w === 3 || d(2) < 0.35 ? 1 : 0;
     l = n % 10 === 0 ? { boss: Math.min(5, 2 + ((n / 10) | 0)), others: 1, foes: 1 } : w === 0 ? { rain: 1 - 0.42 * k, any: 16 + 16 * k, time: 46 } : { others, foes: w === 2 || d(3) < k ? 2 : 1, any, black, gold, time: 58 }; l.day = day;
   }
-  const o = { others: 0, foes: 0, any: 0, black: 0, gold: 0, ...l, k }; for (const q of KIND) o[q] = Math.round(o[q]); return o;
+  const o = { others: 0, foes: 0, any: 0, black: 0, gold: 0, ...l, k }, more = Math.min(1, (n - 1) / 4); o.any *= 1 + 0.4 * more; o.black *= 1 + 0.25 * more; if (o.time) o.time *= 1 - 0.3 * more; for (const q of KIND) o[q] = Math.round(o[q]); return o;      // the robot players won every level with three stars and most of the time left
 }
 const DYES = [[0xff2458, 0xffd21c, 0x1fa8ff], [0xffc400, 0xe8174b, 0xffffff], [0x18b86a, 0xfff2c2, 0xff6a00], [0x2f6bff, 0xffffff, 0xff2f62], [0xff6f0f, 0xffffff, 0x12924f], [0xff4fa0, 0xfff36b, 0x7a35ff], [0x8a3cff, 0xffe14a, 0xff4f9a], [0x00b7c2, 0xff3d57, 0xfff0a8], [0xffffff, 0xff2f55, 0x2b62ff], [0xe81e2e, 0xffffff, 0xffc21c], [0xc8f03c, 0xff3f8e, 0x1b46d8]];
 const FOE = [0x16161c, 0xf2f2f2, 0xf0142a], AT = (n) => DESIGNS.indexOf(n);

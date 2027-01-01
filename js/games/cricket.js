@@ -31,13 +31,13 @@ function layout() { W = stage.W; H = stage.H; U = Math.min(W / 412, H / 760); }
 /** The same number is always the same level: the runs for one, two and three stars are a share of what is possible. */
 function plan(n) {
   const e = Math.min(1, (n - 1) / 28), big = n % 10 === 5, fast = n % 10 === 0, balls = big ? 6 : n < 4 ? 6 : n < 9 ? 8 : n < 20 ? 10 : 12, most = balls * 6, q = big ? [0.28, 0.5, 0.72] : [mix(0.17, 0.36, e), mix(0.33, 0.53, e), mix(0.47, 0.69, e)];
-  return { balls, big, k: big ? 0 : clamp(mix(0, 0.85, e) + (fast ? 0.18 : 0), 0, 1), marks: q.map((f) => Math.round(f * most)) };
+  return { balls, big, k: big ? 0 : clamp(mix(0, 0.66, Math.min(1, (n - 1) / 28)) + (fast ? 0.1 : 0), 0, 1), marks: q.map((f) => Math.round(f * most * (fast ? 0.76 - 0.005 * Math.min(40, n) : 1))) };
 }
 const lv = levels("cricket", { name: "Cricket", begin: setUp });
 function setUp(n) { job = plan(n); total = shown = lost = 0; over = []; call = null; later = []; ball = null; pilot = false; flown = -1; risen = 0; red = 0; idle = 0; rest(0.35); lv.earn(job.marks); }
 /** The runs arrive on the board and in the bar. */
 function give() { const d = total - shown; shown = total; if (d > 0) { pulse = 1; sfx.ding(d); lv.add(d); } }
-const level = () => clamp(job.k - 0.07 * lv.fails + 0.012 * over.length, 0, 1);
+const level = () => clamp((job.k - 0.07 * lv.fails + 0.012 * over.length) * (1 - 0.45 * lv.late), 0, 1);
 
 /** On the screen; far away it is drawn bigger than it is, so that it can be followed. */
 const size = (b) => Math.max(BALL * (b.fat || 1) * per(b.z), (b.hit != null ? 5 : 3.6) * U);
@@ -47,7 +47,7 @@ function bowl(show = false) {
   const big = !show && job.big, k = show ? 0 : level(), v = mix(8.4, 15, k) * rand(0.94, 1.06) * (big ? 0.86 : 1), deep = k > 0.35 && Math.random() < 0.2, zb = show ? 5.4 : deep ? rand(3.3, 3.8) : rand(4.7, 6.6), v2 = v * 0.92, T1 = (FROM - zb) / v, T2 = (zb - MEET) / v2;
   const straight = !show && Math.random() < 0.3 + 0.26 * k, xa = show ? -0.06 : straight ? rand(-0.09, 0.09) : (Math.random() < 0.5 ? -1 : 1) * rand(0.17, 0.3), ya = show || big ? 0.62 : deep ? rand(0.16, 0.3) : straight ? rand(0.3, 0.5) : rand(0.4, 0.78);
   const x0 = -0.72, turn = k > 0.2 && Math.random() < 0.6 ? rand(-0.34, 0.34) * k : 0, xb = mix(x0, xa, T1 / (T1 + T2)) - turn, y0 = 1.2;
-  ball = { t: 0, x: x0, y: y0, z: FROM, x0, y0, xb, zb, xa, ya, v, v2, T1, T2, u1: (BALL - y0) / T1 + (FALL * T1) / 2, u2: (ya - BALL) / T2 + (FALL * T2) / 2, k: mix(0.42, 0.86, k), bounced: false, hit: null, passed: false, R: turned(), w: [rand(5, 9), rand(-2, 2), rand(-2, 2)], path: [], a: 1, fat: big ? 1.75 : 1 };
+  ball = { t: 0, x: x0, y: y0, z: FROM, x0, y0, xb, zb, xa, ya, v, v2, T1, T2, u1: (BALL - y0) / T1 + (FALL * T1) / 2, u2: (ya - BALL) / T2 + (FALL * T2) / 2, k: mix(0.42, 0.86, k) * (1 - 0.4 * lv.late), bounced: false, hit: null, passed: false, R: turned(), w: [rand(5, 9), rand(-2, 2), rand(-2, 2)], path: [], a: 1, fat: big ? 1.75 : 1 };
   phase = "come"; sfx.thup(); burst(sx(x0, FROM), sy(y0, FROM), 5, 120 * U, [0xffffff, 0xffc890], { life: 0.3, size: 1.6 * U });
 }
 function comes(b, dt) {

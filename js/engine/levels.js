@@ -38,7 +38,7 @@ const NAMES = ["star", "star0", "badge", "badge0", "lock"];
 export function levels(id, o) {
   const key = typeof id === "function" ? id : () => id;                       // a game with several rows of levels gives a function that says which one is on
   let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null, anew = null, intro = null;
-  let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null, run = { n: 0, t: 9, x: 0, y: 0, show: 9 }, opened = true;
+  let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null, run = { n: 0, t: 9, x: 0, y: 0, show: 9 }, opened = true, gift = 0;
   const later = (s, f) => { const t = setTimeout(() => { timers = timers.filter((q) => q !== t); if (alive) f(); }, s * 1000); timers.push(t); return t; }, quiet = () => { timers.forEach(clearTimeout); timers = []; auto = anew = null; };
   const pic = (name, cls = "") => `<img class="${cls}" src="${pics[name]}" alt="" draggable="false">`, again = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
 
@@ -123,7 +123,7 @@ export function levels(id, o) {
   }
   /** One thing right after the other: a number that grows, higher and higher sounds, and a little time back from the third on. */
   function counted(x, y) {
-    run.n = run.t < 2.4 ? run.n + 1 : 1; run.t = 0; if (run.n < 2) return; run.x = clamp(x, 70, stage.W - 70); run.y = clamp(y - 46, y0 + 70, stage.H - 120); run.show = 0; sfx.ding(Math.min(12, 3 + run.n * 2)); if (run.n > 2) { buzz(18); burst(run.x, run.y, 6 + 2 * Math.min(8, run.n), 260, PARTY, { life: 0.6, size: 2.6, g: 320 }); if (mode === "time") api.more(Math.min(1.5, 0.4 * (run.n - 1))); }
+    run.n = run.t < 2.4 ? run.n + 1 : 1; run.t = 0; if (run.n < 2) return; run.x = clamp(x, 70, stage.W - 70); run.y = clamp(y - 46, y0 + 70, stage.H - 120); run.show = 0; sfx.ding(Math.min(12, 3 + run.n * 2)); if (run.n > 2) { buzz(18); burst(run.x, run.y, 6 + 2 * Math.min(8, run.n), 260, PARTY, { life: 0.6, size: 2.6, g: 320 }); if (mode === "time" && gift > 0) { const g = Math.min(gift, 0.3 * (run.n - 1), 1.2); gift -= g; api.more(g); } }
   }
   function streak(dt) {
     run.t += dt; run.show += dt; const t = run.show, life = 0.95; if (t > life || run.n < 2) return; const pop = t < 0.13 ? mix(0.4, 1.25, ease(t / 0.13)) : t < 0.24 ? mix(1.25, 1, ease((t - 0.13) / 0.11)) : 1, a = ease((life - t) / 0.3), size = (54 + 7 * Math.min(7, run.n)) * pop;
@@ -137,6 +137,7 @@ export function levels(id, o) {
   const api = {
     hold: false,                                       // true: the time waits, because the game is showing something
     get n() { return n; }, get playing() { return state === "play" && !page; }, get paused() { return state === "play" && !!page; }, get ready() { return state === "play" && !page && begun > SHOW; }, get stars() { return lit; }, get left() { return left; }, get value() { return value; }, get fails() { return fails; }, get y() { return y0; },
+    get late() { return (patience() - 1) / 0.35; },                    // 0 to 1: how slowly this phone sees the hand
     get up() { return state === "play" ? ease((begun - SHOW + 0.1) / 0.42) : 1; },                      // 0 to 1: what stood big in the middle at the start flies to its place
     async open() {
       alive = opened = true; loadVoice("wah"); const got = await Promise.all(NAMES.map((p) => link(`level/${p}.webp`))); if (!alive) return; pics = Object.fromEntries(NAMES.map((p, i) => [p, got[i]])); openScore();
@@ -146,7 +147,7 @@ export function levels(id, o) {
     close() { if (!alive) return; alive = false; quiet(); ui.panel = false; page = dot = top = null; state = ""; document.removeEventListener("shahzad:camera", place); if (plate) { drop(plate); drop(tick); plate = tick = null; closeScore(); } wants = []; flying = []; lives = null; fails = 0; },
     resize: place, frame, start, map,
     /** Somebody who loses the same level again and again gets more time. */
-    time(s) { total = left = s * (1 + 0.15 * Math.min(4, fails)) * patience(); setUp("time", CLOCK, 3, 1); },
+    time(s) { total = left = s * (1 + 0.15 * Math.min(4, fails)) * patience(); gift = total * 0.1; setUp("time", CLOCK, 3, 1); },
     more(s) { if (mode !== "time" || state !== "play") return; left = clamp(left + s, 0.05, total); k = left / total; again(bar, s > 0 ? "gain" : "loss"); const m = CLOCK.filter((q) => k > q).length; while (lit < m) { star(lit++, true); shine(); } },
     earn(m) { steps = m; value = 0; setUp("earn", m.map((q) => (q / m[2]) * 0.95), 0, 0); }, add(v = 1) { if (mode !== "earn" || state !== "play") return; value += v; k = Math.min(1, value / steps[2]); while (lit < 3 && value >= steps[lit]) { star(lit++, true); shine(); } if (lit === 3) api.win(1.1); },
     count(all, three, two) { total = left = all; setUp("count", [0.1, Math.max(0.26, (all - two) / all), Math.max(0.42, (all - three) / all)], 3, 1); steps = [0, two, three]; }, spend() { if (mode !== "count" || state !== "play") return; left = Math.max(0, left - 1); k = left / total; while (lit > 1 && total - left >= steps[lit - 1]) { star(--lit, false); shine(); } if (!left && lit) { star(0, false); lit = 0; shine(); } },
