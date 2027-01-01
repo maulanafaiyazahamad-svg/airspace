@@ -29,7 +29,7 @@ function plan(n) {
   let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30); if (!l) { const d = (m) => ((n * 7919 + m * 104729) % 1000) / 1000; l = n % 5 === 0 ? { n: Math.round(15 + 7 * k), rain: 1.2 - 0.45 * k, sour: 0.3, gold: true } : { n: Math.round(11 + 8 * k), sour: d(1) < 0.65 ? 0.3 + 0.2 * k : 0, gold: d(2) < 0.5, wind: d(3) < 0.5 ? 1 : 0, slide: d(4) < 0.5 ? 1 : 0 }; }
   return { sour: 0, gold: false, wind: 0, slide: 0, rain: 0, ...l, seconds: Math.round(l.rain ? (3.3 * l.n * l.rain) / (1 - (l.sour || 0)) : (n < 3 ? 30 : 24 - 6 * k) + l.n * (5.2 - 1.3 * k) * (1 + (l.wind ? 0.12 : 0) + (l.slide ? 0.1 : 0) + (l.sour ? 0.1 : 0))) };
 }
-const lv = levels("aam", { name: "Aam Todo", quiet: true, begin: setUp, all: () => { bk.mode = "full"; bk.t = 0; bk.held = false; wonAt = -1; lv.win(1.9); }, over: () => { sfx.creak(0.8, 0.7); lv.lose(0.8); } });
+const lv = levels("aam", { name: "Aam Todo", quiet: true, above: 120, begin: setUp, all: () => { bk.mode = "full"; bk.t = 0; bk.held = false; wonAt = -1; lv.win(1.9); }, over: () => { sfx.creak(0.8, 0.7); lv.lose(0.8); } });
 function setUp(n) {
   job = plan(n); count = 0; num = null; gust = falls = 0; gustT = rand(3, 5); nextFall = 1.2; mangoes = mangoes.filter((m) => m.state === "tree" || m === held); if (bk.items.length || bk.mode !== "stay") { bk.items = []; bk.mode = "come"; bk.t = 0; bk.x = -bk.w; bk.y = bk.rest; bk.held = false; }
   for (const m of mangoes) m.sour = m.gold = false; if (job.sour) { const on = mangoes.filter((m) => m.state === "tree" && m !== held); on.forEach((m, i) => { if (i % 3 === n % 3) { m.sour = true; m.ripe = 0; m.sourT = rand(5, 10); } }); }

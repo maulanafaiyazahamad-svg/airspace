@@ -123,7 +123,7 @@ export function levels(id, o) {
   }
   /** One thing right after the other: a number that grows, higher and higher sounds, and a little time back from the third on. */
   function counted(x, y) {
-    run.n = run.t < 2.4 ? run.n + 1 : 1; run.t = 0; if (run.n < 2) return; run.x = clamp(x, 70, stage.W - 70); run.y = clamp(y - 46, y0 + 70, stage.H - 120); run.show = 0; sfx.ding(Math.min(12, 3 + run.n * 2)); if (run.n > 2) { buzz(18); burst(run.x, run.y, 6 + 2 * Math.min(8, run.n), 260, PARTY, { life: 0.6, size: 2.6, g: 320 }); if (mode === "time" && gift > 0) { const g = Math.min(gift, 0.3 * (run.n - 1), 1.2); gift -= g; api.more(g); } }
+    run.n = run.t < 2.4 ? run.n + 1 : 1; run.t = 0; if (run.n < 2) return; run.x = clamp(x, 70, stage.W - 70); run.y = clamp(y - 46 - (o.above || 0), y0 + 70, stage.H - 120); run.show = 0; sfx.ding(Math.min(12, 3 + run.n * 2)); if (run.n > 2) { buzz(18); burst(run.x, run.y, 6 + 2 * Math.min(8, run.n), 260, PARTY, { life: 0.6, size: 2.6, g: 320 }); if (mode === "time" && gift > 0) { const g = Math.min(gift, 0.3 * (run.n - 1), 1.2); gift -= g; api.more(g); } }
   }
   function streak(dt) {
     run.t += dt; run.show += dt; const t = run.show, life = 0.95; if (t > life || run.n < 2) return; const pop = t < 0.13 ? mix(0.4, 1.25, ease(t / 0.13)) : t < 0.24 ? mix(1.25, 1, ease((t - 0.13) / 0.11)) : 1, a = ease((life - t) / 0.3), size = (54 + 7 * Math.min(7, run.n)) * pop;

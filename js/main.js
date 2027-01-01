@@ -31,8 +31,9 @@ setInterval(() => { if (!active && cameraOn() && performance.now() - touched > 9
 // Every game needs the stage, and nearly every one the hand that shows how it goes. Both are made ready while somebody still looks at the home screen, in small steps and never while a finger moves on it.
 let ready = 0;
 async function prepare() {
+  // The cut-out of the hand waits while somebody plays a game that doesn't need it, or that game would stop for a moment.
   const calm = async () => { do await new Promise((k) => setTimeout(k, 200)); while (!active && performance.now() - touched < 900); return !active; };
-  try { if (ready < 1 && (await calm())) { openStage(); ready = 1; } if (ready === 1 && (await calm())) { ready = 2; await loadHand3d(); } if (ready === 2 && (await calm())) { ready = 3; await openEdge(async () => { do await new Promise((k) => setTimeout(k, 60)); while (!active && performance.now() - touched < 900); }); } } catch { ready = Math.min(ready, 1); }
+  try { if (ready < 1 && (await calm())) { openStage(); ready = 1; } if (ready === 1 && (await calm())) { ready = 2; await loadHand3d(); } if (ready === 2 && (await calm())) { ready = 3; await openEdge(async () => { do await new Promise((k) => setTimeout(k, 60)); while (active ? !stage.camera : performance.now() - touched < 900); }); } } catch { ready = Math.min(ready, 1); }
 }
 
 /* ---------- opening things ---------- */
