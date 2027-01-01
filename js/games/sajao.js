@@ -5,6 +5,7 @@
 import { stage, begin, end } from "../engine/gl.js";
 import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
+import { openEdge } from "../engine/edge.js";
 import { loadNet, loadDesign, dropDesign, follow, paintHenna, paintSkin, closeNet, place, crumbs, openHenna, openSkin } from "./mehndi.js";
 import { SETS, wear, slide, bangleBack, bangleFront, closeBangles, bangles, wearing, openBangles, banglesOn } from "./chudi.js";
 import { LOOKS, openNails, loadLook, putOn, ageNails, paintNails, closeNails, nails, nailTime, nailsOn } from "./nakhun.js";
@@ -35,7 +36,7 @@ const fresh = () => ({ t: -0.25, drawn: 0, dry: 0, gone: 0, deep: 0 });
 export const look = { dim: 0 };
 export async function open(opt) {
   alive = true; ready = false; at = set = nail = ring = whole = -1; plan = []; paint = 0; away = 0; tried = false; clearParts(); openMirror(); let last = {}; try { last = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-  net = await loadNet(); if (!alive) return; loadInk(net).catch(() => {}); openOutline(net); openNails(net); R?.openRings(net);
+  [net] = await Promise.all([loadNet(), openEdge()]); if (!alive) return; loadInk(net).catch(() => {}); openOutline(net); openNails(net); R?.openRings(net);
   const box = el("div.sets"); buttons = { henna: el("button.round", { label: "Mehndi", html: ICON.henna, point: true, air: () => { hurry(); nextHenna(); } }, box), colour: el("button.round.drop", { label: "Rang", html: "<i></i>", point: true, air: nextPaint }, box), chudi: el("button.round", { label: "Chudi", html: ICON.chudi, point: true, air: () => { hurry(); nextSet(); } }, box), nails: el("button.round", { label: "Nail", html: ICON.nails, point: true, air: () => { hurry(); nextNails(); } }, box), rings: el("button.round", { label: "Anguthi", html: ICON.rings, point: true, air: () => { hurry(); nextRings(); } }, box), whole: el("button.round", { label: "Dulhan", html: ICON.whole, point: true, air: () => nextWhole() }, box) };
   if (opt.start === "chudi") nextSet(last.set || 0); else if (opt.start === "nail") await nextNails(last.nail || 0); else if (opt.start === "rings") await nextRings(last.ring || 0); else if (opt.start === "all") await nextWhole(last.whole || 0); else await nextHenna(last.at || 0); if (!alive) return; ready = true; show();
 }

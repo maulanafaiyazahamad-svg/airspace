@@ -233,7 +233,7 @@ function against(two) { if (duo === two) return; hush(); later = []; pilot = fal
 export async function open() {
   alive = true; time = 0; duo = false; later = []; pilot = false; here = 0; away = 9; idle = 0; hold = null; s = null; Object.assign(arm, { x: stage.W * 0.6, y: -300, lean: 0, gone: 0 });
   box = el("div.sets"); el("button.round", { label: "Do log", html: TWO, point: true, air: () => against(!duo) }, box);
-  openMirror(false, true); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json")]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n); openEdge(); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); face = robotFace(); layout(); await lv.open();
+  openMirror(false, true); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json"), openEdge()]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n, false); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); face = robotFace(); layout(); await lv.open();
 }
 export function resize() { layout(); lv.resize(); }
 export function close() { alive = false; lv.close(); pic = null; closeMirror(); closeOutline(); hush(); H?.drop(); closeModels(); drop(P); drop(G?.all); drop(face); drop(result?.r); P = G = H = face = result = job = null; box = null; closeScore(); dropDemo(); clearParts(); }

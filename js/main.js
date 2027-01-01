@@ -6,6 +6,7 @@ import { buildHome } from "./home.js";
 import { bytes, link, bringAll } from "./engine/assets.js";
 import { openStage, stage, canvas } from "./engine/gl.js";
 import { loadHand3d, handComing } from "./engine/hand3d.js";
+import { openEdge } from "./engine/edge.js";
 import { ptr, track, resetPointer } from "./engine/pointer.js";
 import { airTouch, clearHud } from "./engine/ui.js";
 import { quality, startQuality, setLevel, enter as qualityFor, leave as learned, tick as watchSpeed, rest, watchScreen, twice } from "./engine/quality.js";
@@ -31,7 +32,7 @@ setInterval(() => { if (!active && cameraOn() && performance.now() - touched > 9
 let ready = 0;
 async function prepare() {
   const calm = async () => { do await new Promise((k) => setTimeout(k, 200)); while (!active && performance.now() - touched < 900); return !active; };
-  try { if (ready < 1 && (await calm())) { openStage(); ready = 1; } if (ready === 1 && (await calm())) { ready = 2; await loadHand3d(); } } catch { ready = Math.min(ready, 1); }
+  try { if (ready < 1 && (await calm())) { openStage(); ready = 1; } if (ready === 1 && (await calm())) { ready = 2; await loadHand3d(); } if (ready === 2 && (await calm())) { ready = 3; await openEdge(async () => { do await new Promise((k) => setTimeout(k, 60)); while (!active && performance.now() - touched < 900); }); } } catch { ready = Math.min(ready, 1); }
 }
 
 /* ---------- opening things ---------- */

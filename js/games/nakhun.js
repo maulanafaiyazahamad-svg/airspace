@@ -3,6 +3,8 @@
 // the hand only what sticks out beyond the fingertips is seen, from below. The looks are painted by tools/nakhun.
 import { stage, pic, program, HEAD, flush, forget, viewUniform, cameraPicture, tryOut } from "../engine/gl.js";
 import { fit } from "../engine/outline.js";
+import { cleanHand, openEdge } from "../engine/edge.js";
+import { tips as findTips, openTips } from "../engine/tips.js";
 import { quality } from "../engine/quality.js";
 import { view } from "../core.js";
 import { loadDesign, dropDesign } from "./mehndi.js";
@@ -20,8 +22,9 @@ export const LOOKS = [
 
 /* ---------- drawing ---------- */
 const WORDS = 18, CAPS = 4;
-const VS = HEAD + `layout(location=0) in vec2 q; layout(location=1) in vec4 a0; layout(location=2) in vec4 a1; layout(location=3) in vec4 a2; layout(location=4) in vec4 a3; layout(location=5) in vec2 a4; uniform vec4 view; uniform float rim; out vec2 p, at; flat out vec4 g0, g1, g2, g3; flat out vec2 g4;
-void main(){ vec2 u=a0.zw, A=vec2(-u.y,u.x); float R=a1.x, c=a1.y, e=R*abs(a1.z)+rim, b=abs(a3.w)*(a2.y-a2.z)*(a2.y-a2.z)/R; vec2 y=a2.xy*c; p=vec2(mix(-R-rim-b,R+rim+b,q.x), mix(min(y.x,y.y)-e,max(y.x,y.y)+e+b,q.y)); at=a0.xy+A*p.x+u*p.y; g0=a0; g1=a1; g2=a2; g3=a3; g4=a4; gl_Position=vec4(at*view.xy+view.zw,0.,1.); }`;
+const VS = HEAD + `layout(location=0) in vec2 q; layout(location=1) in vec4 n0; layout(location=2) in vec4 n1; layout(location=3) in vec4 a2; layout(location=4) in vec4 a3; layout(location=5) in vec2 a4; uniform vec4 view; uniform float rim; uniform sampler2D edge; uniform float snap; out vec2 p, at; flat out vec4 g0, g1, g2, g3; flat out vec2 g4;
+void main(){ vec4 a0=n0, a1=n1; if(snap>0.){ vec4 z=texelFetch(edge,ivec2(gl_InstanceID,0),0); a0.xy+=z.xy; a0.zw=normalize(a0.zw+vec2(-a0.w,a0.z)*z.z); }          // where the finger ends in this very picture: see tips.js
+  vec2 u=a0.zw, A=vec2(-u.y,u.x); float R=a1.x, c=a1.y, e=R*abs(a1.z)+rim, b=abs(a3.w)*(a2.y-a2.z)*(a2.y-a2.z)/R; vec2 y=a2.xy*c; p=vec2(mix(-R-rim-b,R+rim+b,q.x), mix(min(y.x,y.y)-e,max(y.x,y.y)+e+b,q.y)); at=a0.xy+A*p.x+u*p.y; g0=a0; g1=a1; g2=a2; g3=a3; g4=a4; gl_Position=vec4(at*view.xy+view.zw,0.,1.); }`;
 // g0: middle of the round fingertip, direction on the screen; g1: radius, how much the finger leans to the viewer (cos, sin), how it is turned; g2: cuticle, free end, end of the finger (along the finger), half the arc; g3: how much is painted, alpha, which finger, bend
 const FS = HEAD + `in vec2 p, at; flat in vec4 g0, g1, g2, g3; flat in vec2 g4; uniform sampler2D d, s; uniform vec4 cam, form, tone, cap[${CAPS}]; uniform vec3 capz[${CAPS}]; uniform int caps, kind; uniform vec3 lamp; uniform float px, T; uniform bool fine; uniform vec2 scr; out vec4 o;
 float rnd(vec2 a){ return fract(sin(dot(a,vec2(127.1,311.7)))*43758.5453); }
@@ -80,6 +83,13 @@ function gpu() {
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix = (a, x, b, y) => [a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y];
 export const FING = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20], [1, 2, 3, 4]], TURN = [0.08, 0, -0.07, -0.19];       // the outer fingers are turned away from the middle one a little
 const REST = unit([0.8, 0.55, -0.25]), E1 = unit([0.55, -0.8, 0]), E2 = [0.205, 0.141, 0.969];                                        // the thumb of an open hand in the frame of the palm (thumb side, fingers, back), and two ways its nail can look
+const OFF = 0.21;                                              // seen from its back, the tracker takes a hand to be turned to the little finger's side by 12 degrees more than it is (measured on 100 photographs of real hands, tools/photofilm.js): everything on the fingers would sit beside the middle
+/** How the palm lies in space: h from the little finger to the first one, al along the fingers, back out of its back; s: 1 a right hand; W: its points; seen: 1 the back is seen, -1 the inside. A drawn hand is known exactly. */
+export function palmOf(hand) {
+  const s = hand.right ? 1 : -1, mx = view.facing === "user" ? -1 : 1, W = hand.world || fit.pts.map((q) => [mx * q[0], q[1], 0]);                                      // without depth the hand is taken as flat
+  let h = unit(sub(W[5], W[17])); const l0 = unit(sub(W[9], W[0])), al = unit(mix(l0, 1, h, -dot(l0, h))); let back = cross(h, al).map((v) => v * -s); const a = hand.drawn || !hand.world ? 0 : OFF * ease(-0.2, 0.6, -back[2]);
+  if (a) [h, back] = [mix(h, Math.cos(a), back, -Math.sin(a)), mix(back, Math.cos(a), h, Math.sin(a))]; return { s, mx, W, h, al, back, seen: -back[2] };
+}
 /** The way out of the nail: for a finger straight from the row of knuckles. The thumb takes its nail along when it swings over the palm, and turns it a little. */
 export function nailOf(f, ax, h, al, back, s) {
   if (f < 4) { const n = unit(cross(h, ax)).map((v) => v * -s), side = unit(mix(h, 1, ax, -dot(h, ax))); return mix(n, Math.cos(TURN[f]), side, Math.sin(TURN[f])); }
@@ -96,8 +106,7 @@ export function openNails(template) {
 const middle = (P, p, q, i, off) => { const l = Math.hypot(P[q][0] - P[p][0], P[q][1] - P[p][1]) || 1; return [P[i][0] - (fit.m * (P[q][1] - P[p][1]) * off) / l, P[i][1] + (fit.m * (P[q][0] - P[p][0]) * off) / l]; };
 /** Fills one row per nail. look = one of LOOKS, grow(f) = how much of nail f is painted. */
 function fill(hand, look, grow, alpha, from = 0) {
-  const P = fit.pts, s = hand.right ? 1 : -1, mx = view.facing === "user" ? -1 : 1, W = hand.world || P.map((q) => [mx * q[0], q[1], 0]);      // without depth the hand is taken as flat
-  const h = unit(sub(W[5], W[17])), l0 = unit(sub(W[9], W[0])), al = unit(mix(l0, 1, h, -dot(l0, h))), back = cross(h, al).map((v) => v * -s), seen = -back[2]; let n = from;      // seen: 1 the back of the hand, -1 the inside
+  const P = fit.pts, { s, mx, W, h, al, back, seen } = palmOf(hand); let n = from;
   for (let f = 0; f < 5; f++) {
     const [g, b, c, d] = FING[f], ax = unit(sub(W[d], W[c])), no = nailOf(f, ax, h, al, back, s), sp = -ax[2], t = tips[f], fold = f < 4 && seen < -0.2 ? ease(0.45, -0.05, fit.face[3 + f * 3]) : 0;      // fold: a finger that is folded over the palm
     const w1 = fit.wide[f] * fit.k, [ex, ey] = middle(P, c, d, d, beside[f][1] * w1), [jx, jy] = middle(P, b, d, c, beside[f][0] * w1), px = jx + (P[b][0] - jx) * fold, py = jy + (P[b][1] - jy) * fold, l = Math.hypot(ex - px, ey - py) || 1, ux = (ex - px) / l, uy = (ey - py) / l;
@@ -122,23 +131,25 @@ function fill(hand, look, grow, alpha, from = 0) {
 let covers = 0;
 let list = [], pair = [];                                   // looks that are on: the last one is painted over the one before
 /** The looks for these numbers, loaded. */
-export async function loadLook(i) { const art = await loadDesign(LOOKS[i].id); gpu(); tryOut(prog, { strip: true }); return { ...LOOKS[i], art }; }        // the program is made here and not in the first picture with a hand
+export async function loadLook(i) { const art = await loadDesign(LOOKS[i].id); gpu(); await openEdge(); openTips(); tryOut(prog, { strip: true }); return { ...LOOKS[i], art }; }        // the program is made here and not in the first picture with a hand
 export function putOn(look) { if (list.length > 1) dropDesign(list[0].look.art); list = [...list.slice(-1), { look, t: 0 }]; }
 export function ageNails(dt) { step = dt; for (const q of list) q.t += dt; if (list.length > 1 && list[1].t > 1.5) { dropDesign(list[0].look.art); list = list.slice(1); } }
 export function closeNails() { for (const q of list) dropDesign(q.look.art); list = []; if (vao) { const gl = stage.gl; gl.deleteVertexArray(vao); gl.deleteBuffer(live); vao = null; } }
 export function paintNails(hand) {
-  if (!list.length || hand.a < 0.01) return; const w = pic.white, c = cameraPicture() || { t: w.t, sx: 0, sy: 0, ox: (w.u0 + w.u1) / 2, oy: (w.v0 + w.v1) / 2 }; gpu(); const gl = stage.gl, u = prog.u, tone = fit.tone, l = Math.min(1.06, 0.16 + 0.84 * fit.lamp); clock += 0.016; first = true;
+  if (!list.length || hand.a < 0.01) return; const clean = hand.drawn ? null : cleanHand(), w = pic.white, c = cameraPicture() || { t: w.t, sx: 0, sy: 0, ox: (w.u0 + w.u1) / 2, oy: (w.v0 + w.v1) / 2 }; gpu(); const gl = stage.gl, u = prog.u, tone = fit.tone, l = Math.min(1.06, 0.16 + 0.84 * fit.lamp); clock += 0.016; first = true;
   const top = list[list.length - 1], long = (q) => 1.52 + q.look.long, grown = (f) => (top.only == null ? ease(0, 1, (top.t - 0.13 * [1, 2, 3, 4, 0][f]) / 0.55) : f === top.only ? 1 : 0);
   for (const q of list) {
-    const n = fill(hand, q.look, q === top ? grown : (f) => { const g = grown(f); return -Math.min(1, g * (long(top) / long(q)) * (1 - ease(0.6, 0.94, g)) + ease(0.6, 0.94, g)) || -0.0001; }, hand.a); first = false; if (!n || !q.look.art?.t) continue;
-    gl.useProgram(prog.p); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, live); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mem, 0, n * WORDS); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.look.art.t); gl.uniform1i(u.d, 0); gl.uniform1i(u.s, 1);
+    const n = fill(hand, q.look, q === top ? grown : (f) => { const g = grown(f); return -Math.min(1, g * (long(top) / long(q)) * (1 - ease(0.6, 0.94, g)) + ease(0.6, 0.94, g)) || -0.0001; }, hand.a); first = false; if (!n || !q.look.art?.t) continue; const near = clean && findTips(Array.from({ length: n }, (_, i) => [...mem.subarray(i * WORDS, i * WORDS + 5)]), clean);
+    gl.useProgram(prog.p); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, live); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mem, 0, n * WORDS); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.look.art.t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, near || w.t); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.d, 0); gl.uniform1i(u.s, 1); gl.uniform1i(u.edge, 2); gl.uniform1f(u.snap, near ? 1 : 0);
     viewUniform(u.view); gl.uniform4f(u.cam, c.sx, c.sy, c.ox, c.oy); gl.uniform4f(u.form, ...q.look.form); gl.uniform1f(u.rim, q.look.kind === 3 ? 22 * fit.k : 5); gl.uniform1f(u.T, clock); gl.uniform1i(u.fine, quality.level > 0 ? 1 : 0); gl.uniform2f(u.scr, stage.W, stage.H); gl.uniform1f(u.px, 1 / Math.max(1, stage.S) * 1.15); gl.uniform1i(u.kind, q.look.kind); gl.uniform3f(u.lamp, l, l * 0.988, l * 0.965); gl.uniform1i(u.caps, covers); if (covers) { gl.uniform4fv(u.cap, capA); gl.uniform3fv(u.capz, capB); }
     if (tone && quality.level > 0) gl.uniform4f(u.tone, tone[0], tone[1], tone[2], 1); else gl.uniform4f(u.tone, 0, 0, 0, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
   gl.bindVertexArray(null); forget();
 }
 /** On a drawn hand, seen from the back: its points, its points in space, px per unit of the template. */
-export function nailsOn(h, a = 1, paint = paintNails) { h.pts.forEach((p, i) => { fit.pts[i][0] = p[0]; fit.pts[i][1] = p[1]; }); fit.k = h.k; fit.m = -1; fit.wide.fill(1); fit.face.fill(-1); fit.lamp = 1; fit.tone = null; const same = view.facing !== "user"; paint({ a, right: same, world: same ? h.world : h.world.map(([x, y, z]) => [-x, y, z]) }); }
+export function nailsOn(h, a = 1, paint = paintNails) { h.pts.forEach((p, i) => { fit.pts[i][0] = p[0]; fit.pts[i][1] = p[1]; }); fit.k = h.k; fit.m = -1; fit.wide.fill(1); fit.face.fill(-1); fit.lamp = 1; fit.tone = null; const same = view.facing !== "user"; paint({ a, drawn: true, right: same, world: same ? h.world : h.world.map(([x, y, z]) => [-x, y, z]) }); }
+/** For tools: where the nails were put last, as fill() has written it. */
+export const nailRows = (n = 5) => Array.from({ length: n }, (_, i) => [...mem.slice(i * WORDS, (i + 1) * WORDS)]);
 /** For the picture on the home screen: another look on every finger. */
 export const mixedOn = (h, looks) => nailsOn(h, 1, (hand) => { looks.forEach((look, f) => { list = [{ look, t: 9, only: f }]; paintNails(hand); }); list = []; });
 export const nailTime = (t) => { for (const q of list.slice(-1)) q.t = t; };      // for the tests

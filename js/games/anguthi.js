@@ -5,7 +5,7 @@ import { stage, draw, region, paint } from "../engine/gl.js";
 import { loadModel, dropModel, closeModels, models, seen as onScreen, rotate, after, about, between } from "../engine/model.js";
 import { fit } from "../engine/outline.js";
 import { view, buzz } from "../core.js";
-import { FING, nailOf, sub, cross, dot, unit, mix, clamp, ease } from "./nakhun.js";
+import { FING, nailOf, palmOf, sub, cross, dot, unit, mix, clamp, ease } from "./nakhun.js";
 import * as sfx from "../engine/sfx.js";
 
 /* ---------- the sets: which ring sits on which finger (0 first finger ... 3 little finger, 4 thumb) ---------- */
@@ -46,7 +46,7 @@ function placeOn(f, v, o) {
   o.x = a[0] + dx * t - (fit.m * dy * off * w) / l; o.y = a[1] + dy * t + (fit.m * dx * off * w) / l; o.r = half * w; o.len = l; return o;
 }
 function lie(hand, dt) {
-  const P = fit.pts, s = hand.right ? 1 : -1, mx = view.facing === "user" ? -1 : 1, W = hand.world || P.map((q) => [mx * q[0], q[1], 0]), h = unit(sub(W[5], W[17])), l0 = unit(sub(W[9], W[0])), al = unit(mix(l0, 1, h, -dot(l0, h))), back = cross(h, al).map((v) => v * -s), palm = back[2] > 0.15;
+  const P = fit.pts, { s, mx, W, h, al, back, seen } = palmOf(hand), palm = seen < -0.15;
   for (let f = 0; f < 5; f++) {
     const F = fingers[f], g = FING[f], tip = unit(sub(W[g[3]], W[g[2]])), k = first || !F.on ? 1 : 1 - Math.exp(-dt / 0.055);
     for (let i = 0; i < 3; i++) {
@@ -138,7 +138,7 @@ function snake(r, o, things, tint, dt, skin) {
 }
 
 /** On a drawn hand seen from the back, like nailsOn. */
-export function ringsOn(h, now, dt, a = 1) { h.pts.forEach((p, i) => { fit.pts[i][0] = p[0]; fit.pts[i][1] = p[1]; }); fit.k = h.k; fit.m = -1; fit.wide.fill(1); fit.face.fill(-1); fit.lamp = 1; const same = view.facing !== "user"; drawRings({ on: true, a, right: same, world: same ? h.world : h.world.map(([x, y, z]) => [-x, y, z]), vx: 0, vy: 0 }, now, dt); }
+export function ringsOn(h, now, dt, a = 1) { h.pts.forEach((p, i) => { fit.pts[i][0] = p[0]; fit.pts[i][1] = p[1]; }); fit.k = h.k; fit.m = -1; fit.wide.fill(1); fit.face.fill(-1); fit.lamp = 1; const same = view.facing !== "user"; drawRings({ on: true, a, drawn: true, right: same, world: same ? h.world : h.world.map(([x, y, z]) => [-x, y, z]), vx: 0, vy: 0 }, now, dt); }
 /** For the pictures of the home screen: rings of several sets, [[set, its number in the set, finger], ...], and a butterfly in the air. */
 export async function mixRings(l) { list = []; for (const [n, i, f] of l) { const s = SETS[n], [, part, o] = s.on[i], m = list.find((r) => r.file === s.file)?.m || (await loadModel(s.file)); list.push({ file: s.file, f, part, m, dye: o.dye || s.dye, at: o.at || 0, big: o.big || 1, live: o.live, stars: o.stars, t: 9, off: 0, rung: true, seed: i * 1.7 + n, life: null }); } }
 /** For the tests: jump to a moment, make the butterfly fly, move the snake. */

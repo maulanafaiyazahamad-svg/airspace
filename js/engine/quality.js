@@ -41,6 +41,9 @@ export function leave() {
   known[game] = up ? n + 1 : n; if (slow) known["x" + game] = n + 1; try { localStorage.setItem(KEY, JSON.stringify(known)); } catch {} game = "";
 }
 
+/** What could be left out if even the lowest levels are too much: functions that give true when they have saved something. */
+export const spare = new Set();
+
 // ---- watching the clock ----
 // A picture that stays on the screen for longer than one and a half beats was late. One late picture in five can be seen, so a phone gets less to draw.
 let times = [], skip = 0;
@@ -53,6 +56,7 @@ export function tick(now, gap) {
   quality.frame = mid;
   if (late < 0.2) { calm++; return; }
   slow++; calm = 0; const floor = beat < 13 && mid < 24 ? 1 : 0;       // a cheap phone with a fast screen: 45 pictures a second look better than a blurred one with 90
+  if (quality.level <= 1) for (const f of spare) if (f()) { skip = now + 700; return; }
   if (quality.level > floor) { setLevel(Math.max(floor, quality.level - (late > 0.6 ? 2 : 1))); skip = now + 700; }
 }
 /** Only every second picture of a very fast screen is drawn. That is smooth enough, and the phone stays cool. */

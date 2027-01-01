@@ -11,7 +11,7 @@ import { json } from "./assets.js";
 export { cutHand } from "./edge.js";
 
 let pic = null, on = false;
-export async function openFront() { on = true; pic = null; openMirror(true); openEdge(); const n = await json("hand/naap.json"); if (on) openOutline(n); }
+export async function openFront() { on = true; pic = null; openMirror(true); const [n] = await Promise.all([json("hand/naap.json"), openEdge()]); if (on) openOutline(n, false); }
 export function closeFront() { on = false; pic = null; closeMirror(); closeOutline(); }
 /** First in every frame, right after begin(). */
 export function front(now, dt) { pic = mirror(now, dt, true); outline(worn, now, dt); }

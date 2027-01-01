@@ -48,8 +48,8 @@ export function openMirror(play = false, fast = play) { closeMirror(); stage.cam
 export function closeMirror() { if (stage.camera) { stage.camera = false; fit(); } handOf(null); eachFrame.delete(take); off?.(); off = null; lateCamera(null); now_ = null; picked = -1; const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
 
 const heavy = new Float64Array(16);                        // how much every sighting counts
-/** Where every point of the hand was at time t: a straight line laid through the sightings around it, over a longer time while a point rests, so that it doesn't tremble. */
-function estimate(t) {
+/** Where every point of the hand was at time t (written to pts): a straight line laid through the sightings around it, over a longer time while a point rests, so that it doesn't tremble. */
+function estimate(t, pts = worn.pts) {
   const n = sights.length, last = sights[n - 1]; let near = 0; for (let k = 1; k < n; k++) if (Math.abs(sights[k].t - t) < Math.abs(sights[near].t - t)) near = k;
   if (Math.abs(sights[near].t - t) > (hand.present && t > last.t ? 800 : Math.max(170, every * 1700))) return null;      // a tracker that is slow has not lost the hand
   t = Math.min(t, last.t + 90); const a = sights[Math.max(0, near - 1)], b = sights[Math.min(n - 1, near + 1)], gap = Math.max(20, b.t - a.t) / 1000, S = sights[near].p, size = Math.hypot(S[9][0] - S[0][0], S[9][1] - S[0][1]) || 1;
@@ -59,10 +59,10 @@ function estimate(t) {
     let s0 = 0, s1 = 0, s2 = 0, x0 = 0, x1 = 0, y0 = 0, y1 = 0;
     if (sigma !== laid) { laid = sigma; for (let j = 0; j < n; j++) heavy[j] = Math.exp(-0.5 * ((sights[j].t - t) / sigma) ** 2); }        // a hand that rests or flies has the same for all of its points
     for (let j = 0; j < n; j++) { const w = heavy[j]; if (w < 1e-4) continue; const q = sights[j], d = q.t - t; s0 += w; s1 += w * d; s2 += w * d * d; x0 += w * q.p[i][0]; x1 += w * d * q.p[i][0]; y0 += w * q.p[i][1]; y1 += w * d * q.p[i][1]; }
-    const e = worn.pts[i]; if (s0 < 1e-4) { e[0] = S[i][0]; e[1] = S[i][1]; continue; }
+    const e = pts[i]; if (s0 < 1e-4) { e[0] = S[i][0]; e[1] = S[i][1]; continue; }
     const r = s2 + s0 * sigma * sigma * (0.02 + 0.9 * (1 - f)), D = s0 * r - s1 * s1; e[0] = (r * x0 - s1 * x1) / D; e[1] = (r * y0 - s1 * y1) / D;
   }
-  worn.vx = (b.p[9][0] - a.p[9][0]) / gap; worn.vy = (b.p[9][1] - a.p[9][1]) / gap;
+  if (pts === worn.pts) { worn.vx = (b.p[9][0] - a.p[9][0]) / gap; worn.vy = (b.p[9][1] - a.p[9][1]) / gap; }
   return sights[near];
 }
 /** The hand of the shown picture, to play with: like ptr, but it lies exactly on the hand that is seen, and it is very steady. For games that have time (it is as late as the picture). */
@@ -72,11 +72,14 @@ function follow(dt) {
   if (was && dt > 0) { lag.vx += ((x - lag.gx) / dt - lag.vx) * k; lag.vy += ((y - lag.gy) / dt - lag.vy) * k; } else lag.vx = lag.vy = 0; lag.gx = x; lag.gy = y; lag.cx = (P[0][0] + kx * 4) / 5; lag.cy = (P[0][1] + ky * 4) / 5; lag.cvx = worn.vx; lag.cvy = worn.vy; lag.every = ptr.every;
   const size = Math.hypot(P[9][0] - P[0][0], P[9][1] - P[0][1]) || 1; lag.size = was ? lag.size + (size - lag.size) * Math.min(1, dt * 10) : size; const g = ptr.on && ptr.grab; if (g !== lag.grab) { lag.grab = g; lag[g ? "down" : "up"] = true; }
 }
-let picked = -1, now_ = null;                              // the frame for which the picture was chosen, and that picture
+let picked = -1, now_ = null, keeper = null;               // the frame for which the picture was chosen, and that picture
+/** edge.js may need one more moment before a new picture is shown: f(the one that is due, all of them, the one that is shown) says which one it is to be. */
+export const beforeNew = (f) => (keeper = f);
 function pick(now, dt) {
   if (picked === now) return worn; picked = now; if (now - lastTake > 200 && video.currentTime !== lastVideo) take(now);              // nobody asks for pictures (the scripted hand of the tests)
   const want = Math.max(0.03, Math.min(quick.longest, latency + every * 0.55 - quick.ahead)), step = dt * 0.15; delay += Math.max(-step, Math.min(step, want - delay));
   const T = now - delay * 1000; let s = null; for (const q of shots) if (q.at && (q.at <= T || !s)) s = q;
+  if (keeper && s && worn.on && now_?.at && s !== now_ && shots.includes(now_)) s = keeper(s, shots, now_);
   lateCamera(s); now_ = s; const seen = s && sights.length ? estimate(s.at) : null;
   if (seen) {
     if (!worn.on) { worn.on = true; worn.seen = 0; worn.world = null; } worn.at = s.at; worn.right = seen.side !== "Left";
@@ -88,5 +91,12 @@ function pick(now, dt) {
 export function mirror(now, dt, quiet = false) {
   pick(now, dt); follow(dt); const c = now_ && cameraPicture(); if (!c) return false;
   const pic = { t: c.t, u0: c.ox, v0: c.oy, u1: c.ox + stage.W * c.sx, v1: c.oy + stage.H * c.sy, w: 1, h: 1 }; if (!quiet) draw(pic, stage.W / 2, stage.H / 2, stage.W, stage.H); return pic;
+}
+const next = { t: null, at: 0, pts: Array.from({ length: N }, () => [0, 0]) };
+/** The picture that is shown next (or s, one that is due), and where the hand is in it: { t, at, pts }. Null while that isn't known well enough. */
+export function coming(s = now_ && worn.on ? shots[shots.indexOf(now_) + 1] : null) {
+  if (!s?.at || !now_ || s.w !== now_.w || s.h !== now_.h || !sights.length) return null;
+  const ahead = Math.max(0, s.at - sights[sights.length - 1].t) / 1000, size = Math.hypot(worn.pts[9][0] - worn.pts[0][0], worn.pts[9][1] - worn.pts[0][1]); if (ahead * Math.hypot(worn.vx, worn.vy) > 0.1 * size) return null;      // the tracker hasn't seen it there yet, and it moves fast
+  if (!estimate(s.at, next.pts)) return null; next.t = s.t; next.at = s.at; return next;
 }
 export const late = () => ({ delay: Math.round(delay * 1000), latency: Math.round(latency * 1000), every: Math.round(every * 1000), shots: shots.length });

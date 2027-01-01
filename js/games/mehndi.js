@@ -78,6 +78,8 @@ export function follow(fit) {
     const o = i * 6, ex = -dy, ey = dx; M[o] = dx * tx + ex * nx; M[o + 1] = dy * tx + ey * nx; M[o + 2] = X - M[o] * ax - M[o + 1] * ay; M[o + 3] = dx * ty + ex * ny; M[o + 4] = dy * ty + ey * ny; M[o + 5] = Y - M[o + 3] * ax - M[o + 4] * ay;
     const short = i === ARM ? 1 : step(0.16, 0.42, len / k), f = face[i]; see[0][i] = step(0.06, 0.34, f) * short * front; see[1][i] = step(0.06, 0.34, -f) * short; if (i < ARM && (i === 0 || i % 3 === 2)) root[i ? ((i - 2) / 3) | 0 : 4] = short;
   });
+  // a thumb that is folded over the palm lies behind the hand when its back is seen
+  { const ux = P[5][0] - P[0][0], uy = P[5][1] - P[0][1], far = (x, y) => ux * (y - P[0][1]) - uy * (x - P[0][0]), s = Math.sign(far(...P[17])) / (Math.hypot(ux, uy) * Math.max(1, d0(0, 9) * k)); for (const i of [0, 1]) see[1][i] *= 1 - step(0.02, 0.13, far(...P[3 + i]) * s); }
   see[0][15] = step(0.06, 0.34, face[PALM]); see[1][15] = step(0.06, 0.34, -face[PALM]);
   net.extra.forEach(([x, y], i) => { const o = ARM * 6; extra[i][0] = M[o] * x + M[o + 1] * y + M[o + 2]; extra[i][1] = M[o + 3] * x + M[o + 4] * y + M[o + 5]; });
   const { n, inf, v, rows, out, own } = net, C = [...CTRL.map((i) => P[i]), ...extra];
