@@ -24,8 +24,8 @@ function bots() {
         const job = T().plan(D().lv.n), b = D().basket, all = T().all, bad = (m) => m.sour || (job.sour && m.ripe < 0.5);
         if (job.rain) { const m = all.filter((q) => q.state === "free" && !bad(q) && !q.no && q.y < b[1] - 10 && q.y > 260).sort((x, y) => y.y - x.y)[0]; if (!m) { await wait(0.05); continue; } await wait(p.react * 0.4); const x = m.x + rnd() * p.miss; await glide(x, 640, Math.abs(x - hx) / p.speed); await wait(0.05); continue; }
         const m = all.filter((q) => q.state === "tree" && q.grow >= 1 && !bad(q)).sort((x, y) => (y.gold ? 1 : 0) - (x.gold ? 1 : 0) || Math.abs(x.x - hx) - Math.abs(y.x - hx))[0]; if (!m) { await wait(0.1); continue; }
-        await wait(p.react * 0.6); await show("hover"); await glide(m.x, m.y, (Math.hypot(m.x - hx, m.y - hy) / p.speed) * 1.5 + 0.1); await show("hover", m.x + rnd() * p.miss * 0.5, m.y + rnd() * p.miss * 0.5); await wait(0.12); await show("pinch"); await wait(0.12); if (!D().held) { await show("hover"); await wait(0.2); continue; }
-        const q = D().basket, far = Math.hypot(q[0] - hx, q[1] - 90 - hy); await glide(q[0] + rnd() * p.miss, q[1] - 90, (far / p.speed) * 1.5 + 0.12); await wait(0.1); await show("hover"); await wait(0.16);
+        await wait(p.react * 0.6); await show("hover"); await glide(m.x, m.y, (Math.hypot(m.x - hx, m.y - hy) / p.speed) * 1.5 + 0.1); await show("hover", m.x + rnd() * p.miss * 0.5, m.y + rnd() * p.miss * 0.5); await wait(0.12); await show("pinch"); for (let i = 0; i < 12 && !D().held; i++) await wait(0.06); if (!D().held) { await show("hover"); await wait(0.25); continue; }
+        const q = D().basket, far = Math.hypot(q[0] - hx, q[1] - 90 - hy); await glide(q[0] + rnd() * p.miss, q[1] - 90, (far / p.speed) * 1.5 + 0.12); await wait(0.1); await show("hover"); for (let i = 0; i < 12 && D().held; i++) await wait(0.05); await wait(0.1);
       }
     },
     async ball(p) {
@@ -92,7 +92,7 @@ function bots() {
   window.__bots.jodo = async (p) => {
     await show("open", 206, 640); while (on()) {
       const d = D(); if (!d.lv.ready || d.live || d.ended >= 0 || d.lost) { await wait(0.1); continue; } const far = (q) => Math.hypot(q.x - hx, q.y - hy), ready = () => T().pieces.filter((q) => q.mode === "float" && q.age > 0.5).sort((a, b) => far(a) - far(b)); if (!ready().length) { await wait(0.08); continue; }
-      await show("open"); await wait(p.react * 1.3); let q = ready()[0]; if (!q) continue; await glide(clampX(q.x + rnd() * p.miss), q.y + rnd() * p.miss, far(q) / p.speed + 0.12); await wait(p.late); await show("pinch"); await wait(0.3); if (!D().held) { await show("open"); await wait(0.2); continue; }
+      await show("open"); await wait(p.react * 1.3); let q = ready()[0]; if (!q) continue; await glide(clampX(q.x + rnd() * p.miss), q.y + rnd() * p.miss, far(q) / p.speed + 0.12); await wait(p.late); await show("pinch"); for (let i = 0; i < 12 && !D().held; i++) await wait(0.06); if (!D().held) { await show("open"); await wait(0.2); continue; }
       for (let i = 0; i < 7 && D().held; i++) { const a = T().aim; if (!a) break; await glide(clampX(a[0] + rnd() * p.miss * 0.8), a[1] + rnd() * p.miss * 0.8, Math.hypot(a[0] - hx, a[1] - hy) / p.speed + 0.18); await wait(0.22 + p.late); } await show("open"); await wait(0.2);
     }
   };
