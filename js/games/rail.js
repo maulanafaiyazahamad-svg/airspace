@@ -206,7 +206,7 @@ function asked() {
 
 /* ---------- the whole train is full ---------- */
 function finish() { if (pilot || away > 2) { if (!pilot) lv.win(1.4); phase = "leave"; t = 0; run(pos + train.cars.length + 2.2, 2.6, "out"); sfx.whistle(0.4, 0.7); return; } phase = "curl"; t = 0; v = 0; lv.win(RIDE + 1.5); tell("poori", 0.1); sfx.whistle(0.7, 0.8); spot.x = me.x; spot.y = me.y; for (const k of [0, 0.35, 0.7]) later.push([k + 0.2, () => burst(rand(0.2, 0.8) * W, HH * 0.3, 26, 620 * U, PARTY, { life: 1.6, size: 4.2 * U, kind: SHRED, g: 420 * U, drag: 2.2, up: 160 * U })]); }
-const RIDE = 6.4;                                        // so long it runs around the hand before the stars come
+const RIDE = 5;                                          // so long it runs around the hand before the stars come
 /** All the steam at once. */
 function steam() { const p = chimney(); if (p) for (let i = 0; i < 9; i++) puff(p[0], p[1], rand(-60, 60) * U, rand(-190, -60) * U, 8 * U, rand(50, 95) * U, rand(0.8, 1.5), 0.7, 0xffffff, 0xd6dbe2, { up: 60 * U, z: p[3] }); }
 const middle = () => ((pos + 1 + pos - (train.cars.length - 1)) / 2) * STEP;

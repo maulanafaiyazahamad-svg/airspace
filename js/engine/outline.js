@@ -159,6 +159,7 @@ let todo = null, lastAsk = 0;
 /** Call it in every frame after mirror(), with the hand of that picture. */
 export function outline(hand, now, dt) {
   if (sync && !todo) { const q = collect(); if (q && hand.on && q.k > 0) { todo = { q, t: Math.min(0.2, (now - (fit.last || now - 33)) / 1000), part: 0 }; fit.last = now; } }
+  if (!T) { fit.on = false; return fit; }              // the hand can be seen before the numbers about hands have come
   if (!hand.on) { if (fit.on) fresh(); fit.on = false; todo = null; return fit; }
   if (todo) for (let i = age < 0.6 ? 6 : STEPS[quality.level]; i > 0 && todo; i--) { learn(todo.q, todo.t, todo.part); if (++todo.part > 5) todo = null; }
   if (!fit.on) { fresh(); fit.lamp = 0; } fit.on = true; fit.seen = hand.pts; age += dt; const lamp = Math.max(0.42, Math.min(1.1, 0.3 + 1.6 * light.level)); fit.lamp = fit.lamp ? fit.lamp + (lamp - fit.lamp) * Math.min(1, dt * 3) : lamp; const P = hand.pts, D = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), d0 = (a, b) => Math.hypot(T.p[a][0] - T.p[b][0], T.p[a][1] - T.p[b][1]);
