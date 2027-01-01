@@ -211,7 +211,7 @@ function scene(list, tint) {
 function panel(list) { if (heere && M) list.push({ m: M, part: "heera", x: 29, y: 160, z: 0, size: 15 * (1 + 0.35 * Math.max(0, bump - 1)), Q: facing(time * 0.9, 0.55), far: true }); }
 export async function open() {
   alive = true; ready = false; layout(); time = 0; job = null; icons = []; thing = gem = flash = pilot = null; bits = []; later = []; away = 9; dressed = false; shown = frozen = fist = bump = quake = 0; slow = 1; stuck = false; size1 = K0; back = view.facing === "user" ? 0 : 1; Object.assign(hold, { a: 0, shut: 0 }); let kept = 0; try { heere = +localStorage.getItem(KEY) || 0; kept = +localStorage.getItem(LOOK) || 0; } catch {}
-  Object.assign(wear, { look: kept % COLOURS.length, old: kept % COLOURS.length, lamps: 0, power: 0, t: 0, turn: 9, grown: 0 }); openMirror(); openScore(); readySmoke();
+  Object.assign(wear, { look: kept % COLOURS.length, old: kept % COLOURS.length, lamps: 0, power: 0, t: 0, turn: 9, grown: 0 }); openMirror(false, true); openScore(); readySmoke();
   const box = el("div.sets"); button = el("button.round.drop", { label: "Rang", html: "<i></i>", point: true, air: change }, box); paint();
   net = await loadNet(); if (!alive) return; openOutline(net); const [m] = await Promise.all([loadModel("todo"), openGlove(net)]); if (!alive) return dropModel(m); M = m; await lv.open(); ready = alive;
 }

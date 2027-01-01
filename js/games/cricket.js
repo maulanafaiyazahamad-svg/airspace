@@ -12,6 +12,7 @@ import { round, workshop, skins, dropSkins, dropSolids, solids, solidsEnd, solid
 import { burst, moveParts, drawParts, clearParts, SHRED, DUST } from "../engine/parts.js";
 import { picture, sheet } from "../engine/assets.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
+import { camWindow } from "../engine/ui.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
 
@@ -231,11 +232,11 @@ function pictures(o) {
   }), { mip: true });
 }
 export async function open() {
-  alive = true; time = slow = red = pulse = idle = 0; later = []; blink = []; rings = []; wall = null; ball = null; flown = -1; risen = 1; away = 9; seen = 1; pilot = false; job = null; clearParts(); shows = true; phase = "wait"; gap = 1; Object.assign(bat, { have: 0, old: [], a: 1.46 });
+  camWindow(true); alive = true; time = slow = red = pulse = idle = 0; later = []; blink = []; rings = []; wall = null; ball = null; flown = -1; risen = 1; away = 9; seen = 1; pilot = false; job = null; clearParts(); shows = true; phase = "wait"; gap = 1; Object.assign(bat, { have: 0, old: [], a: 1.46 });
   try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadVoice("cricket");
   const o = await load(); if (!o) return; pictures(o); layout(); openScore(); openMine(); const q = wanted() || { x: W * 0.7, y: H * 0.7, a: 1.46, L: 268 * U }; Object.assign(bat, { x: q.x, y: q.y, a: q.a, L: q.L }); A = o; await lv.open();
 }
-export function close() { alive = false; lv.close(); hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four]) drop(r); job = null; dropSkins(A.skins); dropSolids(A.set); dropModel(A.bat.m); closeModels(); closeScore(); A = null; } later = []; blink = []; rings = []; ball = null; }
+export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four]) drop(r); job = null; dropSkins(A.skins); dropSolids(A.set); dropModel(A.bat.m); closeModels(); closeScore(); A = null; } later = []; blink = []; rings = []; ball = null; }
 export function resize() { if (A) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!A, phase, total, lost, over: over.join(""), lv: lv.debug(), pilot, gap: +gap.toFixed(2), ball: ball && { x: Math.round(sx(ball.x, ball.z)), y: Math.round(sy(ball.y, ball.z)), z: +ball.z.toFixed(2), at: [Math.round(sx(ball.xa, MEET)), Math.round(sy(ball.ya, MEET))], hit: ball.hit, left: +((ball.T1 + ball.T2 - ball.t)).toFixed(2) }, bat: [Math.round(bat.x), Math.round(bat.y), +bat.a.toFixed(2), +bat.have.toFixed(2)] });

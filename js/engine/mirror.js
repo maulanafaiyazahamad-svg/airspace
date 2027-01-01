@@ -5,7 +5,9 @@ import { hand, video, view, eachFrame } from "../core.js";
 import { stage, fit, draw, forget, lateCamera, cameraTexture, cameraPicture } from "./gl.js";
 import { ptr, handOf } from "./pointer.js";
 
-const KEEP = 9, N = 21, LONGEST = 0.42;                     // LONGEST: how late the picture may be at most, for a phone whose tracker needs long
+const KEEP = 9, N = 21;
+// how late the picture may be at most, and how many seconds of the way the hand may be guessed ahead. What is worn must sit exactly, what is played with must be quick.
+export const waits = { worn: { longest: 0.42, ahead: 0 }, play: { longest: 0.2, ahead: 0.06 } }; let quick = waits.worn;
 let shots = [], sights = [], off = null, latency = 0.05, delay = 0.09, every = 0.05, lastTake = 0, lastVideo = -1, facing = "";
 /** The hand as it is in the picture that is shown now. */
 export const worn = {
@@ -41,8 +43,8 @@ function sighting(type) {
   const l = Math.max(0, (performance.now() - t) / 1000); latency += (l - latency) * (l > latency ? 0.35 : 0.04);
   sights.push({ t, p: hand.raw.map((q) => [q[0], q[1]]), w: hand.world, side: hand.side }); if (sights.length > 12) sights.shift();
 }
-/** play = true: ptr is the hand of the shown picture as well, see front.js. */
-export function openMirror(play = false) { closeMirror(); stage.camera = true; fit(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; if (play) handOf(pick); }
+/** play = true: ptr is the hand of the shown picture as well, see front.js. fast: a game in which the hand has to be quick, so the picture is less late and the hand in it is guessed a little ahead (tools/khiladi/lag.js). */
+export function openMirror(play = false, fast = play) { closeMirror(); stage.camera = true; fit(); eachFrame.add(take); off = hand.on(sighting); worn.on = false; worn.a = worn.seen = 0; quick = waits[fast ? "play" : "worn"]; if (play) handOf(pick); }
 export function closeMirror() { if (stage.camera) { stage.camera = false; fit(); } handOf(null); eachFrame.delete(take); off?.(); off = null; lateCamera(null); now_ = null; picked = -1; const gl = stage.gl; shots.forEach((s) => gl.deleteTexture(s.t)); shots = []; sights = []; }
 
 const heavy = new Float64Array(16);                        // how much every sighting counts
@@ -73,7 +75,7 @@ function follow(dt) {
 let picked = -1, now_ = null;                              // the frame for which the picture was chosen, and that picture
 function pick(now, dt) {
   if (picked === now) return worn; picked = now; if (now - lastTake > 200 && video.currentTime !== lastVideo) take(now);              // nobody asks for pictures (the scripted hand of the tests)
-  const want = Math.max(0.03, Math.min(LONGEST, latency + every * 0.55)), step = dt * 0.15; delay += Math.max(-step, Math.min(step, want - delay));
+  const want = Math.max(0.03, Math.min(quick.longest, latency + every * 0.55 - quick.ahead)), step = dt * 0.15; delay += Math.max(-step, Math.min(step, want - delay));
   const T = now - delay * 1000; let s = null; for (const q of shots) if (q.at && (q.at <= T || !s)) s = q;
   lateCamera(s); now_ = s; const seen = s && sights.length ? estimate(s.at) : null;
   if (seen) {

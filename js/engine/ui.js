@@ -12,8 +12,12 @@ export function el(what, opt = {}, parent = hud) {
   if (opt.air) { e.dataset.air = "1"; if (tag === "button") e.type = "button"; const f = opt.air; e._point = !!opt.point; e.addEventListener("click", (ev) => { ev.stopPropagation(); tick(2600, 0.12, 0.05); f(ev); }); }
   parent?.append(e); rectT = 0; return e;
 }
+/** A painted world (Cricket, Patang) hides the room. Then the camera's picture goes into a small window, so that everybody sees that it is on and whether the hand is in it. */
+export function camWindow(on) { document.body.classList.toggle("cam-small", on); document.body.classList.remove("cam-seen"); }
+let sawHand = false; const windowSees = (on) => { if (on !== sawHand) { sawHand = on; document.body.classList.toggle("cam-seen", on); } };
 export function layoutChanged() { rectT = 0; }
 export function airTouch(now, dt) {
+  windowSees(ptr.on);
   if (now - rectT > 400) { rectT = now; rects.clear(); hud.querySelectorAll("[data-air]").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.right > 0 && r.left < innerWidth) rects.set(e, r); }); }
   let hit = null;
   if (ptr.on && !ptr.grab) for (const [e, r] of rects) if ((!ui.panel || e.closest(".lv-page")) && ptr.x > r.left - 8 && ptr.x < r.right + 8 && ptr.y > r.top - 8 && ptr.y < r.bottom + 8 && !e.disabled && (!e._point || ptr.sign === "point")) { hit = e; break; }

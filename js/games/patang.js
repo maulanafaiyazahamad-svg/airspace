@@ -13,6 +13,7 @@ import { bytes } from "../engine/assets.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import { demoHand, loadDemo, dropDemo } from "../engine/demo.js";
 import { quality } from "../engine/quality.js";
+import { camWindow } from "../engine/ui.js";
 import * as sfx from "../engine/sfx.js";
 import { buzz } from "../core.js";
 import { openKites, closeKites, kite, drawKites, light, dor, hang, crossing, DESIGNS } from "./kites.js";
@@ -294,12 +295,12 @@ function pictures(o) {
 }
 function scatter() { far = Array.from({ length: [7, 10, 14, 18, 20][quality.level] }, (_, i) => { const d = Math.random(), u = rand(-0.3, 0.3); return { u, v: rand(0.2, 0.68), lean: rand(-0.07, 0.07), f: rand(0.3, 0.7), phase0: rand(0, 6), phase: 0, r: mix(5, 12.5, d * d) * U, haze: mix(0.62, 0.28, d), turn: 0, yaw: 0, pitch: 0.3, flutter: 1, bulge: 1, design: i % 9, dyes: any(DYES) }; }); }
 export async function open() {
-  alive = true; time = slow = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = big = job = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; shows = true; said = caughtAt = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
+  camWindow(true); alive = true; time = slow = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = big = job = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; shows = true; said = caughtAt = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
   try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("patang"); layout(); G.x = G.px = W / 2; G.y = G.py = H * 0.75;
   const first = TIMES[plan(read("patang").at).day], s = await loadTime(first); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openMine(); openKites(); scatter(); A = o; for (const t of TIMES) if (t !== first) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
   await lv.open();
 }
-export function close() { alive = false; lv.close(); hush(); clearParts(); if (A) { drop(A.sheet); dropTime(now_); dropTime(was); now_ = was = null; closeKites(); A = null; } job = big = null; dropDemo(); others = []; falls = []; later = []; K = null; }
+export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); if (A) { drop(A.sheet); dropTime(now_); dropTime(was); now_ = was = null; closeKites(); A = null; } job = big = null; dropDemo(); others = []; falls = []; later = []; K = null; }
 export function resize() { if (A) { layout(); scatter(); lv.resize(); } }
 export { looks as look };
 const looks = { dim: 0 };
