@@ -1,8 +1,10 @@
 // Looks like Playwright to the tools in this folder's parent, but plays the page in Node (page.mjs). Start a tool with it: tools/khiladi/khel node tools/test.js
 const { fork } = require("child_process"), path = require("path"), file = path.join(__dirname, "../../page.mjs");
 const code = (f) => (typeof f === "function" ? { src: f.toString(), fn: true } : { src: String(f), fn: false });
+// PHONE=weak|mid|strong: how fast the screen is, how often and how late the hand is seen, how much its points tremble (px) and how often it is lost
+const PHONES = { weak: { fps: 24, every: 105, late: 130, shake: 3.2, miss: 0.05 }, mid: { fps: 45, every: 50, late: 75, shake: 2, miss: 0.025 }, strong: { fps: 60, every: 33, late: 45, shake: 1.2, miss: 0.012 } };
 class Page {
-  constructor(opt) { this.opt = opt; this.seen = {}; this.n = 0; this.wait = new Map(); this.inits = []; this.mouse = { move: async () => {}, down: async () => {}, up: async () => {}, click: async () => {} }; this.keyboard = { press: async () => {} }; this.store = {};
+  constructor(opt) { this.opt = { phone: PHONES[process.env.PHONE], ...opt }; this.seen = {}; this.n = 0; this.wait = new Map(); this.inits = []; this.mouse = { move: async () => {}, down: async () => {}, up: async () => {}, click: async () => {} }; this.keyboard = { press: async () => {} }; this.store = {};
     this.clock = { install: async () => {}, pauseAt: async () => { await this.ask("wait", 100); }, runFor: (ms) => this.ask("wait", ms), resume: async () => {} }; }
   async start() { this.child = fork(file, [], { serialization: "advanced", stdio: ["ignore", process.env.LOUD ? "inherit" : "ignore", process.env.LOUD ? "inherit" : "ignore", "ipc"], execArgv: ["--no-warnings", "--max-old-space-size=3000"] }); const up = new Promise((k) => { this.up = k; });
     this.child.on("message", (m) => { if (m.event === "up") return this.up(); if (m.event) { const l = this.seen[m.event] || []; if (m.event === "pageerror") { const e = new Error(m.message); e.stack = m.stack; l.forEach((f) => f(e)); } else if (m.event === "console") l.forEach((f) => f({ type: () => m.kind, text: () => m.text })); else l.forEach((f) => f(m)); return; } const w = this.wait.get(m.id); this.wait.delete(m.id); if (!w) return; if (m.error !== undefined) { const e = new Error(m.error); if (m.stack) e.stack = m.stack; w[1](e); } else w[0](m.ok); });

@@ -22,10 +22,21 @@ async function open(url) {
   put({ FontFace: class { constructor(n, d) { this.family = n; this.d = d; } async load() { try { scr.GlobalFonts.register(Buffer.from(this.d), this.family); } catch {} return this; } } }); d.fonts = { add() {}, ready: Promise.resolve(), load: async () => [] }; Object.defineProperty(d, "hidden", { value: false, configurable: true });
   // <img>: loaded when somebody draws it or waits for it
   const I = w.HTMLImageElement.prototype; Object.defineProperty(I, "src", { configurable: true, get() { return this._src || ""; }, set(v) { this._src = v ? new URL(v, page.base).href : ""; this._img = null; if (!v) return; clock.pending++; (async () => { try { const b = v.startsWith("data:") ? Buffer.from(v.split(",")[1], "base64") : blobs.has(v) ? Buffer.from(await blobs.get(v).arrayBuffer()) : fs.readFileSync(file(this._src)); this._img = await scr.loadImage(b); this.dispatchEvent(new w.Event("load")); } catch { this.dispatchEvent(new w.Event("error")); } finally { clock.pending--; } })(); } }); for (const [k, q] of [["naturalWidth", "width"], ["naturalHeight", "height"], ["width", "width"], ["height", "height"]]) Object.defineProperty(I, k, { configurable: true, get() { return this._img?.[q] || 0; }, set() {} }); Object.defineProperty(I, "complete", { get() { return !this._src || !!this._img; } }); I.decode = async function () { while (this._src && !this._img) await new Promise((k) => setTimeout(k, 5)); }; put({ Image: w.Image });
+  put({ WebGL2RenderingContext: Object.assign(function () {}, { prototype: Object.defineProperty({}, "drawArrays", { set() { scr.gpu.blind = true; } }) }) });
   for (const c of inits) run(c); d.body.classList.add("styled");
-  clock.before = () => { if (stuck) { stuck--; } }; await import(path.join(ROOT, "js/main.js")); await drain(); void zlib;
+  clock.before = () => { if (stuck) { stuck--; } }; await import(path.join(ROOT, "js/main.js")); await drain(); void zlib; if (opt.phone) like(opt.phone);
 }
 let stuck = 0;
+/** The hand as a real phone sees it: now and then, a moment late, trembling, sometimes not at all, and through the same path as the tracker's answers. */
+function like(ph) {
+  clock.step = 1000 / ph.fps; const hand = G.__hand, bell = () => Math.random() + Math.random() + Math.random() - 1.5; let now = null, drift = Array.from({ length: 42 }, () => 0), blind = 0; G.__phone = ph; G.__seen = { all: 0, lost: 0 };
+  const own = hand.inject.bind(hand); hand.inject = (p) => { now = p && { ...p, pts: p.pts.map((q) => [...q]) }; }; void own; let at = null;
+  setInterval(() => { if (!G.__demo) return; const p = now, t = performance.now(); G.__seen.all++; const v = G.document.getElementById("cam"), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
+    const c = p && p.pts[9], fast = p && at && Math.hypot(c[0] - at[0], c[1] - at[1]) / (ph.every / 1000); at = p ? [...c] : null; const off = p && (c[0] < -40 || c[0] > W + 40 || p.pts.filter((q) => q[1] > H).length > 12 || p.pts.filter((q) => q[1] < 0).length > 12);
+    if (blind > 0) blind--; else if (Math.random() < ph.miss * (p?.sign === "fist" ? 2 : 1) * (fast > 1500 ? 3 : 1)) blind = Math.random() < 0.3 ? 2 : 1; const none = !p || off || blind > 0; if (none) G.__seen.lost++;
+    drift = drift.map((d) => d * 0.5 + bell() * ph.shake); const s = Math.max(W / vw, H / vh), face = G.document.querySelector("#cam").classList.contains("mirror"), lm = none ? null : p.pts.map(([x, y], i) => ({ x: ((face ? W - x : x) + drift[i * 2] - (W - vw * s) / 2) / (vw * s), y: (y + drift[i * 2 + 1] - (H - vh * s) / 2) / (vh * s), z: 0 }));
+    setTimeout(() => hand.update(lm ? { landmarks: [lm] } : {}, t), ph.late * (0.8 + Math.random() * 0.4)); }, ph.every);
+}
 const run = (src, arg, has) => vm.runInThisContext(has === undefined ? src : `(${src})`, { importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
 /** Time goes on until the promise is there. */
 async function through(p, limit = 120000) { let done = false, r, e; Promise.resolve(p).then((v) => { r = v; done = true; }, (x) => { e = x; done = true; }); await drain(); const end = clock.now + limit; while (!done && clock.now < end) await frame(); if (e) throw e; if (!done) throw new Error("it never ended"); return r; }
