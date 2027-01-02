@@ -240,6 +240,13 @@ function toScreen(lm) {
 
 /* ---------- the hand ---------- */
 const TIPS = [8, 12, 16, 20], MCPS = [5, 9, 13, 17];
+/** A pointing hand seen from its edge: the tracker sees one finger and takes it for the little one, or for several lying on top of each other, while the first finger is folded. Nobody holds a hand like that. So the one that is seen is the
+ *  first finger: its four points change places with those of the finger that reaches furthest. S: places on the screen, w: in space. Says whether it did. */
+function alone(S, w) {
+  const k = dist(S[0], S[9]) || 1, far = (i) => dist(S[0], S[i]) / k; if (far(8) > 1.12 || w && dist3([w[0].x, w[0].y, w[0].z], [w[8].x, w[8].y, w[8].z]) > 1.15 * dist3([w[0].x, w[0].y, w[0].z], [w[5].x, w[5].y, w[5].z])) return false;
+  let tip = 20; for (const i of [12, 16]) if (far(i) > far(tip)) tip = i; if (far(tip) < 1.65) return false; for (const i of [12, 16, 20]) if (far(i) > 1.45 && dist(S[i], S[tip]) > 0.32 * k) return false;
+  for (let j = 0; j < 4; j++) { const a = 5 + j, b = tip - 3 + j; [S[a], S[b]] = [S[b], S[a]]; if (w) [w[a], w[b]] = [w[b], w[a]]; } return true;
+}
 const SIGNS = [["open", [1, 1, 1, 1]], ["fist", [0, 0, 0, 0]], ["point", [1, 0, 0, 0]], ["v", [1, 1, 0, 0]], ["rock", [1, 0, 0, 1]], ["three", [1, 1, 1, 0]]];
 export const hand = window.__hand = {
   present: false, seen: 0, detT: 0, side: "", raw: Array.from({ length: 21 }, () => [0, 0]), world: null,      // raw: as seen, not smoothed; world: the same points in space (metres), if the tracker gave them
@@ -260,8 +267,9 @@ export const hand = window.__hand = {
     if (res.side) this.side = res.side;
     const first = !this.present;
     if (first) this.fx.forEach((p) => { p[0].x = null; p[1].x = null; });
+    const S = lms.map(toScreen), wl = res.worldLandmarks && res.worldLandmarks[0], one = alone(S, wl);
     for (let i = 0; i < 21; i++) {
-      const [x, y] = toScreen(lms[i]);
+      const [x, y] = S[i];
       const p = this.pts[i], f = this.fx[i]; this.raw[i][0] = x; this.raw[i][1] = y;
       p[0] = f[0].f(x, t); p[1] = f[1].f(y, t);
       this.vel[i][0] = f[0].dx; this.vel[i][1] = f[1].dx;
@@ -270,7 +278,6 @@ export const hand = window.__hand = {
     const P = this.pts;
     this.palm = dist(P[0], P[9]) || 1;
     // Shape is read in 3D (metres), so a fist or open hand reads the same from any angle.
-    const wl = res.worldLandmarks && res.worldLandmarks[0];
     const G = wl ? wl.map((q) => [q.x, q.y, q.z]) : P.map((q) => [q[0], q[1], 0]); this.world = wl ? G : null;
     const palm3 = dist3(G[0], G[9]) || 1;
     let sum = 0;
@@ -285,7 +292,10 @@ export const hand = window.__hand = {
     const ex = this.ratio.map((r) => Math.max(0, Math.min(1, (r - 1.18) / 0.55)));
     let best = "other", bs = 1.6;
     for (const [name, tpl] of SIGNS) { let sc = 0; for (let k = 0; k < 4; k++) sc += Math.abs(ex[k] - tpl[k]); if (sc < bs) { bs = sc; best = name; } }
-    if (best === this._signCand) this._signN++; else { this._signCand = best; this._signN = 1; }
+    // Seen from its edge, the last finger of a pointing hand seems to be stretched. When both lie in the same place, or the first one reaches much further, it points.
+    if (best === "rock" && (dist(P[8], P[20]) < 0.6 * this.palm || dist(P[0], P[8]) > 1.14 * dist(P[0], P[20]))) best = "point";
+    else if (best === "v" && dist(P[8], P[12]) < 0.17 * this.palm) best = "point";          // two fingers in the same place are one
+    if (one) best = "point"; if (best === this._signCand) this._signN++; else { this._signCand = best; this._signN = 1; }
     if (this._signN >= 2) this.sign = best;
     const tr = dist3(G[4], G[5]) / palm3;
     if (this.thumbOut && tr < 0.42) this.thumbOut = false; else if (!this.thumbOut && tr > 0.58) this.thumbOut = true;

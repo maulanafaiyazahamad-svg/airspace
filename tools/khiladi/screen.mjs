@@ -17,7 +17,7 @@ export async function bitmap(src, ...a) {
 const pixels = (s, premul) => { const c = s instanceof Bitmap ? s.sk : drawable(s); if (c.getContext) return premul ? new Uint8Array(c.data()) : new Uint8Array(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.buffer.slice(0)); const k = createCanvas(c.width, c.height); k.getContext("2d").drawImage(c, 0, 0); return premul ? new Uint8Array(k.data()) : new Uint8Array(k.getContext("2d").getImageData(0, 0, k.width, k.height).data.buffer.slice(0)); };
 
 /* ---------- WebGL ---------- */
-function webgl(el, attrs, kind) {
+export function webgl(el, attrs, kind) {
   const b = box(el), gl = createGL(Math.max(1, b.w), Math.max(1, b.h), { ...attrs, antialias: !!attrs?.antialias, preserveDrawingBuffer: true }, { contextType: kind }), size = gl.getExtension("STACKGL_resize_drawingbuffer"); b.size = () => size.resize(Math.max(1, b.w), Math.max(1, b.h));
   const P = Object.create(Object.getPrototypeOf(gl)); let premul = false; const wrap = (name, f) => { const o = gl[name].bind(gl); gl[name] = (...a) => f(o, ...a); };
   wrap("pixelStorei", (o, k, v) => { if (k === gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) { premul = !!v; return; } o(k, v); });

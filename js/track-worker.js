@@ -16,12 +16,14 @@ function swap(zip, name, data) {
 }
 // A hand that is far away, as with the phone standing on a table, is too small for the tracker: it looks at the whole picture in 192 by 192 points. So when no hand was seen for a few pictures, every second look goes to a
 // part of the picture, as large as the whole: the middle, lower left, lower right. Where a hand is found that way, it goes on looking there, because the tracker follows a hand inside the picture it knows. near: [x, y, size], null: the whole picture.
-const PART = 0.58, PARTS = [[0.21, 0.24], [0, 0.36], [0.42, 0.36]], keepIn = (v) => Math.max(0, Math.min(1 - PART, v)); let near = null, missed = 0, turn = 0;
+const PART = 0.58, SMALL = 0.078, LARGE = 0.22, long = (a) => Math.hypot((a[9].x - a[0].x) * pic.width, (a[9].y - a[0].y) * pic.height) / Math.max(pic.width, pic.height), PARTS = [[0.21, 0.24], [0, 0.36], [0.42, 0.36]], keepIn = (v) => Math.max(0, Math.min(1 - PART, v)); let near = null, missed = 0, turn = 0;
 function found(a) {
-  missed = 0; if (!near) return; let x = 0, y = 0; for (const i of [0, 5, 9, 17]) { x += a[i].x / 4; y += a[i].y / 4; } const size = Math.hypot(a[9].x - a[0].x, a[9].y - a[0].y), [nx, ny] = near;
+  missed = 0; if (!near) { closer(a); return; } let x = 0, y = 0; for (const i of [0, 5, 9, 17]) { x += a[i].x / 4; y += a[i].y / 4; } const size = long(a), [nx, ny] = near;
   for (const p of a) { p.x = nx + p.x * PART; p.y = ny + p.y * PART; p.z *= PART; }
-  if (size > 0.36) near = null; else if (x < 0.17 || x > 0.83 || y < 0.17 || y > 0.83) near = [keepIn(nx + (x - 0.5) * PART), keepIn(ny + (y - 0.5) * PART)];        // it has come close, or it is about to leave this part
+  if (size > LARGE) near = null; else if (x < 0.17 || x > 0.83 || y < 0.17 || y > 0.83) near = [keepIn(nx + (x - 0.5) * PART), keepIn(ny + (y - 0.5) * PART)];        // it has come close, or it is about to leave this part
 }
+// A hand that is seen, but small: from now on only the part around it is looked at, so that the tracker gets its fingers almost twice as large. Otherwise it takes one finger for another.
+function closer(a) { if (long(a) > SMALL) return; let x = 0, y = 0; for (const i of [0, 5, 9, 17]) { x += a[i].x / 4; y += a[i].y / 4; } near = [keepIn(x - PART / 2), keepIn(y - PART / 2)]; }
 function lost() { if (++missed < 3) return; turn++; near = turn & 1 ? PARTS[(turn >> 1) % 3] : null; }
 const look = (frame, t) => tracker.detectForVideo(frame, (last = Math.max(last + 0.1, t)));
 onmessage = async ({ data: m }) => {
