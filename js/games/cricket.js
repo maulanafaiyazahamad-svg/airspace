@@ -34,7 +34,7 @@ function plan(n) {
   return { balls, big, k: big ? 0 : clamp(mix(0, 0.66, Math.min(1, (n - 1) / 28)) + (fast ? 0.1 : 0), 0, 1), marks: q.map((f) => Math.round(f * most * (fast ? 0.76 - 0.005 * Math.min(40, n) : 1))) };
 }
 const lv = levels("cricket", { name: "Cricket", begin: setUp });
-function setUp(n) { job = plan(n); total = shown = lost = 0; over = []; call = null; later = []; ball = null; pilot = false; flown = -1; risen = 0; red = 0; idle = 0; rest(0.35); lv.earn(job.marks); }
+function setUp(n) { job = plan(n); total = shown = lost = 0; over = []; call = null; later = []; ball = null; pilot = false; flown = -1; risen = 0; red = 0; idle = 0; run = 0; rest(0.35); lv.earn(job.marks); }
 /** The runs arrive on the board and in the bar. */
 function give() { const d = total - shown; shown = total; if (d > 0) { pulse = 1; sfx.ding(d); lv.add(d); } }
 const level = () => clamp((job.k - 0.07 * lv.fails + 0.012 * over.length) * (1 - 0.45 * lv.late), 0, 1);
@@ -43,11 +43,14 @@ const level = () => clamp((job.k - 0.07 * lv.fails + 0.012 * over.length) * (1 -
 const size = (b) => Math.max(BALL * (b.fat || 1) * per(b.z), (b.hit != null ? 5 : 3.6) * U);
 
 /* ---------- the ball comes ---------- */
+// run: fours and sixes right after one another. After two of them the next ball burns, and its runs count twice
+let run = 0; const FLAME = [0xfff0a0, 0xffb02a, 0xff5a14];
 function bowl(show = false) {
   const big = !show && job.big, k = show ? 0 : level(), v = mix(8.4, 15, k) * rand(0.94, 1.06) * (big ? 0.86 : 1), deep = k > 0.35 && Math.random() < 0.2, zb = show ? 5.4 : deep ? rand(3.3, 3.8) : rand(4.7, 6.6), v2 = v * 0.92, T1 = (FROM - zb) / v, T2 = (zb - MEET) / v2;
   const straight = !show && Math.random() < 0.3 + 0.26 * k, xa = show ? -0.06 : straight ? rand(-0.09, 0.09) : (Math.random() < 0.5 ? -1 : 1) * rand(0.17, 0.3), ya = show || big ? 0.62 : deep ? rand(0.16, 0.3) : straight ? rand(0.3, 0.5) : rand(0.4, 0.78);
   const x0 = -0.72, turn = k > 0.2 && Math.random() < 0.6 ? rand(-0.34, 0.34) * k : 0, xb = mix(x0, xa, T1 / (T1 + T2)) - turn, y0 = 1.2;
   ball = { t: 0, x: x0, y: y0, z: FROM, x0, y0, xb, zb, xa, ya, v, v2, T1, T2, u1: (BALL - y0) / T1 + (FALL * T1) / 2, u2: (ya - BALL) / T2 + (FALL * T2) / 2, k: mix(0.42, 0.86, k) * (1 - 0.4 * lv.late), bounced: false, hit: null, passed: false, R: turned(), w: [rand(5, 9), rand(-2, 2), rand(-2, 2)], path: [], a: 1, fat: big ? 1.75 : 1 };
+  if (!show && run > 1) { ball.fire = true; run = 0; sfx.swish(1); later.push([0.1, "", () => sfx.swish(0.6)]); burst(sx(x0, FROM), sy(y0, FROM), 26, 240 * U, FLAME, { life: 0.6, size: 2.6 * U }); }
   phase = "come"; sfx.thup(); burst(sx(x0, FROM), sy(y0, FROM), 5, 120 * U, [0xffffff, 0xffc890], { life: 0.3, size: 1.6 * U });
 }
 function comes(b, dt) {
@@ -61,7 +64,7 @@ function comes(b, dt) {
   if (b.z < 0.75) { ball = null; if (phase === "come") rest(0.7); }
 }
 function rest(s) { phase = "rest"; gap = s; }
-function missed() { over.push(0); phase = "gone"; gap = 1.1; }
+function missed() { run = 0; over.push(0); phase = "gone"; gap = 1.1; }
 
 /* ---------- the bat hits it ---------- */
 function strike(b, f, vx, vy, px, py) {
@@ -71,7 +74,7 @@ function strike(b, f, vx, vy, px, py) {
   Object.assign(b, { hit: n, vz, vy: u, vx: vz * side, rub, age: 0, w: [-14 - 10 * p, rand(-6, 6), rand(-6, 6)], path: [] }); phase = "gone"; gap = big ? 2.5 : n ? 1.7 : 1.1; slow = big ? 0.07 : 0;
   sfx.bat(); if (big) sfx.swish(0.9); buzz(big ? 45 : 18); rings.push({ x: px, y: py, r: (big ? 74 : 44) * U, t: 0 });
   burst(px, py, big ? 22 : 8, (big ? 760 : 320) * U, [0xffffff, 0xffe9b0, 0xffc04a], { life: 0.4, size: 2.6 * U, g: 500 * U, dir: Math.atan2(vy, vx), spread: big ? 3 : 6.28 });
-  if (pilot) return; give(); over.push(n); total += n; if (n) { call = { n, t: 0 }; const mark = total >= 100 && total - n < 100 ? "c_100" : total >= 50 && total - n < 50 ? "c_50" : null; later.push([big ? 0.28 : 0.2, "c" + n]); if (mark) later.push([1.75, mark]); else if (big && Math.random() < 0.22) later.push([1.7, "c_vah"]); }
+  if (pilot) return; give(); over.push(n); const all = b.fire ? n * 2 : n; run = b.fire ? 0 : n > 3 ? run + 1 : 0; total += all; if (n) { call = { n, t: 0, twice: b.fire }; const mark = total >= 100 && total - all < 100 ? "c_100" : total >= 50 && total - all < 50 ? "c_50" : null; later.push([big ? 0.28 : 0.2, "c" + n]); if (mark) later.push([1.75, mark]); else if (big && Math.random() < 0.22) later.push([1.7, "c_vah"]); }
   if (n && shows) { shows = false; try { localStorage.setItem(KNOWS, "1"); } catch {} }
 }
 function flies(b, dt) {
@@ -90,7 +93,7 @@ function land(b, k) {
 /* ---------- out ---------- */
 const post = [-1, 0, 1].map((i) => ({ i, x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0 })), bail = [-0.5, 0.5].map((i) => ({ i, x: 0, y: 0, a: 0, vx: 0, vy: 0, w: 0 })); let flown = -1, risen = 1;
 function bowled(b) {
-  lost++; over.push("W"); phase = "gone"; gap = lost > 2 ? 1.5 : 2.4; flown = 0; red = 1; sfx.wicket(); buzz(120); const s = clamp(b.x / 0.1, -1, 1), px = sx(b.x, LINE), py = sy(b.y, LINE);
+  lost++; run = 0; over.push("W"); phase = "gone"; gap = lost > 2 ? 1.5 : 2.4; flown = 0; red = 1; sfx.wicket(); buzz(120); const s = clamp(b.x / 0.1, -1, 1), px = sx(b.x, LINE), py = sy(b.y, LINE);
   for (const q of post) { const near = 1 - Math.min(1, Math.abs(q.i - s) * 0.6); Object.assign(q, { x: 0, y: 0, a: 0, vx: (q.i * 150 + (q.i - s) * 120 + rand(-50, 50)) * U, vy: -(260 + 420 * near) * U, w: (q.i - s * 0.4) * rand(2.5, 4.5) + rand(-1, 1) }); }
   for (const q of bail) Object.assign(q, { x: 0, y: 0, a: 0, vx: (q.i * 420 + rand(-120, 120)) * U, vy: -rand(720, 980) * U, w: rand(-14, 14) }); ball = null;
   burst(px, py, 20, 620 * U, [0xffffff, 0xff6a4a, 0xffc04a], { life: 0.5, size: 2.8 * U, g: 700 * U }); burst(px, py, 9, 330 * U, [0xe3b878, 0xc99a5a], { life: 0.9, size: 3.4 * U, kind: SHRED, g: 1100 * U, up: 120 * U }); later.push([0.22, "c_out"]);
@@ -154,7 +157,7 @@ function play(dt) {
 export function frame(t, dt) {
   const d = Math.min(dt, 0.05); real = lv.paused ? 0 : d; time += real; begin(t); if (!A || !job) { end(); return; }
   slow = Math.max(0, slow - real); play(real * (slow > 0 ? 0.12 : 1)); moveParts(real);
-  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const id = later[i][1]; later.splice(i, 1); say(id); }
+  for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const [, id, f] = later[i]; later.splice(i, 1); if (f) f(); else say(id); }
   red = Math.max(0, red - real * 1.1); lights.length = 0; lights.push([W / 2, H * 0.1, H * 0.6, 0xdfeaff, 0.4]); if (red) lights.push([W / 2, H * 0.85, H * 0.5, 0xff2a1a, 0.9 * red]); room(0.44, lights);
   ground(); if (lv.up === 1) board(); const b = ball; if (b && b.z >= LINE) ballAt(b); if (b && b.hit == null && !b.passed) aim(b); wicket(); if (b && b.z < LINE) ballAt(b);
   theBat(t); sparks(); drawParts(); shout(); if (lv.up < 1) board(); lv.frame(d); end();
@@ -169,9 +172,13 @@ function ground() {
   shade(sx(-0.72, z), sy(0, z), mw * k * 0.7, 4 * U, 0.5); draw(A.pics.machine, sx(-0.72, z), sy(mh / 2, z), mw * k, mh * k); if (ready > 0) glow(sx(-0.72, z), sy(1.2, z), 22 * U, 0xffb14a, ready);
 }
 function ballAt(b) {
-  const p = b.path, n = p.length; if (n > 2) for (let i = 1; i < n; i++) { const a = p[i - 1], c = p[i], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1, k = i / (n - 1), ka = (i - 1) / (n - 1), w0 = a[2] * 0.85 * ka, w1 = c[2] * 0.85 * k, ux = -dy / l, uy = dx / l; if (l > 0.3) quad(pic.white, a[0] + ux * w0, a[1] + uy * w0, c[0] + ux * w1, c[1] + uy * w1, a[0] - ux * w0, a[1] - uy * w0, c[0] - ux * w1, c[1] - uy * w1, (b.hit != null ? 0.42 : 0.1) * k * k * b.a, b.hit === 6 ? 0xffd98a : b.hit === 4 ? 0x9fe2ff : 0xffffff, 1); }
-  const x = sx(b.x, b.z), y = sy(b.y, b.z), r = size(b), h = Math.max(0, b.y - BALL); if (b.z < ROPE) shade(sx(b.x, b.z), sy(0, b.z), r * (1.25 + h * 0.25), r * 0.36, (0.62 / (1 + h * 0.9)) * b.a); if (b.z > 7) glow(x, y, r * 2.6, 0xffffff, 0.35 * b.a);
-  solids(A.set); solid(A.thing, 0, x, y, r, b.R, [0.4, 0.22, 1], b.a); solidsEnd();
+  const p = b.path, n = p.length; if (n > 2) for (let i = 1; i < n; i++) { const a = p[i - 1], c = p[i], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1, k = i / (n - 1), ka = (i - 1) / (n - 1), w0 = a[2] * 0.85 * ka, w1 = c[2] * 0.85 * k, ux = -dy / l, uy = dx / l; if (l > 0.3) quad(pic.white, a[0] + ux * w0, a[1] + uy * w0, c[0] + ux * w1, c[1] + uy * w1, a[0] - ux * w0, a[1] - uy * w0, c[0] - ux * w1, c[1] - uy * w1, (b.fire ? 0.6 : b.hit != null ? 0.42 : 0.1) * k * k * b.a, b.fire ? 0xff8a2a : b.hit === 6 ? 0xffd98a : b.hit === 4 ? 0x9fe2ff : 0xffffff, 1); }
+  const x = sx(b.x, b.z), y = sy(b.y, b.z), r = size(b), h = Math.max(0, b.y - BALL); if (b.z < ROPE) shade(sx(b.x, b.z), sy(0, b.z), r * (1.25 + h * 0.25), r * 0.36, (0.62 / (1 + h * 0.9)) * b.a); if (b.fire) {
+    // flames: on the bright ground light alone can't be seen, so they are drawn in their own colour first
+    const q = p[Math.max(0, n - 5)] || [x, y], dx = q[0] - x, dy = q[1] - y - r * 1.6, l = Math.hypot(dx, dy) || 1, far = r * 3 + Math.min(l, r * 2.6); for (let i = 7; i >= 0; i--) { const k = i / 7, w = Math.sin(time * 23 + i * 1.7) * r * 0.34 * k, g = r * mix(5, 1.7, k) * (1 + 0.12 * Math.sin(time * 37 + i * 2.3)); draw(pic.dot, x + (dx / l) * far * k - (dy / l) * w, y + (dy / l) * far * k + (dx / l) * w, g, g, 0, (1 - 0.45 * k) * b.a, i > 4 ? 0xe02a08 : i > 2 ? 0xff5a10 : 0xff8a1c); }
+    glow(x, y, r * 2.6, 0xffb02a, 0.7 * b.a); if (real) burst(x + (dx / l) * r + rand(-0.5, 0.5) * r, y + (dy / l) * r, 2, (50 + r * 2) * U, FLAME, { life: 0.45, size: Math.max(1.6, r * 0.14), g: -300 * U, dir: -1.57, spread: 1.8 });
+  } else if (b.z > 7) glow(x, y, r * 2.6, 0xffffff, 0.35 * b.a);
+  solids(A.set); solid(A.thing, 0, x, y, r, b.R, [0.4, 0.22, 1], b.a, null, b.fire ? 0xff9a4a : 0xffffff); solidsEnd(); if (b.fire) glow(x, y, r * 1.7, 0xff9a3a, 0.5 * b.a);
 }
 /** A ring closes on the place where the ball will be, at the moment it can be hit. */
 function aim(b) {
@@ -213,7 +220,7 @@ function board() {
 }
 /** The runs of this ball, big, then they fly up to the board. */
 function shout() {
-  if (call) { const c = call; c.t += real; const big = c.n > 3, a0 = big ? 0.16 : 0.05, t = c.t - a0, stay = big ? 1.05 : 0.7, fly = ease((t - stay) / 0.26), s = (c.n === 6 ? 250 : c.n === 4 ? 215 : 130) * U, k = t < 0 ? 0 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), x = mix(W / 2, W / 2 - 34 * U, fly), y = mix(H * 0.43, 0.15 * H, fly); if (t > 0) { if (big) { const r = c.n === 6 ? A.six : A.four, z = s * 1.02 * k * mix(1, 0.34, fly); glow(x, y, s * 0.95 * k * (1 - fly), c.n === 6 ? 0xffa01c : 0x2a8bff, 0.6 * (1 - fly)); draw(r, x, y, (z * r.w) / r.h, z, Math.sin(t * 9) * 0.05 * Math.exp(-t * 3), 1 - fly * 0.4); } else number(c.n, x, y, s * k * mix(1, 0.5, fly), 1 - fly * 0.4); } if (fly >= 1) { call = null; give(); } }
+  if (call) { const c = call; c.t += real; const big = c.n > 3, a0 = big ? 0.16 : 0.05, t = c.t - a0, stay = big ? 1.05 : 0.7, fly = ease((t - stay) / 0.26), s = (c.n === 6 ? 250 : c.n === 4 ? 215 : 130) * U, k = t < 0 ? 0 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), x = mix(W / 2, W / 2 - 34 * U, fly), y = mix(H * 0.43, 0.15 * H, fly); if (t > 0) { if (big) { const r = c.n === 6 ? A.six : A.four, z = s * 1.02 * k * mix(1, 0.34, fly); glow(x, y, s * 0.95 * k * (1 - fly), c.n === 6 ? 0xffa01c : 0x2a8bff, 0.6 * (1 - fly)); draw(r, x, y, (z * r.w) / r.h, z, Math.sin(t * 9) * 0.05 * Math.exp(-t * 3), 1 - fly * 0.4); } else number(c.n, x, y, s * k * mix(1, 0.5, fly), 1 - fly * 0.4); if (c.twice && t > 0.22) { const q = t - 0.22, j = 1 - Math.exp(-q * 12) * Math.cos(q * 17); number("×2", mix(W / 2 + s * 0.42, x, fly), mix(H * 0.43 + s * 0.36, y, fly), 92 * U * j * (1 - 0.6 * fly), 1 - fly, -0.1, 0xff6a2a); } } if (fly >= 1) { call = null; give(); } }
 }
 
 /* ---------- screen ---------- */
@@ -239,7 +246,7 @@ export async function open() {
 export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); if (A) { for (const r of [A.ground, A.pics.all, A.ring, A.disc, A.board, A.six, A.four]) drop(r); job = null; dropSkins(A.skins); dropSolids(A.set); dropModel(A.bat.m); closeModels(); closeScore(); A = null; } later = []; blink = []; rings = []; ball = null; }
 export function resize() { if (A) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
-export const debug = () => ({ ready: !!A, phase, total, lost, over: over.join(""), lv: lv.debug(), pilot, gap: +gap.toFixed(2), ball: ball && { x: Math.round(sx(ball.x, ball.z)), y: Math.round(sy(ball.y, ball.z)), z: +ball.z.toFixed(2), at: [Math.round(sx(ball.xa, MEET)), Math.round(sy(ball.ya, MEET))], hit: ball.hit, left: +((ball.T1 + ball.T2 - ball.t)).toFixed(2) }, bat: [Math.round(bat.x), Math.round(bat.y), +bat.a.toFixed(2), +bat.have.toFixed(2)] });
+export const debug = () => ({ ready: !!A, phase, fire: !!ball?.fire, total, lost, over: over.join(""), lv: lv.debug(), pilot, gap: +gap.toFixed(2), ball: ball && { x: Math.round(sx(ball.x, ball.z)), y: Math.round(sy(ball.y, ball.z)), z: +ball.z.toFixed(2), at: [Math.round(sx(ball.xa, MEET)), Math.round(sy(ball.ya, MEET))], hit: ball.hit, left: +((ball.T1 + ball.T2 - ball.t)).toFixed(2) }, bat: [Math.round(bat.x), Math.round(bat.y), +bat.a.toFixed(2), +bat.have.toFixed(2)] });
 export const test = {
   bowl(o = {}) { shows = false; pilot = false; ball = null; bowl(); if (ball) { if (o.x != null) { const b = ball; b.xa = o.x; b.xb = mix(b.x0, b.xa, b.T1 / (b.T1 + b.T2)); } if (o.y != null) { ball.ya = o.y; ball.u2 = (o.y - BALL) / ball.T2 + (FALL * ball.T2) / 2; } } return ball; },
   lv, plan, score(n, w = 0) { total = shown = n; lost = w; }, strike(vx, vy, f = 0.74) { if (!ball) bowl(); const b = ball; b.z = 2.5; b.y = 0.55; b.x = 0; strike(b, f, vx * U, vy * U, sx(b.x, b.z), sy(b.y, b.z)); return b.hit; }, out() { if (!ball) bowl(); ball.z = LINE; ball.x = 0.02; ball.y = 0.4; ball.passed = true; bowled(ball); }, hold(s) { gap = s; }, get bat() { return bat; },
