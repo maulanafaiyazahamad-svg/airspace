@@ -70,7 +70,7 @@ function players(dt) {
 }
 /** Where the finger is and what it does there. Everything it needs is one fingertip, whatever the rest of the hand does. */
 function fingers(dt) {
-  const on = pilot ? fake.a > 0.9 : lag.on && !ui.busy, x = pilot ? fake.x : lag.pts[8][0], y = pilot ? fake.y0 : lag.pts[8][1], paints = phase === "paint" || (phase === "free" && mode === "paint");
+  const on = pilot ? fake.a > 0.9 : lag.on && !ui.busy, x = pilot ? fake.x : lag.tip[0], y = pilot ? fake.y0 : lag.tip[1], paints = phase === "paint" || (phase === "free" && mode === "paint");
   const before = clay.n; if (!on || (phase !== "shape" && phase !== "paint" && phase !== "free")) { hold = brush = null; wait = 0; } else if (paints) { hold = null; painting(onPot(x, y), dt); } else { brush = null; shaping(onWheel(x, y), dt); }
   idle = hold && clay.n > before ? 0 : brush ? 0 : idle + dt;
 }
@@ -184,7 +184,7 @@ function things() {
 const SLOT = 0.80, clock = () => (phase === "won" ? SHOW[pot.end] + t : t), LIDROW = (d) => [{ a: 0.30, b: 0.55, c: d[2][1], kind: 0 }];
 /** The line of the target: dashes that run upwards where there is still work, gold where it is right. */
 function line() {
-  if (!clay.T || phase !== "shape" || !track[0].length) return; const a = ease(t / 0.35), y = hold ? hold.y : lag.on && !pilot ? onWheel(lag.pts[8][0], lag.pts[8][1]).y / clay.h : 0.5, run = (time * 26 * U) % (17 * U);
+  if (!clay.T || phase !== "shape" || !track[0].length) return; const a = ease(t / 0.35), y = hold ? hold.y : lag.on && !pilot ? onWheel(lag.tip[0], lag.tip[1]).y / clay.h : 0.5, run = (time * 26 * U) % (17 * U);
   for (const s of [0, 1]) {
     const L = track[s]; let far = 0; for (let i = 0; i < N - 1; i++) {
       const p = L[i], q = L[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (clay.done[i] && clay.done[i + 1]) { cord(p[0], p[1], q[0], q[1], 3.6 * U, a, GOLDEN, 0); if (i % 2 === 0) glow(p[0], p[1], 13 * U, 0xffb52e, 0.20 * a); far += l; continue; }
@@ -201,7 +201,7 @@ function helper(dt) {
 }
 function picture(now, dt, real) {
   tableTop(now); models([], now, { among: turnedThings(things()) }); if (fire && fire[1] > 0.02) { const [x, y] = onScreen(base, 0, clay.h * clamp(fire[0], 0.1, 0.9), 0); glow(x, y, 190 * U, 0xff7a1e, 0.34 * fire[1] * (0.9 + 0.1 * Math.sin(time * 21))); } line(); drawSmoke(true); if (phase === "won" || (phase === "show" && t > 0.25)) { const [x, y] = onScreen(base, 0, clay.h * 0.6, 0); glow(x, y, 230 * U, 0xffe2a8, 0.10); }
-  if (lag.on && !pilot) { cutHand(); if (brush) { const [x, y] = lag.pts[8]; draw(pics.dot, x, y, 26 * U, 26 * U, 0, 0.75, brush.c, 0); } } if (fake.a > 0.02) demoPoint(fake.x, fake.y0, (pilot ? 0.96 : 0.82) * fake.a); drawParts(); lv.frame(real);
+  if (lag.on && !pilot) { cutHand(); if (brush) { const [x, y] = lag.tip; draw(pics.dot, x, y, 26 * U, 26 * U, 0, 0.75, brush.c, 0); } } if (fake.a > 0.02) demoPoint(fake.x, fake.y0, (pilot ? 0.96 : 0.82) * fake.a); drawParts(); lv.frame(real);
   under(() => { room(0.30, [[X, H * 0.40, 250 * U, 0xffe4c0, 0.42 + (fire ? 0.5 * fire[1] : 0)], [lag.on ? lag.cx : W * 0.7, lag.on ? lag.cy : H * 0.6, 200 * U, 0xfff0da, 0.55]]); if (pic) draw(pic, W / 2, H / 2, W, H); }); end();
 }
 export function frame(now, real) {
@@ -230,6 +230,6 @@ export async function open() { try { shownHow = localStorage.getItem("shahzad.kn
 }
 export function resize() { layout(); lv.resize(); }
 export function close() { alive = ready = false; lv.close(); pic = null; closeMirror(); closeOutline(); quiet(); closeLathe(); dropKept(table); table.is = ""; closeModels(); Object.values(icons).forEach(drop); icons = {}; shelf = []; pot = clay = job = null; bands = []; box = null; closeScore(); dropDemo(); clearParts(); clearSmoke(); dropSmoke(); }
-export const debug = () => ({ ready, phase, t: +t.toFixed(2), which, id: pot?.id || "", n: clay?.n ?? 0, h: +(clay?.h || 0).toFixed(3), hold: !!hold, brush: brush ? bands.indexOf(brush) : -1, bands: bands.map((b) => +b.done.toFixed(2)), pilot, free, mode, tool, blind: !!job?.blind, still: !!lv.hold, at: lag.on ? [Math.round(lag.pts[8][0]), Math.round(lag.pts[8][1])] : null, shelf: shelf.length, help: +fake.a.toFixed(2), end: pot?.end || "", wet: +wet.toFixed(2), late: late(), lv: lv.debug() });
+export const debug = () => ({ ready, phase, t: +t.toFixed(2), which, id: pot?.id || "", n: clay?.n ?? 0, h: +(clay?.h || 0).toFixed(3), hold: !!hold, brush: brush ? bands.indexOf(brush) : -1, bands: bands.map((b) => +b.done.toFixed(2)), pilot, free, mode, tool, blind: !!job?.blind, still: !!lv.hold, at: lag.on ? [Math.round(lag.tip[0]), Math.round(lag.tip[1])] : null, shelf: shelf.length, help: +fake.a.toFixed(2), end: pot?.end || "", wet: +wet.toFixed(2), late: late(), lv: lv.debug() });
 /** For the tests: where the line lies at a height from 0 to 1, where a row is painted, and so on. */
 export const test = { lv, plan, line: (y, s = 1) => onScreen(base, s * at(clay.T || clay.r, y), y * clay.h, 0).slice(0, 2).map(Math.round), wall: (y, s = 1) => onScreen(base, s * at(clay.r, y), y * clay.h, 0).slice(0, 2).map(Math.round), row: (i) => { const b = bands[i]; return b && onScreen(base, 0.05, b.y, at(clay.r, b.y / clay.h)).slice(0, 2).map(Math.round); }, open: (y) => open_(clay, y), rows: () => bands, clay: () => clay, shape: () => { clay.r.set(clay.T); shaped(); }, paint: () => { bands.forEach((b) => { b.done = 1; }); phase = "dry"; t = 0; }, make(id, dye = 0, dress = 0, rows = 4) { coins = []; flowers = []; fill = 0; lid = 9; pot = { ...POTS[id], id, r: curve(POTS[id].r), dye, dress, rows }; clay = lump(pot); clay.r.set(clay.T); clay.done.fill(1); clay.n = N; bands = dressed(pot.r, pot.h, dress, dye, rows).map((b) => ({ ...b, done: 1, from: 0 })); trace(); }, phase(p, at_ = 0) { phase = p; t = at_; }, finish: () => { fire = [2, 0, 0]; finished(); }, burn: () => burns(), change, IDS, still(f) { alive = !f; }, shelf: () => shelf };

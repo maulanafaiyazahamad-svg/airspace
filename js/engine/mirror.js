@@ -3,7 +3,7 @@
 // stage shows the one for which the place of the hand is known. Everything comes a little late, but nothing slips.
 import { hand, video, view, eachFrame } from "../core.js";
 import { stage, fit, draw, forget, lateCamera, cameraTexture, cameraPicture } from "./gl.js";
-import { ptr, handOf } from "./pointer.js";
+import { ptr, handOf, tipOf } from "./pointer.js";
 
 const KEEP = 9, N = 21;
 // how late the picture may be at most, and how many seconds of the way the hand may be guessed ahead. What is worn must sit exactly, what is played with must be quick.
@@ -66,11 +66,11 @@ function estimate(t, pts = worn.pts) {
   return sights[near];
 }
 /** The hand of the shown picture, to play with: like ptr, but it lies exactly on the hand that is seen, and it is very steady. For games that have time (it is as late as the picture). */
-export const lag = { on: false, pts: worn.pts, gx: 0, gy: 0, vx: 0, vy: 0, cx: 0, cy: 0, cvx: 0, cvy: 0, size: 100, grab: false, down: false, up: false, every: 0.05, exact: true };
+export const lag = { on: false, pts: worn.pts, tip: [0, 0], gx: 0, gy: 0, vx: 0, vy: 0, cx: 0, cy: 0, cvx: 0, cvy: 0, size: 100, grab: false, down: false, up: false, every: 0.05, exact: true };
 function follow(dt) {
   lag.down = lag.up = false; const was = lag.on; lag.on = worn.on; if (!worn.on && ptr.on && ptr.grab && was) { lag.on = true; lag.vx = lag.vy = lag.cvx = lag.cvy = 0; return; } if (!worn.on) { lag.up = lag.grab; lag.grab = false; return; } const P = worn.pts, f = ptr._f || 0, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4, px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, x = px + (kx - px) * f, y = py + (ky - py) * f, k = was ? Math.min(1, dt * 14) : 0;
   if (was && dt > 0) { lag.vx += ((x - lag.gx) / dt - lag.vx) * k; lag.vy += ((y - lag.gy) / dt - lag.vy) * k; } else lag.vx = lag.vy = 0; lag.gx = x; lag.gy = y; lag.cx = (P[0][0] + kx * 4) / 5; lag.cy = (P[0][1] + ky * 4) / 5; lag.cvx = worn.vx; lag.cvy = worn.vy; lag.every = ptr.every;
-  const size = Math.hypot(P[9][0] - P[0][0], P[9][1] - P[0][1]) || 1; lag.size = was ? lag.size + (size - lag.size) * Math.min(1, dt * 10) : size; const g = ptr.on && ptr.grab; if (g !== lag.grab) { lag.grab = g; lag[g ? "down" : "up"] = true; }
+  const size = Math.hypot(P[9][0] - P[0][0], P[9][1] - P[0][1]) || 1; lag.size = was ? lag.size + (size - lag.size) * Math.min(1, dt * 10) : size; tipOf(P, lag.size, lag.tip); const g = ptr.on && ptr.grab; if (g !== lag.grab) { lag.grab = g; lag[g ? "down" : "up"] = true; }
 }
 let picked = -1, now_ = null, keeper = null;               // the frame for which the picture was chosen, and that picture
 /** edge.js may need one more moment before a new picture is shown: f(the one that is due, all of them, the one that is shown) says which one it is to be. */

@@ -179,8 +179,8 @@ function shows(dt) {
 /* ---------- one frame ---------- */
 export function frame(now, real) {
   begin(now); pic = mirror(now, real, true); if (!alive || !ready) { under(() => { room(0.3, []); behind(); }); end(); return; } const dt = lv.paused ? 0 : Math.min(real, 0.05); outline(worn, now, real); layout(); time += dt; t += dt; if (phase === "deal" && lv.up <= 0) t = 0; players(dt); shows(dt); peeks(dt);
-  if (phase === "deal") deals(); else if (phase === "mine") { if (!pilot) { const P = lag.pts[8], g = lag.on && lag.down && !ptr.fist; touches(lag.on && !(ptr.fist && lag.grab), g ? lag.gx : P[0], g ? lag.gy : P[1], g, dt); } } else if (phase === "robot") robots(dt); else if (phase === "look") looks(); else if (phase === "swap" && t > SWAP + 0.1) next(0); else if (phase === "last" && !joins.length && t > 0.4 && (duo || pilot)) finish(); else if (phase === "end" && result && t > 4.6) deal();
-  if (phase === "robot" && lag.on) touches(true, lag.pts[8][0], lag.pts[8][1], false, dt, false); else if (phase === "look" && robot()) robots(dt);
+  if (phase === "deal") deals(); else if (phase === "mine") { if (!pilot) { const P = lag.tip, g = lag.on && lag.down && !ptr.fist; touches(lag.on && !(ptr.fist && lag.grab), g ? lag.gx : P[0], g ? lag.gy : P[1], g, dt); } } else if (phase === "robot") robots(dt); else if (phase === "look") looks(); else if (phase === "swap" && t > SWAP + 0.1) next(0); else if (phase === "last" && !joins.length && t > 0.4 && (duo || pilot)) finish(); else if (phase === "end" && result && t > 4.6) deal();
+  if (phase === "robot" && lag.on) touches(true, lag.tip[0], lag.tip[1], false, dt, false); else if (phase === "look" && robot()) robots(dt);
   reaches(dt); moves(dt); joinsMove(dt); moveParts(dt); for (let i = 0; i < 2; i++) bump[i] = Math.max(0, bump[i] - dt * 2); for (const l of [...later]) if ((l[0] -= dt) <= 0) { later.splice(later.indexOf(l), 1); say(l[1]); }
   picture(now, dt, Math.min(real, 0.05));
 }

@@ -28,7 +28,7 @@ export const ptr = {
 const PALM = [0, 5, 9, 13, 17];
 // The tracker loses a closed hand now and then, above all one seen from behind, and sometimes misreads a single picture. Whoever holds something must not lose it for that:
 // KEEP: so many seconds a held thing stays where it is when the hand is not seen. What counts as letting go is an open hand in two sightings, or one that is surely open.
-const KEEP = 0.9, rest = { id: null, t: 0 }; let gone = 0, back = 0, closed = -1e9, fling = null, shutFor = 0, openFor = 0;
+const TIP = 0.085, KEEP = 0.9, rest = { id: null, t: 0 }; let gone = 0, back = 0, closed = -1e9, fling = null, shutFor = 0, openFor = 0;
 /** Holding without closing the fingers: call it in every frame with the thing that lies under the hand (or null). Says how much of the time is over, 0 to 1; at 1 the hand holds it (grab, down and soft are set). A hand that only passes by takes nothing. */
 export function linger(id, dt, wait = 0.34) {
   if (!ptr.on || ptr.grab || gone || performance.now() - closed < 700) { rest.id = null; rest.t = 0; return 0; } if (id !== rest.id) { rest.t = id && rest.id ? rest.t * 0.5 : 0; rest.id = id; } if (!id) return 0;
@@ -41,6 +41,9 @@ export const marks = () => (ptr.sign === "point" ? [[ptr.x, ptr.y], [ptr.gx, ptr
 export function release() { ptr.soft = ptr.grab = false; ptr.up = true; ptr.fx = ptr.fy = 0; grabN = 0; }
 /** The last places where the tracker saw the fingertip, oldest first: [x, y, time, the sign it looked like]. */
 export const tips = [];
+/** The very end of the first finger, where lines come out and walls are touched. The tracker puts its point into the middle of the last pad, 7 to 14 of 100 too far back (palm = 100, measured with tools/khiladi/asli.mjs). P: the 21 points. */
+export function tipOf(P, size, out) { const [a, b] = [P[7], P[8]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, far = Math.min(l, TIP * size) / l; out[0] = b[0] + dx * far; out[1] = b[1] + dy * far; return out; }
+const end = [0, 0];
 /** Where the tracker last saw point i, without any guessing ahead. */
 export const sighted = (i) => hand.pts[i];
 /** For games that show the camera a moment late and put the player's hand in front of things (front.js): f(now, dt) gives the hand of the picture that is shown, and ptr is that hand, so that what is held sits exactly between
@@ -70,7 +73,7 @@ export function track(now, dt) {
   }
   det = hand.detT; was = true;
   ptr.on = true; ptr.seen = fresh ? 0 : ptr.seen + dt;
-  ptr.x = P[8][0]; ptr.y = P[8][1]; ptr.tipV = Math.hypot(prev[8][0], prev[8][1]);
+  tipOf(P, ptr.size || 0, end); ptr.x = end[0]; ptr.y = end[1]; ptr.tipV = Math.hypot(prev[8][0], prev[8][1]);
   let cx = 0, cy = 0, cvx = 0, cvy = 0; for (const i of PALM) { cx += P[i][0]; cy += P[i][1]; cvx += prev[i][0]; cvy += prev[i][1]; }
   ptr.cx = cx / 5; ptr.cy = cy / 5; ptr.cvx = cvx / 5; ptr.cvy = cvy / 5;
   const dx = P[9][0] - P[0][0], dy = P[9][1] - P[0][1], size = Math.hypot(dx, dy) || 1;
@@ -90,7 +93,7 @@ export function track(now, dt) {
     if (!want && ptr.grab && !fling) fling = [ptr.fx, ptr.fy]; if (want) ptr.wasFist = fist;
   }
   if (moved) { const g = Math.min(0.3, (hand.detT - lastDet) / 1000); if (lastDet && g > 0) ptr.every += (g - ptr.every) * 0.12; lastDet = hand.detT; } ptr.fresh = moved || fresh; ptr.sure = hand._signCand === hand.sign;
-  if (ptr.fresh) { tips.push([hand.pts[8][0], hand.pts[8][1], now, hand._signCand || hand.sign]); if (tips.length > 12) tips.shift(); }
+  if (ptr.fresh) { const [a, b] = tipOf(hand.pts, ptr.size, []); tips.push([a, b, now, hand._signCand || hand.sign]); if (tips.length > 12) tips.shift(); }
   if (ptr.fresh) {
     let sx = 0, sy = 0; for (const i of PALM) { sx += hand.pts[i][0] / 5; sy += hand.pts[i][1] / 5; } const g = palmAt ? (hand.detT - palmAt[2]) / 1000 : 0;
     if (fresh || g <= 0 || g > 0.4) { ptr.slap = lastV = ptr.svx = ptr.svy = 0; } else { ptr.svx = (sx - palmAt[0]) / g; ptr.svy = (sy - palmAt[1]) / g; const v = Math.hypot(ptr.svx, ptr.svy); ptr.slap = Math.min(v, lastV); lastV = v; }

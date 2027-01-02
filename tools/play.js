@@ -83,7 +83,7 @@ function bots() {
     }
   };
   window.__bots.rail = async (p) => {
-    const kid = p.react > 0.5, SIGN = ["fist", "point", "v", "three", "four", "open"]; let was = ""; await show("fist", 206, 760); while (on()) {
+    const kid = p.react > 0.5, SIGN = ["fist", "point", "v", "three", "four", "open"]; let was = ""; const show = (n) => window.__show(n, 206, n === "point" ? 575 : 760); await show("fist"); while (on()) {      // a finger is held by its tip, and the whole hand has to be in the picture
       const d = D(); if (d.phase !== "ask" || d.wait || !d.lv.ready) { if (d.phase !== "ask") was = ""; await wait(0.05); continue; } const id = d.at + "," + d.load[d.at];
       if (id !== was) { was = id; await wait(p.react * (d.count ? 0.8 + 0.35 * d.n : d.big ? 1.4 : d.bot ? 1.6 : 0.9) * (0.8 + Math.random() * 0.4)); if (Math.random() < (kid ? 0.2 : 0.04)) { await show(SIGN[1 + Math.floor(Math.random() * 5)]); await wait(p.react * 1.6); } if (d.big && D().sees) { await show("fist"); await wait(0.25); } }       // reads or counts, now and then shows a wrong number first
       const m = d.big ? Math.max(1, d.need - (kid && d.need > 2 && Math.random() < 0.5 ? 1 : 0)) : d.need; await show(SIGN[m]); for (let i = 0; i < 40 && D().phase === "ask" && D().at === d.at && D().need === d.need; i++) await wait(0.08);

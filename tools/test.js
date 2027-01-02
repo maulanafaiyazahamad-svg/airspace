@@ -36,8 +36,8 @@ const POSES = {
   hover: { pts: put(OPEN, { 4: [-55,-125], 8: [-15,-125] }), sign: "other", ext: [0, 1, 1, 1], open: 1.6, pinch: 0.3 },
   pinch: { pts: put(OPEN, { 4: [-37,-125], 8: [-33,-125] }), sign: "other", ext: [0, 1, 1, 1], open: 1.6, pinch: 1, pinched: true },
 };
-// which part of the hand sits at the given spot: a fingertip, the pinch, or the middle of the palm
-const ANCHOR = { point: [-30, -192], hover: [-35, -125], pinch: [-35, -125] };
+// which part of the hand sits at the given spot: a fingertip (its very end, a little further than the tracker's last point, see tipOf() in pointer.js), the pinch, or the middle of the palm
+const ANCHOR = { point: [-30.6, -200.1], hover: [-35, -125], pinch: [-35, -125] };
 
 function handDriver(POSES, ANCHOR) {
   window.__demo = true; // skips loading the real tracker
