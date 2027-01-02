@@ -288,7 +288,7 @@ function choose(n) {
 export async function open() {
   alive = true; ready = false; W = 0; layout(); time = 0; all = []; flyers = []; rings = []; lamps = []; later = []; meshes = []; sign = bunch = demo = null; phase = ""; won = wrongs = 0; away = 9; clearParts(); name = "abc"; knows = false;
   try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); if (PLAY[s.name]) name = s.name; knows = !!s.knows; if (s.places) { for (const k in PLAY) { const i = s.places[k]; if (i > 0 && read(PLAY[k].id).at === 1) put(PLAY[k].id, i + 1 + Math.floor(i / 4)); } remember(); } } catch {} items = PLAY[name].items;        // who had got as far as M before there were levels goes on there
-  const box = el("div.sets"); buttons = {}; for (const k in PLAY) buttons[k] = el("button.round" + (k === name ? ".on" : ""), { air: () => choose(k), text: PLAY[k].face, label: PLAY[k].face }, box);
+  const box = el("div.sets"); buttons = {}; for (const k in PLAY) buttons[k] = el("button.round" + (k === name ? ".on" : ""), { point: true, air: () => choose(k), text: PLAY[k].face, label: PLAY[k].face }, box);
   const voices = Promise.all(PLAY[name].packs.map(loadVoice)); loadPoint(); for (const s of plan(read(PLAY[name].id).at).signs) want(s.end); await Promise.all([loadGlyphs(), document.fonts.load('700 100px Baloo', "Aअ1")]); if (!alive) return;
   openInk(); openShine(); openHandLight(); pictures(); sheetOpen(); await Promise.race([voices, new Promise((r) => setTimeout(r, 1500))]); if (!alive) return; await lv.open(); ready = alive;
 }

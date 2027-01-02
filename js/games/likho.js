@@ -155,7 +155,7 @@ export async function open(opt) { ptr.keep = true;
   alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); openInk(); openShine(); openFingers(); openHandLight(); doneSet = new Set();
   try { const d = localStorage.getItem("shahzad.likho." + setName); if (d) doneSet = new Set(d.split(",").map(Number)); const g = localStorage.getItem("shahzad.likho.gold." + setName); goldSet = new Set(g ? g.split(",").map(Number) : []); thrown = localStorage.getItem(KNOWS) === "1"; } catch {}
   strip = el("div.strip"); set.items.forEach((it, i) => { const b = el("button.chip", { text: it.g, label: it.g }, strip); b.type = "button"; b.addEventListener("click", () => jump(i)); });
-  nextBtn = el("button.round.next", { air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });
+  nextBtn = el("button.round.next", { point: true, air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });
   loadVoice(set.voice); loadVoice("wah");
   loadDemo();
   await loadGlyphs(); if (!alive) return;

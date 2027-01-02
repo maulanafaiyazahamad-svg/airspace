@@ -162,8 +162,10 @@ function paintLiving() {
     drawMesh(s.m, { ...o, glowing: false, a: 1, t: s.t }); if (B.shines) shine(() => drawMesh(s.m, { ...o, glowing: true, a: B.shines }), 1.3);
   }
 }
+let pointing = 0, pointed = -9, haste = 0;
 function waving(dt) {                                       // an open hand going left and right quickly, three times
-  if (!ptr.on || ptr.grab || ptr.sign === "point") { if (!ptr.on || ptr.grab) wave = null; return; }
+  // A finger that draws quickly looks like an open hand for a moment now and then. Left and right like that, it once wiped the whole picture away. So nobody waves who has pointed just before.
+  if (!ptr.on || ptr.grab) { wave = null; return; } if (ptr.sign === "point") { if ((pointing += dt) > 0.1) { wave = null; pointed = time; } return; } pointing = 0; if (cur || time - pointed < 0.6) { wave = null; return; }
   if (!wave) { wave = { x: ptr.cx, dir: 0, far: ptr.cx, n: 0, t: time }; return; }
   const min = stage.W * 0.17; if (time - wave.t > 0.55) { wave.n = 0; wave.far = ptr.cx; wave.t = time; wave.dir = 0; }
   if (!wave.dir) { if (Math.abs(ptr.cx - wave.far) > min) { wave.dir = Math.sign(ptr.cx - wave.far); wave.far = ptr.cx; wave.t = time; } return; }
@@ -178,7 +180,7 @@ export function frame(now, dt) {
   const points = ptr.on && ptr.sign === "point"; if (!points) { ready = true; rest = 0; since = 0; } else if (ui.busy && !cur) { ready = false; rest = 0; } else if (!ready) { rest = ptr.tipV < 110 * near() ? rest + dt : 0; if (rest > 0.15) { ready = true; since = now - 120; } }
   const draws = points && ready && !held && !melting && (!ui.busy || cur && overT < 0.3); pointT = draws ? pointT + dt : 0; offT = draws ? 0 : offT + dt;
   if (rub) { if (draws && pointT > 0.05) erase(); else { rubAt = null; if (offT > 0.2 && rubbing) { rubbing = false; save(); } } }
-  else if (cur) { if (draws) extend(dt); else if (offT > (ptr.on ? Math.max(0.09, ptr.every * 1.1) : 0.24)) stop(ptr.on); }
+  else if (cur) { if (draws) { extend(dt); haste += (ptr.tipV - haste) * Math.min(1, dt * 8); } else if (offT > (ptr.on ? Math.max(haste > 420 * near() ? 0.21 : 0.09, ptr.every * 1.1) : 0.24)) stop(ptr.on); }          // a quick finger is blurred in the camera's picture: its line waits for it a little longer
   else if (draws && pointT > 0.07) start();
   if (held) carry(dt); else if (ptr.down && !cur && !sym && !ui.busy) pick();
   if (melting) melt(dt); waving(dt); live(dt);
@@ -208,16 +210,17 @@ const I = { undo: '<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.500h9a5 5 0 010 
 const icon = (k) => `<svg viewBox="0 0 24 24">${I[k]}</svg>`, css = (c) => "#" + c.toString(16).padStart(6, "0");
 function buildTray() {
   tray = el("div.tray"); const row = el("div.colours", {}, tray);
-  COLOURS.forEach((c) => { const b = el("button.dot", { air: () => { colour = c; rub = false; if (brush === "rainbow" || BRUSH[brush].stamps) brush = "neon"; paintTray(); }, style: `--c:${css(c)}`, label: "Rang" }, row); b.dataset.c = c; });
+  // only a pointing finger presses them in the air: the open hand that rests after a line has pressed the bin before
+  COLOURS.forEach((c) => { const b = el("button.dot", { point: true, air: () => { colour = c; rub = false; if (brush === "rainbow" || BRUSH[brush].stamps) brush = "neon"; paintTray(); }, style: `--c:${css(c)}`, label: "Rang" }, row); b.dataset.c = c; });
   const side = el("div.side", {}, tray);
-  const b = el("button.round.now", { air: () => { more.hidden = !more.hidden; rub = false; paintTray(); }, label: "Brush", html: "<i></i>" }, side); b.dataset.t = "brush";
-  el("button.round", { air: () => { rub = !rub; more.hidden = true; paintTray(); }, label: "Mitao", html: icon("rub") }, side).dataset.t = "rub";
-  el("button.round", { air: undo, label: "Wapas", html: icon("undo") }, side).dataset.t = "undo";
-  el("button.round", { air: clear, label: "Sab hatao", html: icon("bin") }, side).dataset.t = "bin";
-  el("button.round", { air: () => { dark = (dark + 1) % DARK.length; paintTray(); }, label: "Andhera", html: icon("moon") }, side).dataset.t = "moon";
+  const b = el("button.round.now", { point: true, air: () => { more.hidden = !more.hidden; rub = false; paintTray(); }, label: "Brush", html: "<i></i>" }, side); b.dataset.t = "brush";
+  el("button.round", { point: true, air: () => { rub = !rub; more.hidden = true; paintTray(); }, label: "Mitao", html: icon("rub") }, side).dataset.t = "rub";
+  el("button.round", { point: true, air: undo, label: "Wapas", html: icon("undo") }, side).dataset.t = "undo";
+  el("button.round", { point: true, hold: 1.1, air: clear, label: "Sab hatao", html: icon("bin") }, side).dataset.t = "bin";
+  el("button.round", { point: true, air: () => { dark = (dark + 1) % DARK.length; paintTray(); }, label: "Andhera", html: icon("moon") }, side).dataset.t = "moon";
   more = el("div.brushes", {}, tray); more.hidden = true;
-  for (const k in BRUSH) { const e = el("button.brush", { air: () => { brush = k; rub = false; more.hidden = true; if (BRUSH[k].stamps) want(k); paintTray(); }, label: k, html: `<i></i>` }, more); e.dataset.b = k; link(`ui/brush-${k}.webp`).then((u) => (e.querySelector("i").style.backgroundImage = `url(${u})`)).catch(() => {}); }
-  el("button.brush.size", { air: () => { size = (size + 1) % 3; paintTray(); }, label: "Mota patla", html: "<i></i>" }, more);
+  for (const k in BRUSH) { const e = el("button.brush", { point: true, air: () => { brush = k; rub = false; more.hidden = true; if (BRUSH[k].stamps) want(k); paintTray(); }, label: k, html: `<i></i>` }, more); e.dataset.b = k; link(`ui/brush-${k}.webp`).then((u) => (e.querySelector("i").style.backgroundImage = `url(${u})`)).catch(() => {}); }
+  el("button.brush.size", { point: true, air: () => { size = (size + 1) % 3; paintTray(); }, label: "Mota patla", html: "<i></i>" }, more);
   paintTray();
 }
 function paintTray() {
