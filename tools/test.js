@@ -219,6 +219,10 @@ test("likho: a letter is written, stays, and leaves only when thrown", "abc", as
   const [cx, cy] = (await game(app)).box; await app.show("hover", cx, cy); await app.wait(300); await app.show("pinch", cx, cy); await app.wait(150); await app.glide(cx + 120, cy - 160, 160); await app.show("hover", cx + 130, cy - 170); await app.wait(150); await app.shot("thrown");
   await app.until(() => window.shahzad.game.debug().letter === "B", null, "the next letter did not come");
 });
+test("likho: a letter written neatly turns to gold and is remembered, and a hand shows how to throw it", "abc", async (app) => {
+  await writeLetter(app); await phase(app, "done"); await app.wait(900); await app.shot("gold"); let d = await game(app); check(d.neat < 0.3 && d.gold.includes(0) && /\bgold\b/.test(await app.page.evaluate(() => document.querySelectorAll(".chip")[0].className)), "no gold for a neat letter: " + JSON.stringify([d.neat, d.gold]));
+  await app.show(null); await app.until(() => window.shahzad.game.debug().idle > 5.2, null, "nobody shows how to throw it", 20000); await app.shot("shows"); check((await game(app)).phase === "done", "the letter was thrown by the hand that shows it");
+});
 test("likho: Hindi letters", "swar", async (app) => { await writeLetter(app); await phase(app, "done"); await app.wait(1500); await app.shot("done"); });
 test("likho: numbers bring things to count", "ginti", async (app) => {
   await app.page.evaluate(() => document.querySelectorAll(".chip")[2].click()); await writeLetter(app); await phase(app, "done"); await app.wait(2600); await app.shot("three");
@@ -228,6 +232,10 @@ test("likho: numbers bring things to count", "ginti", async (app) => {
 /* ---------- drawing ---------- */
 const ringAt = (cx, cy, r) => Array.from({ length: 27 }, (_, i) => { const a = -1.4 + (i / 25) * Math.PI * 2, w = r * (1 + 0.07 * Math.sin(i * 1.3)); return [cx + Math.cos(a) * w * 1.06, cy + Math.sin(a) * w]; });
 async function drawLine(app, path, ms = 50) { await app.show("point", ...path[0]); await app.wait(160); for (const p of path.slice(1)) await app.glide(...p, ms); await app.show("open", ...path[path.length - 1]); await app.wait(700); }
+test("drawing: a tidy ring hops, comes back to its place, and hops again when an open hand passes", "drawing", async (app) => {
+  await drawLine(app, ringAt(200, 420, 95)); await app.until(() => window.shahzad.game.debug().alive.includes("circle"), null, "the ring does not come alive", 4000); await app.wait(250); await app.shot("hops"); await app.until(() => !window.shahzad.game.debug().alive.length, null, "it never rests", 6000); const a = (await game(app)).strokes[0].box.join(); await app.wait(1600);
+  await app.show("open", 40, 560); await app.wait(150); await app.glide(210, 430, 500); await app.until(() => window.shahzad.game.debug().alive.length, null, "an open hand does not wake it", 3000); await app.until(() => !window.shahzad.game.debug().alive.length, null, "it never rests", 6000); const d = await game(app); check(d.strokes.length === 1 && d.strokes[0].box.join() === a, "it did not come back to its place");
+});
 test("drawing: a rough ring turns perfect, can be thrown away and brought back", "drawing", async (app) => {
   await drawLine(app, ringAt(200, 420, 95)); await app.shot("ring"); let d = await game(app); check(d.strokes.length === 1, "one line expected, found " + d.strokes.length);
   const [a, b, c, e] = d.strokes[0].box; check(Math.abs(c - a - (e - b)) < 6 && c - a > 165 && c - a < 215, `not a round ring as big as the one drawn: ${c - a} x ${e - b}`);

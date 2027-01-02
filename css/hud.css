@@ -20,6 +20,8 @@ body.cam-small.cam-seen #cam { box-shadow: 0 0 0 3px #3ddc6a, 0 8px 24px rgba(0,
 .strip::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-width: 46px; height: 46px; padding: 4px 11px 0 !important; border-radius: 15px; font: 700 21px/1 "Baloo", var(--font); background: rgba(255,255,255,.12); touch-action: pan-x; }
 .chip.done { background: rgba(70,230,150,.26); color: #a9ffd2 !important; }
+.chip.gold { background: linear-gradient(160deg, #ffe68a, #ffb81f 55%, #e88a00); color: #4a2600 !important; box-shadow: 0 0 12px rgba(255,190,50,.45); }
+.chip.gold.on { background: linear-gradient(160deg, #fff6cf, #ffd24a 55%, #ffb01a); color: #2a1500 !important; box-shadow: 0 0 0 3px #fff; }
 .chip.on { background: #fff; color: #0a0e15 !important; }
 /* which letters: A, अ, 1 */
 .sets { position: absolute; left: max(12px, env(safe-area-inset-left,0px)); top: calc(76px + env(safe-area-inset-top,0px)); display: flex; flex-direction: column; gap: 12px; }

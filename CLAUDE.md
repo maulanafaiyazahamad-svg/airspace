@@ -119,8 +119,10 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Everywhere | fingertip held on a round button, half a second | presses it. Touching the screen works too |
 | Likho (writing) | one finger along the glass letter | fills it with light. Any stroke may come first |
 | | finished letter | lights up, says its word, and a thing pops out. It stays |
-| | pinch or fist on the letter or the thing, let go with a swing | throws it. A thrown letter brings the next one |
+| | (a finger that keeps to the middle of the glass) | the finished letter turns to gold, and its button at the bottom stays golden. `NEAT` in `likho.js`, `tools/khiladi/likho.js` prints how far beside the middle children and grown-ups are |
+| | pinch or fist on the letter or the thing, let go with a swing | throws it. A thrown letter brings the next one. Until somebody has done it once, a hand shows it after 4 seconds |
 | Drawing, Design | one finger | draws. Rough hearts, rings, stars and so on turn perfect, undo brings back the rough one |
+| | (a rough shape has turned perfect) | it comes alive for a moment: a heart beats, a star turns, a ring hops, a flower opens, and is back exactly where it was. Again when an open hand passes over it (`LIFE` in `drawing.js`) |
 | | open hand | stops drawing |
 | | pinch on a line / fist on a drawing | picks up the line / everything it touches. Letting go with a swing throws it away |
 | | open hand left and right three times | clears everything |
@@ -141,7 +143,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
 | | the hand moved sideways (every fifth level) | the mangoes fall by themselves and the basket follows the hand |
-| Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. What the level asks for counts, everything gives juice for the glass, which is drunk when the level is won. A chilli costs 4 seconds, three with one swing and a golden apple give some back. Missed fruit costs nothing. Every fifth level a giant one that takes many cuts, others rain from above |
+| Phal Kaato | a fast swing through fruit, any hand shape | cuts it along the swing. What the level asks for counts, everything gives juice for the glass, which is drunk when the level is won. A chilli costs 4 seconds, three with one swing and a golden apple give some back. Missed fruit costs nothing. Every fifth level a giant one that takes many cuts and shows every one of them, others rain from above. Seven ordered ones right after one another bring a storm: for four seconds fruit flies from both sides, all of it counts, the time waits |
 | Ball Uchhalo | any touch with the hand | sends the ball up and counts aloud. A fast hand sends it higher. Every level has its own ball, or two or three at once. A gold star in the air counts three when a ball hits it. A ball that falls hops up again by itself, the third fall ends the level |
 | Cricket | the hand holds the bat, any hand shape, a swing when the ring closes | hits the ball. Slow is one to three runs, fast is four, fast and not downwards is six. A bat held still blocks. A missed ball on the stumps is out. A level is so many runs from so many balls with three wickets, both stand on the big screen. The ball waits while no hand is seen. The bat and the hand with its batting glove are real 3D things that follow the player's hand |
 | Patang | the hand holds the string, any hand shape | the kite follows it, only higher up. A tug makes it leap. The hand on the screen is the 3D hand, it does with its fingers what the player's own hand does. A level is so many kites within the time |
@@ -149,7 +151,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | any touch on a falling kite | catches it, one more and a little time back. Golden ones give four seconds |
 | | (black kites with eyes, asked for from level 3 on) | have tougher strings, and come and cut the player's string if it rests. The lost kite can be caught, or it costs five seconds |
 | | (every fifth level) | a rain of cut kites, caught with the open hand. Every tenth level a giant black kite on several strings, all of them have to be cut, a lost kite costs a star. The sky is day, evening or night by the level |
-| Patthar Kaagaz | a fist that swings along three times, then a fist, an open hand or a V when the voice says "kainchi" | stone, paper, scissors against a robot's hand. The three things fly out of the hands and fight. A lost round costs the robot a lamp and its hand bursts, three make it fall to pieces, and the level is won. Every level is another robot, faster, with other colours and habits, every fifth one is bigger and takes four or five hits. The player's three lamps are the stars |
+| Patthar Kaagaz | a fist that swings along three times, then a fist, an open hand or a V when the voice says "kainchi" | stone, paper, scissors against a robot's hand. The three things fly out of the hands and fight. A lost round costs the robot a lamp and its hand bursts, three make it fall to pieces, and the level is won. Every level is another robot, faster, with other colours and habits, every fifth one is bigger and takes four or five hits. Two wins running hit twice. The player's three lamps are the stars |
 | | (the robot's fingers twitch between the second and the third beat) | whoever watches closely knows what comes. Later ones sometimes pretend. It chooses before the count and never looks at the player's hand |
 | | a fist that the camera loses / no clear sign | counts as a stone / the robot shakes its finger, and once more |
 | Ginti Rail | as many fingers held up as the number on the wagon says, either side of the hand | a fruit comes out of every finger. Held for half a second, they drop into the wagon and are counted aloud. Too few hang and wait, too many shake their head. The train moves on to the next wagon |
@@ -174,7 +176,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | (every fifth level) | lumps of coal: each glows while it is pressed and leaves a diamond, the clock waits while it is shown. The diamonds are counted for good, and the glove changes its colour |
 | | (every tenth level) | a giant thing that only swings can break, every blow is counted. It can't be taken in the hand |
 | | the button with the dot | next of six colours |
-| Gubbare | a moving hand on a balloon | the right letter bursts, flies into the sign and lights one of the lamps. A wrong one loses its air, whizzes off and costs 3 seconds, but only when it was meant: one that is brushed by is pushed aside. A golden one with a star gives 5 seconds |
+| Gubbare | a moving hand on a balloon | the right letter bursts, flies into the sign and lights one of the lamps. A wrong one loses its air, whizzes off and costs 3 seconds, but only when it was meant: one that is brushed by is pushed aside. A golden one with a star gives 5 seconds. One in all colours (from level 4) turns others into right ones, and all of them go off one after the other |
 | | (levels) | one letter each, every fifth level mixes the last ones, every tenth is a shower of balloons, all of them may burst. After the alphabet whole words, letter by letter, after the numbers sums (2+3, 5-2) |
 | | an open hand that rests | bursts nothing, balloons go around it. A finger held on a balloon bursts it |
 | | the buttons A, अ, 1 | change what is asked. Each has its own row of levels |

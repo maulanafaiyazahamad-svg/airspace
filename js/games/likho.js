@@ -1,13 +1,14 @@
 // Writing in the air. A letter hangs in the room as an empty glass tube. The finger runs along it and it
 // catches light, stroke by stroke, in the order children learn. A finished letter stays exactly where it
 // is until it is thrown away or wiped off; then the next one comes. Nothing here can go wrong or be lost.
+// Whoever keeps close to the middle of the glass gets a letter of gold, and its button at the bottom stays golden.
 import { stage, begin, end, shine, glow, draw, pic, room, flush, fingers, drop, openShine, openFingers } from "../engine/gl.js";
 import { mesh, drawMesh, dropMesh, openInk } from "../engine/ink.js";
 import { ptr, holding, near } from "../engine/pointer.js";
 import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
 import { part, burst, moveParts, drawParts, clearParts, SPARK } from "../engine/parts.js";
 import { picture } from "../engine/assets.js";
-import { demoPoint, loadDemo, dropDemo } from "../engine/demo.js";
+import { demoPoint, demoHand, loadDemo, dropDemo } from "../engine/demo.js";
 import { el, ui, hud, layoutChanged } from "../engine/ui.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
 import * as sfx from "../engine/sfx.js";
@@ -16,12 +17,14 @@ import { SETS } from "./words.js";
 import { COLOURS, loadGlyphs, fitted } from "./glyphs.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-let set = null, setName = "", at = 0, L = null, phase = "", t0 = 0, time = 0, idle = 0, moved = 0, helped = false, things = [], pics = new Map(), strip = null, nextBtn = null, doneSet = new Set(), alive = false, last = { x: 0, y: 0, on: false }, streak = 0;
+let set = null, setName = "", at = 0, L = null, phase = "", t0 = 0, time = 0, idle = 0, moved = 0, helped = false, things = [], pics = new Map(), strip = null, nextBtn = null, doneSet = new Set(), alive = false, last = { x: 0, y: 0, on: false }, streak = 0, goldSet = new Set(), thrown = false;
+const GOLD = [0xffc832, 0xff7a10], NEAT = 0.3, KNOWS = "shahzad.knows.fenk";          // so far beside the middle, as part of what is allowed, a golden letter may be
+const mixed = (a, b, k) => [16, 8, 0].reduce((o, q) => o | (Math.round(((a >> q) & 255) + (((b >> q) & 255) - ((a >> q) & 255)) * k) << q), 0);
 
 /* ---------- building a letter ---------- */
 function build(i) {
   free(); at = (i + set.items.length) % set.items.length; const it = set.items[at], W = stage.W, H = stage.H, cx = W / 2, cy = H * 0.385, f = fitted(it.keys, Math.min(W * 0.72, 460), Math.min(H * 0.40, 470), cx, cy), [c0, c1] = COLOURS[at % COLOURS.length];
-  L = { it, R: f.R, cx, cy, w: f.w, h: f.h, c0, c1, dx: 0, dy: 0, vx: 0, vy: 0, held: false, a: 0, n: 0, flash: 0, strokes: f.strokes.map((s) => line(s.p, s.dot, f.R)) };
+  L = { it, R: f.R, cx, cy, w: f.w, h: f.h, c0, c1, dx: 0, dy: 0, vx: 0, vy: 0, held: false, a: 0, n: 0, flash: 0, off: 0, way: 0, gold: 0, strokes: f.strokes.map((s) => line(s.p, s.dot, f.R)) };
   phase = "in"; t0 = time; idle = 0; moved = 0; things = []; paintStrip(); nextBtn.classList.remove("show");
   want(it); want(set.items[(at + 1) % set.items.length]);
 }
@@ -46,7 +49,7 @@ function trace(dt) {
   }
   last = { x: ptr.x, y: ptr.y, on: true };
   if (s.prog > before + 0.5) {
-    idle = 0; moved += s.prog - before; if (moved > 60) helped = true;
+    { let q = tol; for (let i = 0; i < s.p.length; i++) { const c = s.cum[i]; if (c < before - 20) continue; if (c > s.prog + look) break; q = Math.min(q, Math.hypot(ptr.x - s.p[i][0], ptr.y - s.p[i][1])); } const d = s.prog - before; L.off += (q / tol) * d; L.way += d; } idle = 0; moved += s.prog - before; if (moved > 60) helped = true;
     s.tick += s.prog - before; if (s.tick > 34) { s.tick = 0; sfx.glint(s.prog / s.len); }
     const [x, y] = pointAt(s, s.prog); for (let i = 0; i < 1 + (s.prog - before) * 0.28; i++) part(x, y, rand(-1, 1) * 300, rand(-360, 90), rand(0.25, 0.8), rand(1.5, 3.4), Math.random() < 0.5 ? L.c0 : 0xfff0c0, SPARK, 1100, 1.4);
   } else idle += dt;
@@ -56,8 +59,9 @@ function flip(s) { const p = s.p.slice().reverse(); dropMesh(s.m); Object.assign
 function complete() {
   phase = "done"; t0 = time; L.flash = 1; streak++; sfx.hitBig(); buzz?.(45);
   for (const s of L.strokes) for (let i = 0; i < 16; i++) { const [x, y] = pointAt(s, rand(0, s.len)), a = Math.atan2(y - L.cy, x - L.cx) + rand(-0.5, 0.5), v = rand(200, 780); part(x, y, Math.cos(a) * v, Math.sin(a) * v - 120, rand(0.5, 1.2), rand(1.5, 3.4), Math.random() < 0.6 ? L.c0 : 0xffffff, SPARK, 700, 1.5); }
+  const neat = L.way > 60 && L.off / L.way < NEAT; if (neat) { L.gold = 0.001; goldSet.add(at); sfx.star(1); for (const s of L.strokes) for (let i = 0; i < 14; i++) { const [x, y] = pointAt(s, rand(0, s.len)), a = rand(0, 6.28), v = rand(120, 460); part(x, y, Math.cos(a) * v, Math.sin(a) * v - 90, rand(0.7, 1.5), rand(2, 4.4), Math.random() < 0.7 ? 0xffd24a : 0xfff6d0, SPARK, 320, 1.8); } try { localStorage.setItem("shahzad.likho.gold." + setName, [...goldSet].join(",")); } catch {} }
   doneSet.add(at); try { localStorage.setItem("shahzad.likho." + setName, [...doneSet].join(",")); } catch {}
-  const v = say(L.it.say, 0.35); if (doneSet.size === set.items.length || streak % 5 === 0) setTimeout(() => alive && phase === "done" && say("wah" + (1 + ((Math.random() * 5) | 0))), (v + 0.9) * 1000);
+  const v = say(L.it.say, 0.35); if (neat || doneSet.size === set.items.length || streak % 5 === 0) setTimeout(() => alive && phase === "done" && say("wah" + (1 + ((Math.random() * 5) | 0))), (v + 0.9) * 1000);
   paintStrip(); setTimeout(() => alive && phase === "done" && nextBtn.classList.add("show"), 1300);
 }
 
@@ -89,6 +93,7 @@ export function frame(now, dt) {
   if (L && phase === "in") { L.a = Math.min(1, (time - t0) / 0.45); if (L.a >= 1) { phase = "write"; if (at === 0 || !helped) idle = 1.2; } }
   if (phase === "write") trace(dt); else last.on = false;
   if (phase === "done") {
+    idle = L.held || carried || (ptr.on && Math.hypot(ptr.cvx, ptr.cvy) > 260) ? 0 : idle + dt;
     if (time - t0 > 0.55) bring();
     if (L.held) { if (ptr.grab) { L.dx = ptr.gx - L.gx; L.dy = ptr.gy - L.gy; } else away(ptr.fx, ptr.fy); }
     else if (time - t0 > 0.8 && ptr.on && !ui.busy && !carried) {
@@ -97,7 +102,7 @@ export function frame(now, dt) {
       else if (!ptr.grab && Math.hypot(ptr.cvx, ptr.cvy) > Math.max(900, W * 2.3) && ptr.seen > 0.25 && inside(ptr.cx, ptr.cy, 60)) away(ptr.cvx, ptr.cvy);
     }
   }
-  if (L) moveThings(dt);
+  if (L) moveThings(dt); if (L?.gold > 0 && L.gold < 1) { L.gold = Math.min(1, L.gold + dt / 0.5); const k = L.gold * L.gold * (3 - 2 * L.gold), [a, b] = COLOURS[at % COLOURS.length]; L.c0 = mixed(a, GOLD[0], k); L.c1 = mixed(b, GOLD[1], k); L.flash = Math.max(L.flash, 0.9 * Math.sin(L.gold * Math.PI)); }
   if (phase === "out") { L.vy += 900 * dt; L.dx += L.vx * dt; L.dy += L.vy * dt; L.a = Math.max(0, 1 - (time - t0) / 0.75); if (Math.random() < 0.9) for (let i = 0; i < 3; i++) { const s = L.strokes[(Math.random() * L.strokes.length) | 0], [x, y] = pointAt(s, rand(0, s.len)); part(x + L.dx, y + L.dy, L.vx * 0.3 + rand(-120, 120), L.vy * 0.3 + rand(-160, 60), rand(0.3, 0.8), rand(1.2, 2.8), L.c0, SPARK, 600, 1); } if (L.a <= 0) build(at + 1); }
 
   /* light in the room: the camera picture is darker away from the glowing glass */
@@ -112,7 +117,7 @@ export function frame(now, dt) {
     const lamp = writing ? [ptr.x, ptr.y, hot ? 1 : 0.65] : [0, 0, 0], o = { c0: L.c0, c1: L.c1, x: L.dx, y: L.dy, a: L.a, lamp };
     for (const s of S) drawMesh(s.m, { ...o, lit: off(s) ? 0 : s.lit > s.len - 1 ? 1e9 : s.lit > 1 ? s.lit : -9 });
     shine(() => { for (const s of S) if (s.lit > 1 && !off(s)) drawMesh(s.m, { ...o, lit: s.lit > s.len - 1 ? 1e9 : s.lit, glowing: true, a: L.a * (0.8 + L.flash * 0.9) }); if (hot) glow(ptr.x, ptr.y, 34, L.c0, 1); }, 1.35 + L.flash);
-    if (phase === "write") guide(dt);
+    if (phase === "write") guide(dt); else if (phase === "done" && !thrown) showThrow(dt);
   }
   for (const o of things) if (o.t >= 0) { const k = pop(o.t), a = Math.min(1, o.t * 8); if (!o.loose && !o.held) draw(pic.dot, o.x, o.y + o.h * 0.56, o.w * 1.05 * k, o.h * 0.2, 0, 0.42 * a, 0); draw(o.r, o.x, o.y, o.w * k, o.h * k, o.rot, a); }
   drawParts();
@@ -136,14 +141,19 @@ function guide() {
   if (!s.dot) for (let i = 0; i < 12; i++) { const q = d - i * 9; if (q < start) break; const [x, y] = pointAt(s, q); glow(x, y, L.R * (1 - i / 14), i < 3 ? 0xffffff : L.c0, fade * (1 - i / 12) * 0.8); }
   if (!helped) { const [x, y] = pointAt(s, d); demoPoint(x, y, fade * 0.96); glow(x, y, 16, 0xffffff, fade * 0.8); }
 }
-function away(vx, vy) { L.held = false; phase = "out"; t0 = time; const v = Math.hypot(vx, vy); if (v < 260) { vx = rand(-60, 60); vy = -120; } else { const k = Math.min(1, 2200 / v); vx *= k; vy *= k; } L.vx = vx; L.vy = vy; L.flash = 0.6; sfx.swish(); carried = null; hush(); things.forEach((o) => { o.loose = true; o.held = false; o.vx = vx * 0.4 + rand(-80, 80); o.vy = Math.min(-200, vy * 0.3); o.vr = rand(-4, 4); }); nextBtn.classList.remove("show"); }
+/** Nobody has thrown a letter yet: after a moment a hand comes and shows it. It takes the letter, swings to the side and lets go. The letter gives way a little and swings back: it stays until somebody really throws it. */
+function showThrow(dt) {
+  if (L.held) return; const back = (to) => { const k = Math.min(1, dt * 12); L.dx += (to * 0.9 - L.dx) * k; L.dy += (-to * 0.35 - L.dy) * k; }; if (idle < 4) { back(0); return; } const u = (idle - 4) % 3.6, W = stage.W; if (u > 2.3) { back(0); return; } const e = clamp((u - 0.95) / 0.55, 0, 1), k = e * e, x = L.cx + L.w * 0.16 + k * W * 0.5, y = L.cy + L.h * 0.1 - k * stage.H * 0.16, a = Math.min(1, u / 0.35, (2.3 - u) / 0.35);
+  back(u > 0.95 && u < 1.45 ? k * W * 0.16 : 0); demoHand(x, y, u > 0.7 && u < 1.45, a * 0.96); if (e > 0 && e < 1) for (let i = 0; i < 3; i++) part(x + rand(-14, 14), y + rand(-14, 14), rand(-160, 40), rand(-60, 120), rand(0.25, 0.6), rand(1.4, 3), L.c0, SPARK, 500, 1.4);
+}
+function away(vx, vy) { if (!thrown) { thrown = true; try { localStorage.setItem(KNOWS, "1"); } catch {} } L.held = false; phase = "out"; t0 = time; const v = Math.hypot(vx, vy); if (v < 260) { vx = rand(-60, 60); vy = -120; } else { const k = Math.min(1, 2200 / v); vx *= k; vy *= k; } L.vx = vx; L.vy = vy; L.flash = 0.6; sfx.swish(); carried = null; hush(); things.forEach((o) => { o.loose = true; o.held = false; o.vx = vx * 0.4 + rand(-80, 80); o.vy = Math.min(-200, vy * 0.3); o.vr = rand(-4, 4); }); nextBtn.classList.remove("show"); }
 
 /* ---------- screen ---------- */
 function jump(i) { hush(); carried = null; clearParts(); build(i); }
-function paintStrip() { if (!strip) return; [...strip.children].forEach((c, i) => { c.classList.toggle("on", i === at); c.classList.toggle("done", doneSet.has(i)); }); const c = strip.children[at]; if (c) strip.scrollTo({ left: c.offsetLeft - strip.clientWidth / 2 + c.offsetWidth / 2, behavior: "smooth" }); }
+function paintStrip() { if (!strip) return; [...strip.children].forEach((c, i) => { c.classList.toggle("on", i === at); c.classList.toggle("done", doneSet.has(i)); c.classList.toggle("gold", goldSet.has(i)); }); const c = strip.children[at]; if (c) strip.scrollTo({ left: c.offsetLeft - strip.clientWidth / 2 + c.offsetWidth / 2, behavior: "smooth" }); }
 export async function open(opt) {
   alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); openInk(); openShine(); openFingers(); openHandLight(); doneSet = new Set();
-  try { const d = localStorage.getItem("shahzad.likho." + setName); if (d) doneSet = new Set(d.split(",").map(Number)); } catch {}
+  try { const d = localStorage.getItem("shahzad.likho." + setName); if (d) doneSet = new Set(d.split(",").map(Number)); const g = localStorage.getItem("shahzad.likho.gold." + setName); goldSet = new Set(g ? g.split(",").map(Number) : []); thrown = localStorage.getItem(KNOWS) === "1"; } catch {}
   strip = el("div.strip"); set.items.forEach((it, i) => { const b = el("button.chip", { text: it.g, label: it.g }, strip); b.type = "button"; b.addEventListener("click", () => jump(i)); });
   nextBtn = el("button.round.next", { air: () => (phase === "done" ? away(rand(-1, 1) > 0 ? 900 : -900, -300) : jump(at + 1)), label: "Agla", html: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' });
   loadVoice(set.voice); loadVoice("wah");
@@ -158,4 +168,4 @@ export const look = { dim: 0 };
 /** For the tests. */
 export const finish = () => { for (const s of L.strokes) { s.prog = s.len; s.done = true; } L.n = L.strokes.length; complete(); };
 export const show = (i) => jump(i);
-export const debug = () => ({ phase, at, letter: L?.it.g, stroke: L?.n, strokes: L?.strokes.map((s) => ({ prog: s.prog / s.len, path: s.p.filter((_, i) => i % 6 === 0 || i === s.p.length - 1) })), things: things.map((o) => [o.x, o.y, o.t]), box: L && [L.cx, L.cy, L.w, L.h], done: [...doneSet] });
+export const debug = () => ({ phase, at, letter: L?.it.g, stroke: L?.n, strokes: L?.strokes.map((s) => ({ prog: s.prog / s.len, path: s.p.filter((_, i) => i % 6 === 0 || i === s.p.length - 1) })), things: things.map((o) => [o.x, o.y, o.t]), box: L && [L.cx, L.cy, L.w, L.h], done: [...doneSet], gold: [...goldSet], neat: L && L.way ? +(L.off / L.way).toFixed(3) : null, idle: +idle.toFixed(1) });

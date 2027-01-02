@@ -33,8 +33,10 @@ export function startQuality() {
   try { known = JSON.parse(read(KEY)) || {}; } catch {} const s = read(FIXED); pinned = s !== null; setLevel(pinned ? +s : guess()); rest();       // FIXED is for tests and tools: one level for everything
   lens.long = (navigator.deviceMemory || 4) <= 2 ? 640 : guess() < 2 ? 960 : 1280;          // every picture of the camera has to go to the graphics chip: on a weak phone a smaller one makes more difference than anything we draw
 }
+/** What fits a game that has never been played on this phone: what the others have needed, or a slow phone stutters for some seconds in every new game. */
+function like() { const l = Object.keys(known).filter((k) => !(k[0] === "x" && k.slice(1) in known)).map((k) => known[k]).filter((v) => v >= 0 && v <= TOP).sort((a, b) => a - b); return l.length < 2 ? guess() : Math.min(l[(l.length - 1) >> 1], guess() + 1); }
 /** A game opens. */
-export function enter(id) { game = id; calm = slow = 0; if (!pinned && !quality.fixed) setLevel(known[id] ?? guess()); rest(2500); }
+export function enter(id) { game = id; calm = slow = 0; if (!pinned && !quality.fixed) setLevel(known[id] ?? like()); rest(2500); }
 /** It closes: what did we learn? */
 export function leave() {
   if (!game || pinned || quality.fixed) return; const n = quality.level, up = !slow && calm > 12 && n < TOP && LEVELS[n].scale < (devicePixelRatio || 1) && n + 1 !== known["x" + game];      // at least ten seconds without one slow moment
