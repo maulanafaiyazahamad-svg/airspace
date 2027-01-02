@@ -3,7 +3,7 @@
 // The robot has made its choice before the count begins, it never looks at the player's hand first. But just before the third
 // beat its fingers twitch towards what they are going to show. Who watches them can win every time. Every level is another
 // robot: faster, with a smaller twitch, later on it sometimes pretends, and some have a habit that can be found out.
-// Every fifth one is big and takes more hits. The stars are the player's own lamps that are left.
+// Every fifth one is big and takes more hits. Who wins twice running hits twice as hard. The stars are the player's own lamps that are left.
 import { stage, begin, end, room, glow } from "../engine/gl.js";
 import { models, loadModel, dropModel, closeModels, facing, about, after, rotate, seen } from "../engine/model.js";
 import { levels } from "../engine/levels.js";
@@ -24,7 +24,7 @@ const ROBOTS = [[0.7, 0.34, 0.46, 0], [0.64, 0.3, 0.43, 0], [0.59, 0.27, 0.4, 0]
 // what they like to play: anything, one after the other, one of them most of the time, everything twice
 const HABIT = [null, () => (last.length ? (last[0] + 1) % 3 : 0), () => (Math.random() < 0.55 ? lv.n % 3 : (Math.random() * 3) | 0), () => (last.length % 2 ? last[0] : ((last[0] ?? 0) + 1 + ((Math.random() * 2) | 0)) % 3)];
 /** The same number is always the same robot. lives: how many hits it takes. */
-function plan(n) { const big = n % 5 === 0, q = 8 * (1 - Math.exp((1 - n) / 13)); return { big, lives: n === 1 ? 2 : big ? (n % 10 ? 4 : 5) : 3, q, habit: n < 3 ? 0 : [0, 1, 2, 0, 3][n % 5] }; }
+function plan(n) { const big = n % 5 === 0, q = 8 * (1 - Math.exp((1 - n) / 13)); return { big, lives: n === 1 ? 2 : big ? (n % 10 ? 4 : 5) : n < 6 ? 3 : 4, q, habit: n < 3 ? 0 : [0, 1, 2, 0, 3][n % 5] }; }
 const PAINTS = [[0xe5262c, 0x24272e], [0xffbd12, 0x17181c], [0xf1f4f8, 0x1664ff], [0x16a656, 0xf4ead2], [0x17191f, 0xe0aa35], [0xff6a13, 0xf4f6fa], [0x2b63f0, 0xffd21c], [0xc4ccd6, 0xe5262c], [0x7b2fd6, 0xc8f03c], [0xf4f6fa, 0x17191f]];
 const LIFE = [0x2a2d33, 0xff3b30, 0xffb21c, 0x3dff8a, 0x2f74ff, 0xc23dff], OFF = 0x2a2d33, HOT = [0xffffff, 0xffe28a, 0xffb13a], ROCK = { seat: 0xa39a8c }, PAGE = { white: 0xf7f5ee, paint: 0x9db8e0, tail: 0xe06a6a }, STEEL = 0xe4e9f0;
 // what the hand that shows the game plays: its sign, the robot's sign
@@ -32,7 +32,7 @@ const SHOW = [[PAPER, STONE], [SCISSORS, PAPER], [STONE, SCISSORS]];
 
 let H = null, C = null, alive = false, W = 0, HH = 0, U = 1, SZ = 200, time = 0, slow = 0;
 let phase = "wait", t = 0, u = 0, beat = 0, spoken = 0, choice = 0, last = [], fake = 0, seenAs = [], mine = 0, fight = null, things = [], later = [], flash = [];
-let job = null, robot = { n: 0, lives: 3 }, lives = 3, shows = true, pilot = false, round = 0, here = 0, away = 9, called = 0, told = [0, 0, 0], ties = 0, smokeT = 0, sparkT = 0, next = null, shake = 0;
+let job = null, robot = { n: 0, lives: 3 }, lives = 3, shows = true, pilot = false, round = 0, here = 0, away = 9, called = 0, told = [0, 0, 0], ties = 0, row = 0, smokeT = 0, sparkT = 0, next = null, shake = 0;
 const me = { x: 0, y: 0, a: 0 }, ghost = { a: 0, x: 0, y: 0, pose: "fist" };
 // how the robot's arm moves: springs that swing a little too far, like heavy metal does
 const spring = (k, z = 0.62) => ({ x: 0, v: 0, to: 0, k, z }), B = { x: spring(60), y: spring(70, 0.6), yaw: spring(50), tip: spring(90, 0.5), lean: spring(80, 0.5), bend: spring(160, 0.5), side: spring(150, 0.55), roll: spring(40, 0.9) };
@@ -41,7 +41,7 @@ const lv = levels("patthar", { name: "Patthar Kaagaz", begin: setUp, quiet: true
 /** Its speed and its twitch, between two of the robots above. Who loses again and again gets an easier one. */
 const level = () => { const q = clamp(job.q - 0.8 * lv.fails, 0, ROBOTS.length - 1), i = Math.min(ROBOTS.length - 2, q | 0), a = ROBOTS[i], b = ROBOTS[i + 1]; return a.map((v, j) => mix(v, b[j], q - i)); };
 function setUp(n) {
-  job = plan(n); robot = { n: n - 1, lives: Math.max(2, job.lives - (lv.fails > 1 ? 1 : 0)) }; job.lives = robot.lives; lives = 3; pilot = false; later = []; things = []; fight = null; hush(); lv.keep(); lv.fill(0); layout(); enter(); tell(n > 1 ? "new" : "hello", 1.5);
+  job = plan(n); robot = { n: n - 1, lives: Math.max(2, job.lives - (lv.fails > 1 ? 1 : 0)) }; job.lives = robot.lives; lives = 3; row = 0; pilot = false; later = []; things = []; fight = null; hush(); lv.keep(); lv.fill(0); layout(); enter(); tell(n > 1 ? "new" : "hello", 1.5);
 }
 const restY = () => HH * 0.128, tell = (id, delay = 0) => later.push([delay, id]);
 
@@ -162,13 +162,13 @@ const FINGERS = ["f1", "f2", "f3", "thumb"], HAND = [...FINGERS, "palm", "back"]
 function hurt(x, y) {
   slow = 0.13; sparks(x, y, 54, 900); buzz(90); B.y.v -= 1500 * U; B.tip.v += 5; B.lean.v += rand(-1, 1) * 3; B.side.v += rand(-1, 1) * 6; H.pose("open", 300); t = 0;
   if (pilot) { sfx.smash(0.8); H.burst([x, y], 520, 0.42, FINGERS); phase = "mend"; round++; return; }
-  robot.lives--; lv.fill((job.lives - robot.lives) / job.lives); lamps(); sfx.lampOut(); sfx.smash(robot.lives ? 1 : 1.15); if (robot.lives >= 2) { H.burst([x, y], 560, 0.42, FINGERS); if (robot.lives === 2) H.shed([x, y], 420, "shellL"); phase = "mend"; if (!told.some((n) => n === 1)) tell(any(["shab", "waah"]), 0.5); }
+  row++; const twice = row > 1 && lv.n > 1 && robot.lives > 1; robot.lives -= twice ? 2 : 1; if (row > 1) lv.combo(x, clamp(y, HH * 0.3, HH * 0.6), row); if (twice) { slow = 0.2; shake = 0.6; sparks(x, y, 40, 1200, [0xffffff, 0xffd24a, 0xff9a1c]); sfx.hitBig(); flash.push({ x, y, t: 0, r: 260 * U, rgb: 0xffc24a }); } lv.fill((job.lives - robot.lives) / job.lives); lamps(); sfx.lampOut(); sfx.smash(robot.lives ? 1 : 1.15); if (robot.lives >= 2) { H.burst([x, y], 560, 0.42, twice ? HAND : FINGERS); if (robot.lives === 2) H.shed([x, y], 420, "shellL"); phase = "mend"; if (!told.some((n) => n === 1)) tell(any(["shab", "waah"]), 0.5); }
   else if (robot.lives === 1) { H.burst([x, y], 640, 0.55, HAND); H.shed([x, y], 460, "shellR"); phase = "mend"; smoke(x, y, 8); if (Math.random() < 0.6) tell(any(["shab", "waah"]), 0.45); }
   else { const c = middle(); H.burst(c, 760, 0, HAND); H.shed(c, 560, "shellR", "shellL"); smoke(x, y, 18); phase = "dead"; flash.push({ x, y, t: 0, r: 330 * U, rgb: 0xffd9a0 }); tell(any(["jeet1", "jeet2"]), 0.55); lv.win(1.9, lives); }
 }
 function smoke(x, y, n) { for (let i = 0; i < n; i++) puff(x + rand(-30, 30) * U, y + rand(-40, 30) * U, rand(-120, 120) * U, rand(-140, 20) * U, rand(12, 22) * U, rand(40, 80) * U, rand(0.8, 1.5), 0.5, 0x6b6e75, 0x9a9da3, { up: 60 * U }); }
 /** The player loses a life: one of the lamps goes out. */
-function ouch(x, y) { t = 0; sparks(x, y, 30, 560, [0xffffff, 0xff9a7a, 0xff4a30]); sfx.lampOut(); sfx.thud(0.9); buzz([60, 40, 60]); shake = 1; if (pilot) { phase = "mend"; round++; return; } lives--; lv.slip(); phase = "joy"; if (lives > 0) { if (Math.random() < 0.55) tell("are", 0.25); } else tell("haar", 0.45); }
+function ouch(x, y) { t = 0; sparks(x, y, 30, 560, [0xffffff, 0xff9a7a, 0xff4a30]); sfx.lampOut(); sfx.thud(0.9); buzz([60, 40, 60]); shake = 1; if (pilot) { phase = "mend"; round++; return; } lives--; row = 0; lv.slip(); phase = "joy"; if (lives > 0) { if (Math.random() < 0.55) tell("are", 0.25); } else tell("haar", 0.45); }
 /** Its little dance after a point: the fist goes up twice. */
 function joys(dt) { t += dt; const n = lives > 0 ? 2 : 3; if (t < 0.12) H.pose(lives > 0 ? "fist" : "up", 420); const k = clamp((t - 0.1) / (0.24 * n), 0, 1), l = Math.abs(Math.sin(k * PI * n)); if (((k * n) | 0) !== beat && k > 0 && k < 1) { beat = (k * n) | 0; sfx.servo(0.5, 1.3, 0.1); } if (lives <= 0) { B.lean.to = -1.42; B.side.to = -0.1; B.yaw.to = 0.3; B.x.to = W * 0.29; B.y.to = HH * 0.13; } if (t > (lives > 0 ? 0.62 : 1.7)) { beat = 0; if (lives > 0) pause(0.1); else { phase = "over"; t = 0; leaves(); sfx.servo(0.9, 0.8, 0.4); lv.lose(0.8); tell("phir", 1); } } return l * 0.5; }
 /** Out of the picture, and after a moment the next one comes. */
@@ -195,8 +195,8 @@ export function frame(now, real) {
   else if (phase === "count") lift = counts(dt);
   else if (phase === "read") reads(dt);
   else if (phase === "again") { t += dt; B.side.to = Math.sin(t * 20) * 0.3 * (t < 0.75 ? 1 : 0); if (t > 1.1) pause(0); }
-  else if (phase === "fight") fights(dt);
-  else if (phase === "mend") { t += dt; if (t > 0.5) H.pose("relax", 200); if (t > 0.6 && !H.apart) { sfx.clunk(0.6); pause(robot.n > 3 ? 0 : 0.12); } }
+  else if (phase === "fight") fights(dt * tempo());
+  else if (phase === "mend") { t += dt * tempo(); if (t > 0.5) H.pose("relax", 200); if (t > 0.6 && !H.apart) { sfx.clunk(0.6); pause(robot.n > 3 ? 0 : 0.12); } }
   else if (phase === "joy") lift = joys(dt);
   else if (phase === "dead") { t += dt; if (t > 0.9) leaves(); }
   for (const k in B) { const s = B[k]; for (let q = dt; q > 0; q -= 0.008) { const h = Math.min(q, 0.008); s.v += ((s.to - s.x) * s.k - s.v * 2 * Math.sqrt(s.k) * s.z) * h; s.x += s.v * h; } }
@@ -204,6 +204,8 @@ export function frame(now, real) {
   for (const l of [...later]) if ((l[0] -= real) <= 0) { later.splice(later.indexOf(l), 1); say(l[1]); }
   wounds(dt); picture(now, real, d);
 }
+/** Later robots lose no time. */
+const tempo = () => (pilot ? 1 : 1.08 + 0.3 * Math.min(1, (lv.n - 1) / 9));
 /** What is broken smokes and sparks. */
 function wounds(dt) {
   if (phase === "dead" || robot.lives < 2) { smokeT -= dt; if (smokeT <= 0) { smokeT = phase === "dead" ? 0.05 : 0.16; const p = H.point(0, [rand(-0.1, 0.1), -0.05, rand(-0.5, -0.24)]); if (p[1] > -60 * U) puff(p[0], p[1], rand(-16, 16) * U, rand(-40, -10) * U, 9 * U, 44 * U, 1.2, phase === "dead" ? 0.45 : 0.28, 0x55585f, 0x9a9da3, { up: 60 * U }); } }
@@ -230,4 +232,4 @@ export function close() { alive = false; lv.close(); hush(); H?.drop(); dropMode
 export function resize() { if (H) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
 export const debug = () => ({ ready: !!H && !!job && phase !== "wait", lv: lv.debug(), phase, t: +t.toFixed(2), beat, pilot, robot: { ...robot, choice: NAMES[choice] }, lives, mine: NAMES[mine], win: fight?.win ?? null, things: things.length, sight: seenAs.slice(-1)[0] || null, apart: !!H?.apart });
-export const test = { lv, plan, level: () => level(), get H() { return H; }, POSES, choose: (k) => (next = k), lives: (p, r) => { if (p != null) lives = p; if (r != null) { robot.lives = r; lamps(); } }, begin: () => { pilot = false; shows = false; pause(0); }, start: () => { pilot = false; shows = false; things = []; fight = null; later = []; lives = 3; robot.lives = job.lives; H.whole(); lamps(); count(); }, play: (k, c) => { pilot = false; shows = false; things = []; choice = c; H.pose(POSE[c], 900); me.x = W / 2; me.y = HH * 0.78; decide(k); }, get B() { return B; }, get things() { return things; }, sign };
+export const test = { lv, plan, level: () => level(), get H() { return H; }, POSES, choose: (k) => (next = k), lives: (p, r) => { if (p != null) lives = p; if (r != null) { robot.lives = r; lamps(); } }, begin: () => { pilot = false; shows = false; pause(0); }, start: () => { pilot = false; shows = false; things = []; fight = null; later = []; lives = 3; robot.lives = job.lives; row = 0; H.whole(); lamps(); count(); }, play: (k, c) => { pilot = false; shows = false; things = []; choice = c; H.pose(POSE[c], 900); me.x = W / 2; me.y = HH * 0.78; decide(k); }, get B() { return B; }, get things() { return things; }, sign };
