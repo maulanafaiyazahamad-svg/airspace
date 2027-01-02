@@ -25,7 +25,7 @@ async function open(url) {
   put({ WebGL2RenderingContext: Object.assign(function () {}, { prototype: Object.defineProperty({}, "drawArrays", { set() { scr.gpu.blind = true; } }) }) });
   if (process.env.FAST) scr.gpu.blind = "draws";          // FAST=1: only the pictures that are saved are really drawn
   for (const c of inits) run(c); d.body.classList.add("styled");
-  clock.after = (ms) => { if (process.env.GPU) { const t = clock.real.now(); scr.finish(); ms = clock.real.now() - t; } took.push(ms); }; await import(path.join(ROOT, "js/main.js")); await drain(); void zlib; if (opt.phone) like(opt.phone); if (process.env.HANDS) await real();
+  clock.after = (ms) => { if (process.env.GPU) { const t = clock.real.now(); scr.finish(); ms = clock.real.now() - t; } took.push(ms); }; await import(path.join(ROOT, process.env.BUILT ? "dist/" + fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/const APP = "([^"]+)"/)[1] : "js/main.js")); await drain(); void zlib; if (opt.phone) like(opt.phone); if (process.env.HANDS) await real();
 }
 let took = [];
 /** The hand as a real phone sees it: now and then, a moment late, trembling, sometimes not at all, and through the same path as the tracker's answers. */

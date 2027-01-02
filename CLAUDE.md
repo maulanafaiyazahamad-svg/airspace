@@ -62,6 +62,7 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     PHONE=weak tools/khiladi/khel node tools/khiladi/kb.js child    does Air Keyboard write the key that somebody means?
     PHONE=weak tools/khiladi/khel node tools/khiladi/robot.js 8     does every gesture of Robot do what it should, and nothing else?
     HANDS=1 tools/khiladi/khel node tools/khiladi/photo.js <folder> all 9   pictures of every game while it is played
+    BUILT=1 tools/khiladi/khel node tools/khiladi/built.js   opens every game of the finished app (`dist/`), in place of `tools/built.js`. A few games at a time, or it takes minutes
 
 `blind("draws")` (and `FAST=1`) leaves out all drawing until a picture is saved. What the app reads back from the chip is then old or empty: `outline.js` finds the edges of the hand in the wrong place, and henna and rings drift off the fingers. So no pictures of Sajo that way (`photo.js` draws everything there).
 
