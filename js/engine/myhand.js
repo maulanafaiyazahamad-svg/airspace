@@ -2,11 +2,11 @@
 // that don't show the camera's picture. The tracker's points become the bend of every finger and the way the palm looks, and both are kept calm.
 import { hand, view } from "../core.js";
 import { stage } from "./gl.js";
-import { ptr } from "./pointer.js";
+import { ptr, easyReach } from "./pointer.js";
 import { newHand, read, settle, reach, V, mixed, POSES } from "./hand3d.js";
 
 const { unit, cross, add, times, dot } = V, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const me = newHand(1);
+export const me = newHand(1); const mid = [0, 0];
 const goal = { pose: Float32Array.from(POSES.relax), R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, sum = new Float32Array(25); let at = 0, which = 0, W = null, off = 0;
 export function openMine() { me.on = false; at = which = 0; me.K = 0; }
 
@@ -29,7 +29,7 @@ export function followMine(dt, { pinch = 0, least = 70, most = 130 } = {}) {
   off += (pinch - off) * (first ? 1 : 1 - Math.exp(-dt / 0.12)); if (off > 0.01) { const p = POSES.pinch; for (const i of [0, 1, 2, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24]) me.pose[i] += (p[i] - me.pose[i]) * off; }
   const y = unit(add(times(me.R[1], 1 - f), goal.R[1], f)), z0 = add(times(me.R[2], 1 - f), goal.R[2], f), x = unit(cross(y, z0)); if (Math.hypot(...z0) > 0.2) me.R = [x, y, cross(x, y)];
   const big = clamp(ptr.size * 1.08, least, most); me.K = me.K && !first ? me.K + (big - me.K) * Math.min(1, dt * 2.5) : big;
-  me.x = ptr.cx; me.y = ptr.cy; me.z = 0; settle(me, MIDDLE); reach(me, stage.W * (0.5 + 0.3 * me.side), stage.H * 1.34, stage.H * 0.16, MIDDLE);
+  easyReach(mid); me.x = mid[0]; me.y = mid[1]; me.z = 0; settle(me, MIDDLE); reach(me, stage.W * (0.5 + 0.3 * me.side), stage.H * 1.34, stage.H * 0.16, MIDDLE);
   return held();
 }
 /** Only which hand it is, 1: right, -1: left. For games where the hand on the screen does something else than the player's fingers, like holding a bat. */

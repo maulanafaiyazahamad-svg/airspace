@@ -70,7 +70,7 @@ function drawIcons() {
   small_ = { all }; LINE.forEach((id, i) => (small_[id] = cut(all, i * 128, 0, 128, 128)));
 }
 const upcoming = () => LINE[(LINE.indexOf(name) + 1) % LINE.length];
-export async function open() {
+export async function open() { ptr.keep = true;
   alive = true; ready = false; time = 0; job = null; step = 0; m = K = live = null; shelf.clear(); const old = saved(); knows = !!old.knows; free = !!old.free; layout(); clearParts(); readySmoke(); openFront(); warm(); drawIcons(); loadVoice("jodo"); loadVoice("wah"); if (!knows) loadDemo();
   const box = el("div.sets"); buttons = {}; for (const id of ["levels", ...LINE]) buttons[id] = el("button.round", { label: id, html: ICON[id], point: true, air: () => choose(id) }, box);
   const first = free && THINGS[old.next] ? old.next : plan(read("jodo").at).things[0].id; await load(first).catch(() => {}); if (!alive) return; await lv.open(); if (!alive) return; if (free) { lv.rest(true); job = null; mark(first); await bring(first, { tell: false }); } mark(first); ready = alive;
@@ -114,9 +114,9 @@ function movePieces(dt) {
   wait -= dt; noGrab -= dt; if (wait <= 0 && since > 0.5) { if (pieces.length < 3 && queue.length) { supply(); wait = pieces.length < 3 ? 0.28 : 0; } }
   const free = pieces.filter((p) => p.mode === "float");
   // a hand that rests on a piece takes it, without closing the fingers
-  resting = 0; ptr.keen = false; let under = null; if (!held && !ptr.grab && ptr.on && noGrab <= 0 && !live && !lost && !ui.panel && !ui.busy) { let bd = 1e9; for (const p of free) if (p.age > 0.35) for (const [x, y] of marks()) { const d = Math.hypot(p.x - x, p.y - y); if (d < bigness(p) + 8 * U && d < bd) { bd = d; under = p; } } } ptr.keen = !!under; resting = linger(under, dt); over_ = under;
+  resting = 0; ptr.keen = false; let under = null; if (!held && !ptr.grab && ptr.on && noGrab <= 0 && !live && !lost && !ui.panel && !ui.busy) { let bd = 1e9; for (const p of free) if (p.age > 0.35) for (const [x, y] of marks()) { const d = Math.hypot(p.x - x, p.y - y); if (d < bigness(p) + 14 * U && d < bd) { bd = d; under = p; } } } ptr.keen = !!under; resting = linger(under, dt); over_ = under;
   if (held && ptr.soft) { const [q, d] = target(held); if (q && d < 36 * U + 0.33 * radius(held.part)) release(); }
-  if (resting >= 1 && over_) take(over_); else if (ptr.grab && !held && noGrab <= 0 && !live && !lost && !ui.panel) { let best = null, bd = 1e9; for (const p of free) { const d = Math.hypot(p.x - ptr.gx, p.y - ptr.gy), far = ptr.down ? bigness(p) + 30 * U * near() : bigness(p) * 0.8; if (d < far && d < bd && p.age > 0.35) { bd = d; best = p; } } if (best) take(best);
+  if (resting >= 1 && over_) take(over_); else if (ptr.grab && !held && noGrab <= 0 && !live && !lost && !ui.panel) { let best = null, bd = 1e9; for (const p of free) { const d = Math.hypot(p.x - ptr.gx, p.y - ptr.gy), far = ptr.down ? bigness(p) + 34 * U * Math.max(1, near()) : bigness(p) * 0.8; if (d < far && d < bd && p.age > 0.35) { bd = d; best = p; } } if (best) take(best);
     // an empty hand on the thing itself turns it round
     else if (ptr.down && !turning && ended < 0 && Math.abs(ptr.gx - A.x) < 165 * U && Math.abs(ptr.gy - A.y) < 135 * U) { turning = { x: ptr.gx, yaw: A.yaw }; sfx.soft(); demo = null; idle = 0; } }
   if (turning) { if (ptr.grab) A.want = turning.yaw + (ptr.gx - turning.x) / (80 * U); else { A.want += clamp(ptr.fx / (80 * U), -7, 7) * 0.22; turning = null; } }

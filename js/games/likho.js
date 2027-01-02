@@ -36,7 +36,7 @@ const pointAt = (s, d) => { d = clamp(d, 0, s.len); let i = 1; while (i < s.cum.
 /* ---------- the finger on the glass ---------- */
 function trace(dt) {
   const s = L.strokes[L.n]; if (!s) return;
-  const help = Math.min(1, Math.max(0, idle - 5) / 8), tol = Math.max(30, L.R * 2.9) * near() * (1 + help * 0.7), look = Math.max(80, L.R * 6) * (1 + help);
+  const help = Math.min(1, Math.max(0, idle - 5) / 8), tol = Math.max(30, L.R * 2.9) * Math.max(0.9, near()) * (1 + help * 0.7), look = Math.max(80, L.R * 6) * (1 + help);
   if (!ptr.on || ui.busy || ptr.sign === "fist") { idle += dt; last.on = false; return; }
   const fx = last.on ? last.x : ptr.x, fy = last.on ? last.y : ptr.y, n = Math.min(24, Math.ceil(Math.hypot(ptr.x - fx, ptr.y - fy) / 9) || 1), before = s.prog;
   for (let q = 1; q <= n; q++) {
@@ -76,7 +76,7 @@ function bring() {
 const thing = (r, x, y, size, wait, i = 0) => { const k = size / Math.max(r.w, r.h); return { r, x, y, hx: x, hy: y, w: r.w * k, h: r.h * k, size, wait, i, t: -1, vx: 0, vy: 0, rot: 0, vr: 0, held: false, loose: false, sx: 0 }; };
 let carried = null;
 function moveThings(dt) {
-  if (ptr.down && !ui.busy) { let b = null, bd = 1e9; for (const o of things) if (o.t > 0.1) { const d = Math.hypot(o.x - ptr.gx, o.y - ptr.gy); if (d < Math.max(o.size * 0.62, 46 * near()) && d < bd) { b = o; bd = d; } } if (b) { carried = b; b.held = true; b.loose = false; b.ox = b.x - ptr.gx; b.oy = b.y - ptr.gy; sfx.pop(0.7); buzz?.(8); } }
+  if (ptr.down && !ui.busy) { let b = null, bd = 1e9; for (const o of things) if (o.t > 0.1) { const d = Math.hypot(o.x - ptr.gx, o.y - ptr.gy); if (d < Math.max(o.size * 0.62, 50 * Math.max(1, near())) && d < bd) { b = o; bd = d; } } if (b) { carried = b; b.held = true; b.loose = false; b.ox = b.x - ptr.gx; b.oy = b.y - ptr.gy; sfx.pop(0.7); buzz?.(8); } }
   if (carried && !ptr.grab) { const o = carried; carried = null; o.held = false; o.loose = true; o.vx = ptr.fx; o.vy = ptr.fy; o.vr = clamp(ptr.fx * 0.006, -9, 9); if (Math.hypot(o.vx, o.vy) > 500) sfx.swish(0.8); }
   for (const o of things) {
     if (o.t < 0) { o.wait -= dt; if (o.wait <= 0) { o.t = 0; if (L.it.count > 1) sfx.ding(o.i); else sfx.pop(); burst(o.x, o.y, 10, 260, [0xffffff, L.c0], { life: 0.45, size: 2 }); } continue; }
@@ -151,7 +151,7 @@ function away(vx, vy) { if (!thrown) { thrown = true; try { localStorage.setItem
 /* ---------- screen ---------- */
 function jump(i) { hush(); carried = null; clearParts(); build(i); }
 function paintStrip() { if (!strip) return; [...strip.children].forEach((c, i) => { c.classList.toggle("on", i === at); c.classList.toggle("done", doneSet.has(i)); c.classList.toggle("gold", goldSet.has(i)); }); const c = strip.children[at]; if (c) strip.scrollTo({ left: c.offsetLeft - strip.clientWidth / 2 + c.offsetWidth / 2, behavior: "smooth" }); }
-export async function open(opt) {
+export async function open(opt) { ptr.keep = true;
   alive = true; setName = opt.set; set = SETS[opt.set]; time = 0; streak = 0; helped = false; clearParts(); openInk(); openShine(); openFingers(); openHandLight(); doneSet = new Set();
   try { const d = localStorage.getItem("shahzad.likho." + setName); if (d) doneSet = new Set(d.split(",").map(Number)); const g = localStorage.getItem("shahzad.likho.gold." + setName); goldSet = new Set(g ? g.split(",").map(Number) : []); thrown = localStorage.getItem(KNOWS) === "1"; } catch {}
   strip = el("div.strip"); set.items.forEach((it, i) => { const b = el("button.chip", { text: it.g, label: it.g }, strip); b.type = "button"; b.addEventListener("click", () => jump(i)); });

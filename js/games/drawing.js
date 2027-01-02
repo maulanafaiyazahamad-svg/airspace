@@ -126,7 +126,7 @@ function rubOut(X, Y) {
 let rubbing = false, rubAt = null, scrub = 0, ready = true, rest = 0, since = 0; const pen = growing(), way = penLine();
 const gapTo = (s, x, y) => { let d = 1e9; for (let i = 0; i < s.pts.length; i += 2) d = Math.min(d, Math.hypot(s.pts[i][0] + s.x - x, s.pts[i][1] + s.y - y)); return d - s.R; };
 function pick() {
-  let b = null, bd = 44 * near() * (ptr.fist ? 1.9 : 1); for (let i = strokes.length - 1; i >= 0; i--) { const d = gapTo(strokes[i], ptr.gx, ptr.gy); if (d < bd) { bd = d; b = strokes[i]; } } if (!b) return;
+  let b = null, bd = 46 * Math.max(1, near()) * (ptr.fist ? 1.9 : 1); for (let i = strokes.length - 1; i >= 0; i--) { const d = gapTo(strokes[i], ptr.gx, ptr.gy); if (d < bd) { bd = d; b = strokes[i]; } } if (!b) return;
   const set = new Set(strokes.filter((s) => s === b || s.gid === b.gid));
   if (ptr.fist) { const todo = [...set]; while (todo.length) { const s = todo.pop(), [a, c, e, f] = s.box, m = 26; for (const o of strokes) if (!set.has(o)) { const [g, h, k, l] = o.box; if (g + o.x < e + s.x + m && k + o.x > a + s.x - m && h + o.y < f + s.y + m && l + o.y > c + s.y - m && o.pts.some((p, i) => i % 6 === 0 && gapTo(s, p[0] + o.x, p[1] + o.y) < m)) { set.add(o); todo.push(o); } } } }
   for (const s of set) living.delete(s); keep(); held = { set, gx: ptr.gx, gy: ptr.gy, from: new Map([...set].map((s) => [s, [s.x, s.y]])), dx: 0, dy: 0 }; stale = true; sfx.clinkGlass(); buzz(10);
@@ -234,7 +234,7 @@ function put() { clearTimeout(saveT); try { const d = strokes.map((s) => [s.kind
 function restore() {
   try { const o = JSON.parse(localStorage.getItem(KEY()) || "null"); if (!o) return; const k = stage.W / o.w; for (const [kind, c0, c1, R, gid, s0, j, f, form] of o.d) { if (!BRUSH[kind]) continue; const pts = []; for (let i = 0; i < f.length; i += 2) pts.push([(f[i] / 2) * k, (f[i + 1] / 2 - o.h / 2) * k + stage.H / 2]); if (pts.length < 2) continue; add({ id: nextId++, gid, kind, c0, c1, R: R * k, pts, s0, joinA: !!(j & 1), joinB: !!(j & 2), t: 0, form: form || null }); nextId = Math.max(nextId, gid + 1); if (BRUSH[kind].stamps) want(kind); } } catch {}
 }
-export async function open(o) {
+export async function open(o) { ptr.keep = true;
   opt = o; sym = o.sym || 0; alive = true; time = 0; strokes = []; past = []; living.clear(); cur = held = melting = null; flying = []; rub = false; ready = true; dark = sym ? 1 : 0; dim = DARK[dark]; version = -1; stale = true; pointT = offT = 0; clearParts(); openInk(); openShine(); openHandLight();
   if (sym && brush === "neon") colour = COLOURS[4]; buildTray(); restore(); paintTray();
 }

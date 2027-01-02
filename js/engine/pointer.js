@@ -15,6 +15,7 @@ export const ptr = {
   angle: -Math.PI / 2,                     // where the fingers point
   sign: "none", pinch: 0, open: 2,
   grab: false, down: false, up: false,     // down / up are true for one frame
+  keep: false,                             // a game in which things are held sets it when it opens: then a hand that the camera loses for a moment still holds
   soft: false, keen: false,                // soft: held because the hand rested on it, the fingers needn't close. keen: a game says that something lies under the hand, then a loose pinch is enough
   fist: false,
   every: 0.05, fresh: false, sure: true,   // seconds between two sightings; a new one came in this frame; its sign is certain
@@ -45,12 +46,12 @@ export const sighted = (i) => hand.pts[i];
  *  the fingers that are seen. Without it (null) ptr is guessed ahead of the tracker, for games that show the live camera. */
 let own = null, ownAt = 0;
 export function handOf(f) { own = f; ownAt = 0; resetPointer(); }
-export function resetPointer() { tone = null; gone = back = shutFor = openFor = 0; rest.id = null; rest.t = 0; ptr.soft = ptr.keen = ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
+export function resetPointer() { tone = null; gone = back = shutFor = openFor = 0; rest.id = null; rest.t = 0; ptr.keep = ptr.soft = ptr.keen = ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
 
 export function track(now, dt) {
   ptr.down = ptr.up = false; const late = own ? own(now, dt) : null;
   if (late ? !late.on : !hand.present) {
-    if (ptr.on && ptr.grab && (gone += dt) < KEEP) { ptr.vx = ptr.vy = ptr.cvx = ptr.cvy = ptr.fx = ptr.fy = ptr.slap = ptr.svx = ptr.svy = ptr.tipV = 0; ptr.fresh = false; for (const b of prev) b[0] = b[1] = 0; back = 1; return ptr; }
+    if (ptr.on && ptr.grab && ptr.keep && (gone += dt) < KEEP) { ptr.vx = ptr.vy = ptr.cvx = ptr.cvy = ptr.fx = ptr.fy = ptr.slap = ptr.svx = ptr.svy = ptr.tipV = 0; ptr.fresh = false; for (const b of prev) b[0] = b[1] = 0; back = 1; return ptr; }
     gone = back = 0; ptr.soft = false;
     if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; ptr.slap = 0; palmAt = null; trail = []; spots = []; quick = []; tips.length = 0; }
     was = false; return ptr;
@@ -165,4 +166,7 @@ export function hit(x, y, r) {
 export const speedOf = (i) => Math.hypot(prev[i][0], prev[i][1]);
 export const velOf = (i) => prev[i];
 /** 1 on a normal phone held at arm's length; bigger when the hand is close to the camera. */
+/** Painted worlds (Patang, Cricket) don't show the player's hand where the camera sees it. So a hand that is far away, as with the phone standing on a table, needn't go all the way to the edges: its way counts up to half as much again. Gives [x, y] of the middle of the palm. */
+let far_ = 1;
+export function easyReach(out = [0, 0]) { const want = Math.max(1, Math.min(1.5, (Math.min(view.W, view.H) * 0.22) / ptr.size)); far_ += (want - far_) * 0.06; out[0] = view.W / 2 + (ptr.cx - view.W / 2) * far_; out[1] = view.H * 0.58 + (ptr.cy - view.H * 0.58) * far_; return out; }
 export const near = () => Math.max(0.7, Math.min(1.6, ptr.size / (Math.min(view.W, view.H) * 0.25)));

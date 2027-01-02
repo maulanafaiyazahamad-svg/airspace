@@ -4,7 +4,7 @@
 import { stage, begin, end, room, draw, quad, strip, glow, shade, drop, pic, region, paint } from "../engine/gl.js";
 import { openScore, closeScore, number, wide, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { levels } from "../engine/levels.js";
-import { ptr, near } from "../engine/pointer.js";
+import { ptr, easyReach, near } from "../engine/pointer.js";
 import { newHand, loadGlove, handReady, holding, reach, hands, POSES, STICK } from "../engine/hand3d.js";
 import { openMine, sideNow } from "../engine/myhand.js";
 import { loadModel, dropModel, models, closeModels } from "../engine/model.js";
@@ -21,6 +21,7 @@ const HY = 0.3, LENS = 0.8, EYE = 1.55;                               // the vie
 const FROM = 17.6, MEET = 2.35, LINE = 1.93, BALL = 0.095, FALL = 9.8, TALL = 0.52, ROPE = 49.6, STAND = 57;      // metres
 const HOLD = 0.16, ASPECT = 0.176;                                    // the bat: where it is held, as part of its length from the end of the handle
 const GOLD = 0xffd24a, BLUE = 0x62d2ff, PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KNOWS = "shahzad.knows.cricket";
+const palm = [0, 0];
 let A = null, alive = false, W = 0, H = 0, U = 1, time = 0, real = 0;
 let ball = null, phase = "wait", gap = 0, total = 0, shown = 0, lost = 0, over = [], job = null, call = null, slow = 0, seen = 1, away = 9, idle = 0, shows = true, pilot = false, later = [], red = 0, wall = null, blink = [], pulse = 0, rings = [];
 const per = (z) => (LENS * H) / z, sx = (x, z) => W / 2 + x * per(z), sy = (y, z) => HY * H + (EYE - y) * per(z);
@@ -108,7 +109,7 @@ function wanted() {
   if (ptr.on) {
     const P = ptr.pts, s = ptr.size, ax = Math.cos(ptr.angle), ay = Math.sin(ptr.angle), dx = ax + ((P[5][0] - P[17][0]) / s) * 0.85, dy = ay + ((P[5][1] - P[17][1]) / s) * 0.85, f = ptr._f || 0;
     const ox = (P[5][0] - P[17][0]) * 0.12, oy = (P[5][1] - P[17][1]) * 0.12;
-    return { x: mix(ptr.cx + ax * s * 0.1, ptr.gx, f * 0.5) + ox, y: mix(ptr.cy + ay * s * 0.1, ptr.gy, f * 0.5) + oy, a: Math.atan2(dy, dx), L: clamp(s * 2.2, 256 * U, 350 * U) };
+    easyReach(palm); const ex = palm[0] - ptr.cx, ey = palm[1] - ptr.cy; return { x: mix(ptr.cx + ax * s * 0.1, ptr.gx, f * 0.5) + ox + ex, y: mix(ptr.cy + ay * s * 0.1, ptr.gy, f * 0.5) + oy + ey, a: Math.atan2(dy, dx), L: clamp(s * 2.2, 256 * U, 350 * U) };
   }
   if (away < 0.45) return null; const L = 268 * U, a = 1.46; return { x: sx(0.27, LINE) - Math.cos(a) * L * (1 - HOLD), y: sy(0, LINE) + 4 * U - Math.sin(a) * L * (1 - HOLD), a, L, rests: true };
 }

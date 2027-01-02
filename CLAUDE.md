@@ -62,6 +62,7 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     PHONE=weak tools/khiladi/khel node tools/khiladi/kb.js child    does Air Keyboard write the key that somebody means?
     PHONE=weak tools/khiladi/khel node tools/khiladi/robot.js 8     does every gesture of Robot do what it should, and nothing else?
     HANDS=1 tools/khiladi/khel node tools/khiladi/photo.js <folder> all 9   pictures of every game while it is played
+    PHONE=bad FAST=1 tools/khiladi/khel node tools/khiladi/pakad.js aam,jodo,carrom pinch,loose,fist,rest small,child,grown 14    does the hand hold what somebody means to hold? Trembling hands, fingers that don't quite close, a camera that loses them: how many tries take, fall out, reach the goal. Three rows in a minute
     BUILT=1 tools/khiladi/khel node tools/khiladi/built.js   opens every game of the finished app (`dist/`), in place of `tools/built.js`. A few games at a time, or it takes minutes
 
 `blind("draws")` (and `FAST=1`) leaves out all drawing until a picture is saved. What the app reads back from the chip is then old or empty: `outline.js` finds the edges of the hand in the wrong place, and henna and rings drift off the fingers. So no pictures of Sajo that way (`photo.js` draws everything there).
@@ -94,8 +95,9 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 
 - Smooth comes before pretty. It has to run on a phone with 2 GB of memory, every game on 4 GB, and look richer on a
   strong phone.
-- So easy that nobody needs an explanation. Nothing to read on a game's screen: no hints, no labels. A game may show what
-  to do without words. Text elsewhere is simple Hinglish, without foreign words.
+- So easy that nobody needs an explanation. Nothing to read on a game's screen while somebody plays: no hints, no labels. Text elsewhere is simple Hinglish, without foreign words.
+- **At the start of every game, in every section, a hand shows how it goes, with two short lines** (the owner asked for it on 2 January 2027: "log shuru mein samajh hi nahi paate"). `js/kaise.js`, one entry in `HOW` for every new game.
+- **The grip comes before everything else** (same day): it has to take what somebody means, at once, never lose it, and not tire the hand. Measure it with `tools/khiladi/pakad.js` after every change in `pointer.js` or in a game in which things are held.
 - What is written or drawn stays exactly where it is until someone removes it.
 - No magic, spells or superpowers as a theme (Shakti was removed for that in v26). No songs or music. Short sounds and
   spoken words are fine. One big hit, then silence: `laser()` in `robot.js` returns silence on purpose, and `rumble` and
@@ -117,6 +119,8 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Where | Hand | What happens |
 |---|---|---|
 | Everywhere | fingertip held on a round button, half a second | presses it. Touching the screen works too |
+| | (the first two times a game is opened, and the button ? at the top) | a hand shows how it goes, two lines say it. The game waits. It begins when the player's hand has been seen for about five seconds, sooner with a finger on the button, at once with a touch |
+| Aam Todo, Jodo, Carrom | an open hand or a fingertip that rests on a thing, a third of a second | takes it, without closing the fingers. The mango falls by itself over the basket, the piece snaps in at its place, the striker flies when it is pulled back and held still (a ring fills). Pinch and fist work as before |
 | Likho (writing) | one finger along the glass letter | fills it with light. Any stroke may come first |
 | | finished letter | lights up, says its word, and a thing pops out. It stays |
 | | (a finger that keeps to the middle of the glass) | the finished letter turns to gold, and its button at the bottom stays golden. `NEAT` in `likho.js`, `tools/khiladi/likho.js` prints how far beside the middle children and grown-ups are |
@@ -200,6 +204,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
   (`tools/tiles.js`). Games load only when they are opened.
 - `js/main.js`: opens and closes games, the drawing loop, the update check every 30 s. `window.shahzad` holds the running
   game and the hand for the tests.
+- `js/kaise.js`: how a game goes, before the first times. The game is open behind it and its `frame()` isn't called. `S` the scenes (drawn with the 3D hand on the stage, `t` seconds of `T`), `HOW` lines and scene of every game, `PAINTED` things without a picture. Tests begin without it, `window.__kaise = true` turns it on.
 - `js/core.js`: camera and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
   watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly. The tracker runs on the processor, so that the graphics chip belongs to the game, and with a quick model for the points
   (`assets/model/hand_points_lite.tflite`, made by `tools/hands/`): half the time, the same quality. A very strong phone gets the full model, one that is too slow tries the graphics chip at its next start (`measured()`).
@@ -208,7 +213,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 - `js/engine/`: what the games share.
   - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `fx`, `fy` is the speed of something let go, never faster than the hand was really seen to move (`pace()`). `grip()` says where a held
     thing belongs (`front`: in games with `front.js`), `holding()` which fingers go in front of it, `whole()` is the whole hand for games that hide the room,
-    `ptr.palm` which side of the hand is seen. The colour of the player's hand is measured here while it is still.
+    `ptr.palm` which side of the hand is seen. `ptr.keep` (a game sets it in `open()`): a hand that the camera loses for up to 0.9 s still holds. `ptr.keen`: a loose pinch is enough, something lies under the hand. `linger(thing, dt)` takes what the hand rests on (`ptr.soft`), `release()` lets go of it, `marks()` the places with which a hand means something. `easyReach()` for painted worlds: a hand far away reaches the edges with less way. The colour of the player's hand is measured here while it is still.
   - `gl.js`: the stage. It draws in WebGL 2: the camera picture as a dimmed and lit room, sprites, light (`glow`, `shine`)
     and shadows. `under()` puts something behind all that is drawn already. `fingers()` and `cutOut()` are the old ways to put the player's hand in front of a thing, in the live picture, at places guessed ahead: a hand that moves tears holes. **Take `front.js` instead.**
     **Nothing may be drawn with for the first time while somebody plays**: the chip needs up to a second for a new program on a weak phone. `loadModel()`, `loadHand3d()`, `workshop()`, `openOutline()` and `openEdge()` see to that by themselves. A game that uses lines,
@@ -404,3 +409,7 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - In Jodo the glow could lead a wheel to its place on the far side of the car, where nothing snaps in, and level 4 never ended. A place that can't be seen doesn't count while another one can. A robot player found it: run `tools/play.js` several times per level, a fault that comes one time in three is easily missed.
 - On the way from an open to a pointing hand the fingers look closed for a moment. Robot took that for a fist, and the next open hand blew up the whole suit. The same when the hand simply left the picture at the side.
 - Somebody who played well waited ten seconds after every level and played for six. Look at the time between two levels, not only at the levels (`tools/khiladi/pace.js`).
+- One single picture in which the fingers looked open dropped what was held: on a slow phone three of ten things fell out of the hand, and everybody thought they had done something wrong. Letting go wants two sightings now, or a hand that is clearly open (`track()` in `pointer.js`).
+- A fist that opened flung the mango aside at 700 px a second: the place of the grip jumped from the knuckles to the thumb. After a fist the knuckles count for a quarter of a second more.
+- Resting on a thing takes it, so a mango that had just been thrown was caught again by the very hand it flew past. Nothing is taken for 0.7 s after letting go, and nothing that flies.
+- A lost hand that is kept for 0.9 s is right for carrying and wrong for Cricket: the ball didn't wait for the hand any more. Such a thing is switched on by the games that need it (`ptr.keep`).

@@ -238,7 +238,7 @@ function prize() { const r = result, e = over(t / 0.45), a = clamp((4.5 - t) / 0
 /* ---------- opening and closing ---------- */
 const ONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 20c.4-4.2 3.2-6.4 7.2-6.4s6.8 2.2 7.2 6.4"/></svg>', TWO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.2" r="3.4"/><path d="M1.8 19.6c.3-3.7 2.7-5.8 6.2-5.8s5.9 2.1 6.2 5.8"/><path d="M15.2 4.9a3.4 3.4 0 0 1 .6 6.7M17.3 14c2.8.5 4.6 2.5 4.9 5.6"/></svg>';
 function against(two) { if (duo === two) return; hush(); later = []; pilot = false; here = 0; sfx.snap(); duo = two; box.firstChild.innerHTML = two ? ONE : TWO; if (two) { lv.rest(true); deal(); } else lv.rest(false); }
-export async function open() {
+export async function open() { ptr.keep = true;
   alive = true; time = 0; duo = false; later = []; pilot = false; here = 0; away = 9; idle = 0; hold = null; s = null; Object.assign(arm, { x: stage.W * 0.6, y: -300, lean: 0, gone: 0 });
   box = el("div.sets"); el("button.round", { label: "Do log", html: TWO, point: true, air: () => against(!duo) }, box);
   openMirror(false, true); openScore(); loadDemo(); for (const v of ["carrom", "gino", "wah"]) loadVoice(v); const [a, b, c, n] = await Promise.all([load("khel/carrom.webp"), sheet("khel/goti"), loadHand(), json("hand/naap.json"), openEdge()]); if (!alive) { drop(a); drop(b.all); c.drop(); return; } openOutline(n, false); P = a; G = b; H = c; edge = cut(P, 0, 739, 1000, 78); face = robotFace(); layout(); await lv.open();

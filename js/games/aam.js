@@ -206,7 +206,7 @@ function play(dt) {
   if (held && ptr.soft && !held.spot && bk.mode === "stay" && Math.abs(held.x - bk.x) < bk.half * 0.8 && held.y > bk.y - 190 * U) release();          // held by resting on it: over the basket it falls by itself
   if (ptr.up || !ptr.on) { letGo(); if (bk.held) { bk.held = false; bk.vy = 0; } shake = null; }
   if (!ptr.on || ui.busy) return;
-  if (job.rain || storm > 0) { calm = 0; return; } const extra = 18 * near() * U;
+  if (job.rain || storm > 0) { calm = 0; return; } const extra = 20 * Math.max(1, near()) * U;
   if (!held && !bk.held && !shake) {
     target = reach(ptr.gx, ptr.gy, ptr.grab && !ptr.down ? -14 * U : extra) || (ptr.grab ? null : marks().reduce((b, [x, y]) => b || reach(x, y, extra), null)); ptr.keen = !!target; if (!ptr.grab) resting = linger(target && !target.sour && (target.state === "tree" || Math.hypot(target.vx, target.vy) < 80 * U) ? target : null, dt);
     if (ptr.grab && target) { take(target); target = null; }
@@ -288,7 +288,7 @@ function teach() {
 }
 
 /* ---------- screen ---------- */
-export async function open() {
+export async function open() { ptr.keep = true;
   alive = true; time = calm = 0; count = 0; mangoes = []; leaves = []; bk = main = null; num = null; wonAt = -1; clearParts(); helped = false; try { helped = localStorage.getItem("shahzad.knows.take") === "1"; } catch {}
   loadVoice("gino"); loadVoice("wah"); if (!helped) loadDemo();
   const [s] = await Promise.all([sheet("khel/aam"), openFront()]); if (!alive) { drop(s.all); return; }

@@ -4,6 +4,7 @@ import { TEXTS } from "./files.js";
 import { find } from "./catalog.js";
 import { buildHome } from "./home.js";
 import { bytes, link, bringAll } from "./engine/assets.js";
+import { guide } from "./kaise.js";
 import { openStage, stage, canvas } from "./engine/gl.js";
 import { loadHand3d, handComing } from "./engine/hand3d.js";
 import { openEdge } from "./engine/edge.js";
@@ -15,7 +16,7 @@ import { log, opening as logOpening, ready as logReady, frame as logFrame, close
 if (TEXTS.css) { const e = document.createElement("style"); e.textContent = TEXTS.css; document.head.append(e); }        // the finished app brings its own looks
 const $ = (s) => document.querySelector(s), fx = $("#fx");
 let active = null, opening = 0;
-const app = (window.shahzad = { ptr, quality, setLevel, stage, tracker, log });
+const app = (window.shahzad = { ptr, quality, setLevel, stage, tracker, log, guide });
 startQuality();
 
 /* ---------- ready before anybody asks ---------- */
@@ -94,20 +95,21 @@ async function go(id) {
   if (turn !== opening) return;
   history.pushState({ m: 1 }, "");
   document.body.classList.remove("at-home"); $("#home").hidden = true; $("#bar").hidden = false;
-  active?.exit(); active = next; tracker.rest = false;
+  guide.close(); active?.exit(); active = next; opened = entry; tracker.rest = false;
   try { await active.enter(); } catch (e) {
     setTimeout(() => { throw e; }); if (active !== next) return; home(); return fail(FAIL[e.name] || FAIL.net);
   }
-  if (active !== next) return; await Promise.race([handComing(), new Promise((k) => setTimeout(k, 1800))]); await settled(); if (active !== next) return; setTimeout(() => { if (active !== next) return; logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
+  if (active !== next) return; await Promise.race([handComing(), new Promise((k) => setTimeout(k, 1800))]); await settled(); if (active !== next) return; setTimeout(async () => { if (active !== next) return; $("#how").hidden = !guide.has(id); if (guide.due(id)) { const shown = guide.open(entry); for (let i = 0; i < 300 && !guide.on && active === next; i++) await new Promise((k) => setTimeout(k, 16)); uncover(); await shown; if (active !== next) return; } logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
 }
-let pendingUpdate = false;
+let pendingUpdate = false, opened = null;
 function home() {
   if (active) logClosed(); if (pendingUpdate) { location.replace(location.pathname + "?u=" + Date.now()); return; }
-  opening++; active?.exit(); active = null; tracker.rest = true; touched = performance.now(); uncover();
+  opening++; guide.close(); $("#how").hidden = true; active?.exit(); active = null; tracker.rest = true; touched = performance.now(); uncover();
   document.body.classList.add("at-home"); $("#home").hidden = false; $("#bar").hidden = true; prepare();
 }
 const tiles = buildHome(go);
 $("#back").addEventListener("click", home);
+$("#how").addEventListener("click", async () => { const e = opened, was = active; if (!was || guide.on || !e) return; await guide.open(e, { asked: true }); if (active === was) rest(600); });
 $("#flip").addEventListener("click", async () => { view.facing = view.facing === "user" ? "environment" : "user"; paintCam(); try { await startCamera(view.facing); } catch {} });
 // Android back button inside the app returns to the home screen
 addEventListener("popstate", () => { if (active) home(); });
@@ -153,7 +155,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   if (twice() && turns++ & 1) return;
   // one bad frame must not stop the app: report it and carry on
-  if (active) { const t0 = performance.now(); try { active.frame(now); } catch (e) { if (told++ < 3) setTimeout(() => { throw e; }); } logFrame(now, performance.now() - t0, hand.present); }
+  if (active) { const t0 = performance.now(); try { guide.on ? guide.frame(now) : active.frame(now); } catch (e) { if (told++ < 3) setTimeout(() => { throw e; }); } logFrame(now, performance.now() - t0, hand.present); }
   const wait = !!active && ((!tracker.ready && !window.__demo) || !cameraWell()); if (ring.hidden === wait) ring.hidden = !wait;
 }
 requestAnimationFrame(loop);
