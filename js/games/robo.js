@@ -2,7 +2,7 @@
 // bursts, a blow breaks it too. Levels: so many of these things in so much time; from the fourth on they sway. Every fifth level brings coal: pressed
 // long enough it glows from inside, and a diamond is left, which is counted for good. Every tenth a giant thing that takes many blows. The lamps on the back
 // of the hand show how much is done. The glove is in dastana.js, the things come from tools/jodo/todo.py.
-import { stage, canvas, begin, end, glow } from "../engine/gl.js";
+import { stage, canvas, begin, end, glow, box, draw, pic } from "../engine/gl.js";
 import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline, fit } from "../engine/outline.js";
 import { openEdge } from "../engine/edge.js";
@@ -57,7 +57,7 @@ function plan(n) {
 }
 const lv = levels("robohaath", { name: "Robo Haath", begin: setUp, all() { if (lv.n % 5 === 0) soon(0.5, change); lv.win(1.3); }, over() { if (thing) { if (thing.held) letGo(); thing.fall = true; } sfx.lampOut(0.6); lv.lose(1); } });
 function setUp(n) {
-  job = plan(n); before = ""; later = later.filter((q) => q[2]); if (thing) { if (thing.held) letGo(); thing.fall = true; } lv.time(job.seconds); lv.goals(job.want.map(([id, m]) => ({ n: m, icon: (x, y, s) => sign(id === "koyla" ? "heera" : id, x, y, s) }))); soon(0.75, () => !thing && bring());
+  job = plan(n); turbo = turbos = rapid = 0; lastOne = -9; before = ""; later = later.filter((q) => q[2]); if (thing) { if (thing.held) letGo(); thing.fall = true; } lv.time(job.seconds); lv.goals(job.want.map(([id, m]) => ({ n: m, icon: (x, y, s) => sign(id === "koyla" ? "heera" : id, x, y, s) }))); soon(0.75, () => !thing && bring());
 }
 /** A small one of it, for what is still to be done. All of them are drawn together after everything else. */
 function sign(id, x, y, s) {
@@ -112,8 +112,19 @@ function crush(vx = 0, vy = 0) {
   else if (kind === "patthar") { const g = T.dye.agate; sfx.crack(1.6, 0.42); boom(0.6, 0.55); sfx.crumble(1.4); soon(0.08, () => sfx.glint(0.6)); soon(0.16, () => sfx.glint(1)); spray(x, y, r, 30, 540 * U, DIRT.patthar, { kind: DUST, life: 0.9, size: 4 * U }); spray(x, y, r, 30, 620 * U, [0xffffff, g], { life: 0.9, size: 2.4 * U, g: 500 }); dust(DIRT.patthar, 12, 0.6); }
   buzz(kind === "koyla" ? [30, 30, 90] : 40); thing = null; hold.to = 0;
   if (kind === "koyla") { sfx.jewel(); flash = { x, y, t: 0 }; spray(x, y, r, 46, 760 * U, [0xffffff, 0xffe6b0, 0xffb050], { life: 0.9, size: 2.6 * U, g: 420 }); dust(0x3a3a40, 9, 0.5); gem = { t: 0, x: c[0], y: c[1], z: c[2], drink: STONES[heere % STONES.length], own: !pilot }; return; }
-  if (!pilot && T.big === 1) { const i = job.want.findIndex(([id]) => id === kind); if (i >= 0) { lv.got(i, x, y, T.dye?.agate ?? T.dye?.paint ?? { tarbuj: 0xff3b45, nariyal: 0xfff4e0, barf: 0xcdeeff, eent: 0xe07a52 }[kind] ?? 0xffd24a); bump = 1; } }
-  soon(pilot ? 1 : 0.55, () => !thing && !gem && bring());
+  if (!pilot && T.big === 1) { const i = job.want.findIndex(([id]) => id === kind); if (i >= 0) { lv.got(i, x, y, T.dye?.agate ?? T.dye?.paint ?? { tarbuj: 0xff3b45, nariyal: 0xfff4e0, barf: 0xcdeeff, eent: 0xe07a52 }[kind] ?? 0xffd24a); bump = 1; } rapid = time - lastOne < 4.5 ? rapid + 1 : 1; lastOne = time; if (rapid >= 3 && turbo <= 0 && turbos < 1 + (lv.n > 20) && lv.playing && job.want.reduce((q, _, j) => q + lv.need(j), 0) > 1) charge(); else if (turbo > 0) { boom(0.3, 0.3); quake = 1.3; } }
+  soon(pilot ? 1 : turbo > 0 ? 0.16 : 0.55, () => !thing && !gem && bring());
+}
+/** Three broken quickly one after the other: for six seconds the glove runs at full power, everything breaks at the first touch, and the time waits. */
+let aura = null, turbo = 0, turbos = 0, rapid = 0, lastOne = -9, hiss = 0;
+function charge() { turbos++; turbo = 6; rapid = 0; hiss = 0; sfx.servo(1, 1.4, 0.35); sfx.phuss(); soon(0.16, () => sfx.servo(1, 1.9, 0.3)); buzz([30, 40, 30, 40, 60]); }
+/** The room gets darker and the air around the hot glove glows. */
+function fire() { box(0, 0, W, H, 0.42 * aura[3], 0x0a0604); for (const [k, rgb, a] of [[6, 0xc8300a, 0.8], [4, 0xff7a1a, 0.75], [2.6, 0xffc45a, 0.6]]) draw(pic.dot, aura[0], aura[1], aura[2] * k * 0.9, aura[2] * k * 1.15, 0, a * aura[3] * shown, rgb); }
+/** Steam comes out of the glove's sides while it lasts. */
+function runs(dt) {
+  wear.hot += ((turbo > 0 ? 0.8 + 0.2 * Math.sin(time * 15) : 0) - wear.hot) * Math.min(1, dt * 9); if (wear.hot > 0.05 && pose.on) { const [x, y] = scr(place(0, 0.4, 0)); aura = [x, y, pose.palm.K * 2.7 * (1 + 0.06 * Math.sin(time * 15)), wear.hot]; } else aura = null;
+  if (turbo <= 0) return; turbo -= dt; if (turbo <= 0) return sfx.phuss(); if (!lv.playing) turbo = Math.min(turbo, 0.3); if (!pose.on || (hiss -= dt) > 0) return; hiss = 0.07; const K = pose.palm.K;
+  for (const s of [-1, 1]) { const [x, y] = scr(place(s * 0.62, rand(-0.5, 0.4), 0)), [x1, y1] = scr(place(s * 1.6, -0.1, 0)), l = Math.hypot(x1 - x, y1 - y) || 1, v = rand(240, 420) * U; puff(x, y, ((x1 - x) / l) * v, ((y1 - y) / l) * v, K * 0.14, K * rand(0.9, 1.5), rand(0.45, 0.75), 0.85, 0xffffff, 0xc8d4de, { up: 90 }); }
 }
 /** The hand hits it. */
 function blow(vx, vy) {
@@ -122,12 +133,12 @@ function blow(vx, vy) {
     const a = Math.atan2(-vy, -vx), r = T.q.r * T.big * size1 * 0.8, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; sfx.thud(1.1); sfx.crack(1, HARD[T.id] * 0.8); buzz(35); quake = Math.max(quake, 0.6); burst(px, py, 20, 620 * U, [DIRT[T.id] ?? 0xff3b45, 0xffffff], { kind: DUST, life: 0.7, size: 4 * U, g: 900 }); T.vx += (vx / v) * K0 * 5; T.vy += (vy / v) * K0 * 5; T.whirl = [...unit([-vy / v, vx / v, 0.3]), 4]; T.jolt = 0.18;
     if (!pilot) { lv.got(0, px, py, DIRT[T.id] ?? 0xff3b45); T.p += 1 / job.blows; bump = 1; } T.open = Math.min(1, pilot ? 0.3 : T.p); if (T.p > 0.99) crush(vx * 0.8, vy * 0.8); return;
   }
-  if (T.q.blows && (T.p += 1 / T.q.blows) > 0.99) { sfx.thud(1); return crush(vx * 0.8, vy * 0.8); }
+  if (T.q.blows && (T.p += turbo > 0 ? 1 : 1 / T.q.blows) > 0.99) { sfx.thud(1); return crush(vx * 0.8, vy * 0.8); }
   T.vx += (vx / v) * K0 * 13; T.vy += (vy / v) * K0 * 13; T.whirl = [...unit([-vy / v, vx / v, 0.3]), 11]; sfx.thud(0.9); if (T.id === "koyla") { sfx.crack(0.6, 1.2); burst(x, y, 12, 380 * U, [0x2c2c30, 0x77777c], { kind: DUST }); } else chip(1);
 }
 /** The fist presses. */
 function press(dt, how) {
-  const T = thing, q = T.q, a = T.p; T.p += (dt / q.time) * how; const marks = q.time < 0.6 ? [0.5] : q.time < 1 ? [0.3, 0.66] : T.id === "koyla" ? [0.12, 0.34, 0.56, 0.78] : [0.22, 0.5, 0.78]; if (q.n && T.id !== "ghadi") for (const m of marks) if (a < m && T.p >= m) chip(0.6 + 0.4 * T.p); if (T.id === "can" && ((a * 4) | 0) !== ((T.p * 4) | 0) && T.p < 1) sfx.crumple(0.5); if (T.id === "ghadi" && a < 0.5 && T.p >= 0.5) { sfx.clank(1); sfx.crack(0.6, 1.4); T.open = 0.5; }
+  const T = thing, q = T.q, a = T.p; T.p += (dt / q.time) * how * (turbo > 0 && T.id !== "koyla" ? 4 : 1); const marks = q.time < 0.6 ? [0.5] : q.time < 1 ? [0.3, 0.66] : T.id === "koyla" ? [0.12, 0.34, 0.56, 0.78] : [0.22, 0.5, 0.78]; if (q.n && T.id !== "ghadi") for (const m of marks) if (a < m && T.p >= m) chip(0.6 + 0.4 * T.p); if (T.id === "can" && ((a * 4) | 0) !== ((T.p * 4) | 0) && T.p < 1) sfx.crumple(0.5); if (T.id === "ghadi" && a < 0.5 && T.p >= 0.5) { sfx.clank(1); sfx.crack(0.6, 1.4); T.open = 0.5; }
   if (T.id === "koyla") { const [x, y] = scr([T.x, T.y, T.z]); if (Math.random() < dt * 40 * T.p) { const s = rand(0, 6.3); part(x + Math.cos(s) * size1 * 0.7, y + Math.sin(s) * size1 * 0.7, Math.cos(s) * 120 * U, -rand(80, 260) * U, 0.6, 1.8 * U, 0xffa040, 0, 200, 1); } }
   if (T.p >= 1) crush(worn.on ? worn.vx * 0.3 : 0, worn.on ? worn.vy * 0.3 : 0);
 }
@@ -221,13 +232,14 @@ export const resize = () => { layout(); lv.resize(); };
 export function frame(now, dt) {
   layout(); begin(now); const pic = mirror(now, dt); if (!ready || !pic) { end(); return; } const pass = dt; if (lv.paused) dt = 0; time += dt; slow += (1 - slow) * (1 - Math.exp(-dt * 7)); const sd = dt * (slow < 0.97 ? slow : 1);
   for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= dt) <= 0) { const f = later[i][1]; later.splice(i, 1); f(); }
-  outline(worn, now, pass); hands(now, pass); lv.hold = !!gem || (dressed && !pilot && wear.t < DRESSED * 0.6); { const all = job.want.reduce((q, w) => q + w[1], 0), on = Math.floor((5 * (all - lv.goal.reduce((q, w) => q + w.left, 0))) / all + 0.01); if (on !== wear.lamps) wear.lamps = on; } if (pose.on && !pilot) { dress(dt, lock); wear.power = clamp((wear.t - 1.75) * 4, 0, 1) * (1 + (thing?.held ? 0.7 * thing.p : 0) + Math.max(0, bump) * 0.5); } bump = Math.max(0, bump - dt * 2.2); if (!lv.paused) things(dt); if (pose.on) gripping(dt); flying(sd); jewel(dt); moveParts(sd); moveSmoke(sd);
+  outline(worn, now, pass); hands(now, pass); lv.hold = !!gem || turbo > 0 || (dressed && !pilot && wear.t < DRESSED * 0.6); { const all = job.want.reduce((q, w) => q + w[1], 0), on = Math.floor((5 * (all - lv.goal.reduce((q, w) => q + w.left, 0))) / all + 0.01); if (on !== wear.lamps) wear.lamps = on; } if (pose.on && !pilot) { dress(dt, lock); wear.power = clamp((wear.t - 1.75) * 4, 0, 1) * (1 + (thing?.held ? 0.7 * thing.p : 0) + Math.max(0, bump) * 0.5) * (turbo > 0 ? 2 + 0.7 * Math.sin(time * 19) : 1); } bump = Math.max(0, bump - dt * 2.2); if (!lv.paused) { things(dt); runs(dt); } if (pose.on) gripping(dt); flying(sd); jewel(dt); moveParts(sd); moveSmoke(sd);
   const vis = worn.on || frozen ? 1 : pilot ? pilot.a : 0; shown += (vis - shown) * (1 - Math.exp(-dt * (vis ? 14 : 12))); if (worn.on && fit.k) light += (Math.min(1, 0.1 + 0.9 * fit.lamp) - light) * (1 - Math.exp(-dt * 6)); const l = pilot ? 1 : light, tint = l < 0.985 ? [0, 0, 0, (1 - l * l) * 0.8] : null;
   const shut = pose.on && !pilot && pose.closed > 0.5; if (shut !== wasShut) { wasShut = shut; if (wear.t > DRESSED && !thing?.held) sfx.servo(0.3, shut ? 1.15 : 0.85, 0.11); }
+  if (aura) fire();
   drawSmoke(false); const list = [], hand = pose.on && shown > 0.02; if (hand) parts(list, shown < 0.98 ? { tint, alpha: shown } : { tint }); scene(list, tint); panel(list); models(list, now, { among: hand ? rubber(shown, l) : null }); if (hand) gleam(shown);
   if (thing?.hot > 0.05) { const [x, y] = scr([thing.x, thing.y, thing.z]); glow(x, y, size1 * (1.4 + thing.hot), 0xff7a1a, 0.5 * thing.hot); } if (gem?.size) glow(gem.sx, gem.sy, gem.size * 1.5, 0xdcecff, 0.35 * Math.min(1, gem.t * 2)); if (flash) { flash.t += dt; const a = 1 - flash.t / 0.4; if (a <= 0) flash = null; else glow(flash.x, flash.y, H * (0.35 + 0.5 * (1 - a)), 0xfff2d8, a * a * 1.2); }
   drawSmoke(true); drawParts(); if (heere) number(heere, 46 + 6.5 * String(heere).length, 161, 30, 1, 0); icons.length = 0; lv.frame(pass); if (icons.length) models(icons, now);
   end(); quake = Math.max(0, quake - dt * 5); const q = quake * quake * 7 * U; canvas.style.transform = q > 0.2 ? `translate(${(Math.sin(time * 91) * q).toFixed(1)}px,${(Math.cos(time * 77) * q).toFixed(1)}px) scale(1.02)` : "";
 }
 export const test = { last, bring: (id) => bring(id), press: (p) => { thing.p = p; }, open: (v) => { thing.open = v; }, crush: () => crush(), blow: (x, y) => blow(x, y), lv, plan, get job() { return job; }, heere: (n) => { heere = n; }, dressed: () => { wear.t = 99; dressed = true; }, look: (n) => { wear.look = n; }, wear, hold, pose, thing: () => thing, still: (f) => (stuck = f), stand, now: () => ({ x: thing?.x, y: thing?.y }) };
-export const debug = () => ({ ready, loaded: !!M, on: worn.on, away: +away.toFixed(2), pilot: !!pilot, frozen: +frozen.toFixed(2), thing: thing && { id: thing.id, x: Math.round(thing.x), y: Math.round(thing.y), z: Math.round(thing.z), held: thing.held, big: thing.big, fall: !!thing.fall, p: +thing.p.toFixed(2), t: +thing.t.toFixed(2), calm: thing.t > 1 && Math.hypot(thing.vx, thing.vy) < 30 }, near: +near.toFixed(2), closed: +pose.closed.toFixed(2), grip: pose.on && thing ? scr(place(...middle())).slice(0, 2).map(Math.round) : null, K: Math.round(pose.palm.K), lit: wear.lamps, heere, lv: lv.debug(), bits: bits.length, gem: !!gem, late: late(), glove: gloveDebug() });
+export const debug = () => ({ turbo: +Math.max(0, turbo).toFixed(1), ready, loaded: !!M, on: worn.on, away: +away.toFixed(2), pilot: !!pilot, frozen: +frozen.toFixed(2), thing: thing && { id: thing.id, x: Math.round(thing.x), y: Math.round(thing.y), z: Math.round(thing.z), held: thing.held, big: thing.big, fall: !!thing.fall, p: +thing.p.toFixed(2), t: +thing.t.toFixed(2), calm: thing.t > 1 && Math.hypot(thing.vx, thing.vy) < 30 }, near: +near.toFixed(2), closed: +pose.closed.toFixed(2), grip: pose.on && thing ? scr(place(...middle())).slice(0, 2).map(Math.round) : null, K: Math.round(pose.palm.K), lit: wear.lamps, heere, lv: lv.debug(), bits: bits.length, gem: !!gem, late: late(), glove: gloveDebug() });

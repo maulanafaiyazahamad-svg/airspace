@@ -100,8 +100,8 @@ const colour = (paint, paint2, lamp, shine, gold = 0xb9bec6) => ({ dye: { paint,
 export const COLOURS = [colour(0xf0a500, 0x1d1e21, 0xff2606, 2.6), colour(0x1b1d21, 0x2c2f35, 0xff1408, 4, 0xc9482c), colour(0xe6eaf0, 0x272b33, 0x1a8cff, 3.2), colour(0xc10f1f, 0x1b1c20, 0xffe2b8, 1.6), colour(0xf08cb4, 0xf4eef0, 0xff3f9a, 2.6, 0xf0a98c), colour(0x3a1f8f, 0x15151c, 0x18f0d0, 2.2, 0x35c9c0)];
 // The lamps go on from the left, like the row at the top of the screen. Which end of theirs is on the left depends on the hand and its side, and it changes only when the row clearly points the other way.
 let way = 1; const lit = (i) => (way > 0 ? i : 4 - i) < wear.lamps;
-/** look: which colours. lamps: how many of the five on the back are lit. power: how bright all of them are. t: seconds since the parts began to come. */
-export const wear = { look: 0, lamps: 0, power: 0, t: 0, old: 0, turn: 9, grown: 1 };
+/** look: which colours. lamps: how many of the five on the back are lit. power: how bright all of them are. hot: how much the metal itself glows, 0 to 1. t: seconds since the parts began to come. */
+export const wear = { look: 0, lamps: 0, power: 0, hot: 0, t: 0, old: 0, turn: 9, grown: 1 };
 
 /* ---------- how the parts come: each at its time, from outside the picture, as if pulled by a magnet ---------- */
 const WAY = 0.44, PLAN = Array.from({ length: 33 }, () => ({ at: 0, from: [0, 0, 0], turn: [0, 1, 0, 0], u: 1 }));
@@ -151,7 +151,7 @@ export function rubber(alpha = 1, bright = Math.min(1, 0.1 + 0.9 * fit.lamp)) {
 const times = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
 /** Lays all parts on the hand. more: what they all get, e.g. a tint. */
 export function parts(list, more = {}) {
-  if (!m || !pose.on) return list; const C = COLOURS[wear.look], O = COLOURS[wear.old], shines = { lamp: C.shine * wear.power }, shone = { lamp: O.shine * wear.power }, dark = { lamp: 0 }, J = pose.J, pa = pose.palm, H = stage.H, h = unit(pa.A), al = unit(pa.B), N = times(pa.N, pa.K), a = pose.arm;
+  if (!m || !pose.on) return list; const C = COLOURS[wear.look], O = COLOURS[wear.old], shines = wear.hot > 0.01 ? { lamp: C.shine * wear.power, paint: 0.55 * wear.hot, paint2: 0.9 * wear.hot, rubber: 0.14 * wear.hot } : { lamp: C.shine * wear.power }, shone = { lamp: O.shine * wear.power }, dark = { lamp: 0 }, J = pose.J, pa = pose.palm, H = stage.H, h = unit(pa.A), al = unit(pa.B), N = times(pa.N, pa.K), a = pose.arm;
   const put = (part, o, X, Y, Z, id, unlit) => {
     const q = PLAN[id]; q.x = o[0]; q.y = o[1]; const u = clamp((wear.t - q.at) / WAY + 1, 0, 1); if (u <= 0) return; let x = o[0], y = o[1], z = o[2], c = C, l = shines;
     if (u < 1) { const w = 1 - u ** 2.3, v = [0, 1, 2].map((i) => (h[i] * q.from[0] + al[i] * q.from[1] + pa.N[i] * q.from[2]) * H * w); x += v[0]; y -= v[1]; z += v[2]; if (q.turn[3]) { const e = [0, 1, 2].map((i) => h[i] * q.turn[0] + al[i] * q.turn[1] + pa.N[i] * q.turn[2]), R = about(e[0], e[1], e[2], q.turn[3] * w); X = rotate(R, X); Y = rotate(R, Y); Z = rotate(R, Z); } }
