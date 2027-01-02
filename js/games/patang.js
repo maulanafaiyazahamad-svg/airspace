@@ -2,7 +2,7 @@
 // strings cross they rub, and the faster one cuts. A cut kite sails down and can be caught by hand. From the third level on
 // there are black kites that come to cut the player's own. In every tenth level a giant one hangs on several strings, and
 // in the fifth ones between them it rains cut kites. Every level has its time of day.
-import { stage, begin, end, draw, glow, drop, region, part as piece, paint, strip } from "../engine/gl.js";
+import { stage, begin, end, draw, glow, drop, region, pic, part as piece, paint, strip } from "../engine/gl.js";
 import { levels } from "../engine/levels.js";
 import { read } from "../engine/progress.js";
 import { ptr, hit, near } from "../engine/pointer.js";
@@ -261,7 +261,7 @@ const shadeOf = (c, k) => (Math.min(255, ((c >> 16) & 255) * k) << 16) | (Math.m
 /** My kite, its tails and my string, which reddens where it is about to part. */
 function mine() {
   const k = K, e = dayNow("raat"), c = tint(1); if (e > 0.05) glow(k.x, k.y, k.r * 2.1, k.dyes[0], 0.34 * e); if (gilt > 0) glow(k.x, k.y, k.r * 2.4, 0xffc62e, 0.5 * Math.min(1, gilt * 2)); tails(k); kite(k); drawKites(); threads(k, c, 0.95); const a = 0.35 + 0.65 * G.a, bad = k.hurt > 0.15 ? 0.5 + 0.5 * Math.sin(time * 26) : 0, col = gilt > 0 ? 0xffc62e : bad ? 0xff2a14 : c; if (gilt > 0) { const f = Math.min(1, gilt * 2) * (0.75 + 0.25 * Math.sin(time * 14)); dor(P, M, 15 * U, 9 * U, 0xffa21a, 0.3 * f, 0.3 * f, 1); for (let i = 0; i < 2; i++) { const j = Math.floor(rand(1, M - 1)) * 2; part(P[j], P[j + 1], rand(-40, 40) * U, rand(-20, 60) * U, 0.5, rand(1.5, 2.8) * U, 0xffe08a, 0, 200 * U, 1); } }
-  hang(LOOSE, M, G.x, G.y, G.x + 26 * U - G.vx * 0.02, H + 14 * U, 20 * U + sag[0] * 0.4, 0); dor(LOOSE, M, 1.35 * U, 1.7 * U, c, a * 0.9, a * 0.9); dor(P, M, 4.6 * U, 2.4 * U, col, 0.16 * a, 0.16 * a, 1); dor(P, M, 1.45 * U, 0.95 * U, col, a, a); if (e > 0.05) for (let i = 0; i < 3; i++) { const t = 0.86 - i * 0.13, q = t * (M - 1), j = q | 0, f = q - j; lamp(mix(P[j * 2], P[j * 2 + 2], f), mix(P[j * 2 + 1], P[j * 2 + 3], f), (16 - i) * U, e, i); }
+  hang(LOOSE, M, G.x, G.y, G.x + 26 * U - G.vx * 0.02, H + 14 * U, 20 * U + sag[0] * 0.4, 0); if (!bare || pilot) dor(LOOSE, M, 1.35 * U, 1.7 * U, c, a * 0.9, a * 0.9); dor(P, M, 4.6 * U, 2.4 * U, col, 0.16 * a, 0.16 * a, 1); dor(P, M, 1.45 * U, 0.95 * U, col, a, a); if (e > 0.05) for (let i = 0; i < 3; i++) { const t = 0.86 - i * 0.13, q = t * (M - 1), j = q | 0, f = q - j; lamp(mix(P[j * 2], P[j * 2 + 2], f), mix(P[j * 2 + 1], P[j * 2 + 3], f), (16 - i) * U, e, i); }
 }
 function leftover(k) { const s = k.string, m = s.length; for (let i = 0; i < m; i++) { T[i * 2] = s[i][0]; T[i * 2 + 1] = s[i][1]; } threads(k, k.own ? tint(1) : tint(0), 0.8); dor(T, m, 0.9 * U, 0.8 * U, k.own ? tint(1) : k.foe ? 0xf0142a : tint(0), 0.9, 0.5); }
 function ends() { for (let i = loose.length - 1; i >= 0; i--) { const o = loose[i]; o.t += real; if (o.t > 0.9) { loose.splice(i, 1); continue; } o.q.forEach((p, j) => { p[3] += 900 * U * real; p[0] += p[2] * real; p[1] += p[3] * real * (j / 7); T[j * 2] = p[0]; T[j * 2 + 1] = p[1]; }); dor(T, 8, 1 * U, 1 * U, tint(0), 0.8 * (1 - o.t / 0.9), 0.8 * (1 - o.t / 0.9)); } }
@@ -281,9 +281,19 @@ function fireworks() {
   for (let i = bangs.length - 1; i >= 0; i--) { const b = bangs[i]; b.t += real; if (b.t < b.up) { const e = 1 - (1 - b.t / b.up) ** 2, y = mix(cy(0.76, "sky"), b.y, e); glow(b.x, y, 5 * U, 0xffd9a0, 0.9); glow(b.x, y + 7 * U, 3 * U, 0xff9a4a, 0.6); continue; } const q = (b.t - b.up) / 1.5; if (q >= 1) { bangs.splice(i, 1); continue; } const r = b.r * (1 - (1 - q) ** 3), a = (1 - q) ** 1.4; if (q < 0.12) glow(b.x, b.y, b.r * 1.6, 0xffffff, 0.8 * (1 - q / 0.12)); for (let j = 0; j < b.n; j++) { const g = (j / b.n) * 6.283 + b.n, s = 0.62 + 0.38 * ((j * 7) % 5) / 4, x = b.x + Math.cos(g) * r * s, y = b.y + Math.sin(g) * r * s + 26 * U * q * q; glow(x, y, (4.4 - 2 * q) * U, j % 3 ? b.rgb : 0xffffff, a * (q > 0.5 && (j + ((time * 20) | 0)) % 2 ? 0.4 : 1)); } }
 }
 /** The player's hand in front of the city, in the light of the time of day. */
+/** Without the drawn hand: only the wooden reel with the string, where the player's own hand is. It turns with the kite's string. */
+let reel = null, spun = 0, bare = false;
+function firki(a) {
+  reel ||= region(paint(440, 180, (c) => {
+    const wood = (x0, x1, y0, y1, r) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#8a4f1f"); g.addColorStop(0.28, "#f0b978"); g.addColorStop(0.6, "#c07f3e"); g.addColorStop(1, "#5c3010"); c.fillStyle = g; c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, r); c.fill(); };
+    wood(4, 436, 76, 104, 13); wood(0, 60, 68, 112, 18); wood(380, 440, 68, 112, 18); const g = c.createLinearGradient(0, 24, 0, 156); g.addColorStop(0, "#a30f4c"); g.addColorStop(0.3, "#ff6fa6"); g.addColorStop(0.55, "#f02a74"); g.addColorStop(1, "#7a0636"); c.fillStyle = g; c.beginPath(); c.moveTo(112, 46); c.quadraticCurveTo(220, 8, 328, 46); c.lineTo(328, 134); c.quadraticCurveTo(220, 172, 112, 134); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1.6; for (let x = 118; x < 326; x += 7) { const k = Math.sin(((x - 112) / 216) * Math.PI) * 19; c.beginPath(); c.moveTo(x, 46 - k + 2); c.quadraticCurveTo(x + 9, 90, x + 3, 134 + k - 2); c.stroke(); } wood(92, 118, 14, 166, 12); wood(322, 348, 14, 166, 12); }), { mip: true });
+  spun += (Math.hypot(G.vx, G.vy) / U) * real * 0.02; const w = 168 * U, tilt = clamp(G.vx / (3800 * U), -0.24, 0.24) + 0.012 * Math.sin(spun * 9); draw(pic.dot, G.x, G.y + 46 * U, 200 * U, 60 * U, 0, 0.3 * a, 0); draw(reel, G.x, G.y + 26 * U, w, (w * 180) / 440, tilt, a);
+}
 const LIT = { din: [1.06, 1.03, 0.98], shaam: [1.0, 0.72, 0.52], raat: [0.34, 0.36, 0.6] }, lit = [1, 1, 1];
 function hand() {
   if (pilot) { demoHand(G.x, G.y, !job.rain || time - caughtAt < 0.35, G.a * 0.97); return; } const a = LIT[(was || now_).name], b = LIT[now_.name], t = ease(blendT); for (let i = 0; i < 3; i++) lit[i] = mix(a[i], b[i], t);
+  if (bare) { firki(clamp(G.a * 1.4, 0, 1)); return; }
   if (me.on || G.a > 0.02) drawHands([me], stage.t, { light: lit, alpha: clamp(G.a * 1.4, 0, 1) });
 }
 /* ---------- screen ---------- */
@@ -297,12 +307,12 @@ function pictures(o) {
 }
 function scatter() { far = Array.from({ length: [7, 10, 14, 18, 20][quality.level] }, (_, i) => { const d = Math.random(), u = rand(-0.3, 0.3); return { u, v: rand(0.2, 0.68), lean: rand(-0.07, 0.07), f: rand(0.3, 0.7), phase0: rand(0, 6), phase: 0, r: mix(5, 12.5, d * d) * U, haze: mix(0.62, 0.28, d), turn: 0, yaw: 0, pitch: 0.3, flutter: 1, bulge: 1, design: i % 9, dyes: any(DYES) }; }); }
 export async function open() {
-  camWindow(true); alive = true; time = slow = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = big = job = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; shows = true; said = caughtAt = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
+  try { bare = localStorage.getItem("shahzad.patang.reel") === "1"; } catch {} camWindow(true); alive = true; time = slow = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = big = job = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; shows = true; said = caughtAt = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
   try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("patang"); layout(); G.x = G.px = W / 2; G.y = G.py = H * 0.75;
   const first = TIMES[plan(read("patang").at).day], s = await loadTime(first); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openMine(); openKites(); scatter(); A = o; for (const t of TIMES) if (t !== first) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
   await lv.open();
 }
-export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); if (A) { drop(A.sheet); dropTime(now_); dropTime(was); now_ = was = null; closeKites(); A = null; } job = big = null; dropDemo(); others = []; falls = []; later = []; K = null; }
+export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); drop(reel); reel = null; if (A) { drop(A.sheet); dropTime(now_); dropTime(was); now_ = was = null; closeKites(); A = null; } job = big = null; dropDemo(); others = []; falls = []; later = []; K = null; }
 export function resize() { if (A) { layout(); scatter(); lv.resize(); } }
 export { looks as look };
 const looks = { dim: 0 };

@@ -56,6 +56,7 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     tools/khiladi/khel node tools/khiladi/camera.js phal,aam     twelve kinds of trouble with the camera (busy, silent, dark, stops, freezes): does the game open and go on? Run it after every change of the camera in `core.js`
     PHONE=weak tools/khiladi/khel node tools/khiladi/doctor.js   every game in one line: our own work per picture, how late the picture is, programs the chip meets while somebody plays. GPU=1: how heavy the drawing is
     PHONE=mid tools/khiladi/khel node tools/khiladi/pace.js      how long does somebody wait between two levels, and how long does nothing happen in one?
+    PHONE=weak FAST=1 tools/khiladi/khel node tools/khiladi/bandar.js all 40    a monkey plays every game: wild hands, buttons at random, out and in again. Prints errors, NaN and what stands still. About ten games in two minutes
     node tools/khiladi/door.mjs    does the tracker's worker find a small hand far away and follow it? With a made-up tracker, in a second. Run it after every change in `track-worker.js`
     tools/khiladi/khel node tools/khiladi/heavy.js jodo          what costs the graphics chip most
     PHONE=weak tools/khiladi/khel node tools/khiladi/lag.js aam  how late is the hand, and how far beside its place
