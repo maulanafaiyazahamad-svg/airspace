@@ -68,9 +68,15 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     PHONE=bad FAST=1 tools/khiladi/khel node tools/khiladi/pakad.js aam,jodo,carrom pinch,loose,fist,rest small,child,grown 14    does the hand hold what somebody means to hold? Trembling hands, fingers that don't quite close, a camera that loses them: how many tries take, fall out, reach the goal. Three rows in a minute
     BUILT=1 tools/khiladi/khel node tools/khiladi/built.js   opens every game of the finished app (`dist/`), in place of `tools/built.js`. A few games at a time, or it takes minutes
 
+**The real tracker runs there too** (since 2 January 2027, `tools/khiladi/asli.mjs`: the app's own worker and models in Node, 15 ms a picture). `ASLI=1` in front of any tool: the hand of the app is painted into the camera's picture, and the games only get what the tracker sees in it. So ask it, not only the scripted hand, whenever it is about signs, holding or a hand that isn't found:
+
+    ASLI=1 PHONE=mid FAST=1 tools/khiladi/khel node tools/khiladi/dekho.js plain,far,tiny,dim,left,blur     is every sign seen, and read right? WHY=1 says what it was taken for
+    ASLI=1 PHONE=mid FAST=1 tools/khiladi/khel node tools/khiladi/pakad.js aam,jodo pinch,fist,rest child 8    does the hand hold things, with the real tracker?
+    tools/khiladi/khel node tools/khiladi/hand.js /tmp/hs/back 0 -7 0     the same hand from another side (yaw 180 is the palm, 0 the back, 90 the edge), then HANDSET=/tmp/hs/back in front of the two above
+
 `blind("draws")` (and `FAST=1`) leaves out all drawing until a picture is saved. What the app reads back from the chip is then old or empty: `outline.js` finds the edges of the hand in the wrong place, and henna and rings drift off the fingers. So no pictures of Sajo that way (`photo.js` draws everything there).
 
-It can't check: a real hand with the real tracker, the speed of a real phone, sound, how buttons and numbers of the page look (they are drawn simply). Two tests fail there for that reason (real tracker, the first one of Anguthi).
+It can't check: the skin, light and camera of a real room (the painted hand is clean and sharp), the speed of a real phone, sound, how buttons and numbers of the page look (they are drawn simply). Two tests fail there for that reason (real tracker, the first one of Anguthi).
 
 ## How the app gets onto the phone, and why it is built
 
@@ -419,4 +425,6 @@ tracker isn't loaded. `tools/test.js` has ready-made poses.
 - A fist that opened flung the mango aside at 700 px a second: the place of the grip jumped from the knuckles to the thumb. After a fist the knuckles count for a quarter of a second more.
 - Resting on a thing takes it, so a mango that had just been thrown was caught again by the very hand it flew past. Nothing is taken for 0.7 s after letting go, and nothing that flies.
 - `ptr.keep` was set at the top of a game's `open()`, and a line further down `openMirror()` put it out again (`handOf()` resets the pointer). So in Aam Todo, Jodo and Carrom things still fell out of the hand, half of them in Jodo, and only a player with a bad camera (`PHONE=bad`, `pakad.js`) showed it. After such a repair measure every game it is meant for.
+- A pointing hand seen from its edge, as when somebody writes with the phone in the other hand, was read as "point" 38 times of 100, from far away 11 times: the tracker took the one finger it saw for the little one, and the games saw an open hand or a grab. Nobody had noticed, because all films showed the palm or the back.
+  `alone()` in `core.js` gives the finger its right name, and a small hand is looked at from near (`closer()` in `track-worker.js`). Pinching seen from the edge is still right only 65 to 75 times of 100: the resting hand helps there.
 - A lost hand that is kept for 0.9 s is right for carrying and wrong for Cricket: the ball didn't wait for the hand any more. Such a thing is switched on by the games that need it (`ptr.keep`).
