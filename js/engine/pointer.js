@@ -46,7 +46,7 @@ export const sighted = (i) => hand.pts[i];
 /** For games that show the camera a moment late and put the player's hand in front of things (front.js): f(now, dt) gives the hand of the picture that is shown, and ptr is that hand, so that what is held sits exactly between
  *  the fingers that are seen. Without it (null) ptr is guessed ahead of the tracker, for games that show the live camera. */
 let own = null, ownAt = 0;
-export function handOf(f) { own = f; ownAt = 0; resetPointer(); }
+export function handOf(f) { const k = ptr.keep; own = f; ownAt = 0; resetPointer(); ptr.keep = k; }      // a game has said before that what is held stays
 export function resetPointer() { tone = null; gone = back = shutFor = openFor = 0; rest.id = null; rest.t = 0; ptr.keep = ptr.soft = ptr.keen = ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
 
 export function track(now, dt) {

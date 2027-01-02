@@ -133,6 +133,7 @@ test("home: all stars together with a name for them, and the last game one tap a
   await app.page.evaluate(() => { localStorage.setItem("shahzad.lv.phal", JSON.stringify({ at: 7, stars: [3, 3, 3, 3, 2, 3] })); localStorage.setItem("shahzad.lv.rail.jod", JSON.stringify({ at: 2, stars: [3] })); localStorage.setItem("shahzad.last", "phal"); }); await app.page.goto(app.base); await app.until(() => !document.getElementById("mine").hidden, null, "no card");
   const t = await app.page.evaluate(() => document.getElementById("mine").textContent.replace(/\s+/g, " ")); check(t.includes("20") && t.includes("Achha khiladi") && t.includes("Phal Kaato, level 7"), "the card says: " + t); await app.wait(900); await app.shot("card");
 });
+for (const id of ["aam", "jodo", "carrom", "abc", "drawing"]) test(`what is held stays in the hand while the camera loses it: ${id}`, id, async (app) => { await app.wait(300); check(await app.page.evaluate(() => window.shahzad.ptr.keep) === true, "the game forgot to ask for it, or something put it out while the game opened"); });
 test("home opens and shows the version", null, async (app) => {
   await app.page.goto(app.base);
   await app.until(() => document.getElementById("spName").textContent === "SHAHZAD", null, "the name is not whole");

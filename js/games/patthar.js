@@ -60,7 +60,9 @@ function idles() {
   B.y.to = Math.sin(time * 1.25) * 5 * U; B.lean.to = Math.sin(time * 0.83) * 0.035; B.yaw.to = 0.36 + Math.sin(time * 0.6) * 0.09; B.tip.to = Math.sin(time * 1.05) * 0.04; B.bend.to = 0.1 + Math.sin(time * 0.9) * 0.05; B.side.to = 0;
 }
 /** What it will show, chosen before the count. Never the same three times running. */
-function pick() { let c = (HABIT[job.habit] || (() => (Math.random() * 3) | 0))(); if (last.length > 1 && last[0] === c && last[1] === c) c = (c + 1 + ((Math.random() * 2) | 0)) % 3; last.unshift(c); return c; }
+/** In the first two levels it often takes what loses to the player's last sign: small children like to show the same one again, and the first win has to come soon. */
+let before = -1;
+function pick() { let c = lv.n < 3 && before >= 0 && Math.random() < 0.5 ? (before + 2) % 3 : (HABIT[job.habit] || (() => (Math.random() * 3) | 0))(); if (last.length > 1 && last[0] === c && last[1] === c) c = (c + 1 + ((Math.random() * 2) | 0)) % 3; last.unshift(c); return c; }
 function count() { phase = "count"; t = u = 0; beat = 0; spoken = 0; choice = next ?? (pilot ? SHOW[round % 3][1] : pick()); next = null; fake = Math.random() < level()[3] ? (choice + 1 + ((Math.random() * 2) | 0)) % 3 : -1; H.pose("fist", 520); sfx.servo(0.7, 1.1, 0.14); seenAs = []; Object.assign(B.lean, { to: 0 }); B.side.to = 0; B.bend.to = 0; B.yaw.to = 0.3; B.tip.to = 0; B.y.to = HH * 0.05; }
 const LEAD = 0.32;
 /** The three swings: up slowly, down hard. */
@@ -103,7 +105,7 @@ const single = (p, o) => { const a = thing(p, o); return { a, set(x, y, z, size,
 const middle = () => H.point(3, [0, 0, 0.42]), make = (k, bot) => (k === SCISSORS ? pair({ dye: bot ? H.dye.paint === 0x17191f ? H.dye.paint2 : H.dye.paint : 0x1f7bff }) : single(k === STONE ? "stone" : "sheet"));
 function decide(k) {
   mine = k; phase = "fight"; t = 0; const p = middle(), q = [me.x, clamp(me.y, HH * 0.5, HH * 0.9)], c = [mix(W / 2, q[0], 0.2), clamp(mix(p[1], q[1], 0.6), HH * 0.55, HH * 0.6)]; B.y.to = -HH * (choice === STONE ? 0.035 : 0.085); if (!pilot && shows) { shows = false; try { localStorage.setItem(KNOWS, "1"); } catch {} }
-  fight = { mine: k, bot: choice, win: k === choice ? 0 : beats(k, choice) ? 1 : -1, c, home: [q, p], A: make(k, false), B: make(choice, true), hit: false, done: 0, spin: rand(0, 6), step: 0 }; sfx.swish(0.8);
+  if (!pilot) before = k; fight = { mine: k, bot: choice, win: k === choice ? 0 : beats(k, choice) ? 1 : -1, c, home: [q, p], A: make(k, false), B: make(choice, true), hit: false, done: 0, spin: rand(0, 6), step: 0 }; sfx.swish(0.8);
 }
 /** The first moment: both fly out of the hands to their places. side 1 = the player's, below, -1 = the robot's, above. */
 function flies(T, side, x, y, z = 0) { const h = fight.home[side > 0 ? 0 : 1], e = over(T / 0.42), k = ease(T / 0.3); return [mix(h[0], x, e), mix(h[1], y, e) , mix(0, z, e) + Math.sin(Math.min(1, T / 0.42) * PI) * 90 * U, SZ * mix(0.25, 1, k)]; }

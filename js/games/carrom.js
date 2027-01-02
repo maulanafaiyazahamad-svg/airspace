@@ -41,11 +41,11 @@ const knows = () => localStorage.getItem(KNOWS), rival = () => !duo && !!job && 
 /* ---------- a level ---------- */
 const lv = levels("carrom", { name: "Carrom", begin: setUp, quiet: true });
 const coin = (x, y, z) => { for (const [r, dy] of [[G.kaali, 0.15], [G.safed, -0.13]]) draw(r, x, y + dy * z, z * 1.05, (z * 1.05 * r.h) / r.w); }, goti = (x, y, z) => draw(G.striker, x, y, z * 1.18, (z * 1.18 * G.striker.h) / G.striker.w), other = (x, y, z) => draw(face, x, y, z, z);
-/** Some pieces and so many shots, or the robot sits on the other side and both need the same number of points. Who loses again and again gets a few shots more. */
+/** Some pieces and so many shots, or the robot sits on the other side and both need the same number of points. Who loses again and again gets a few shots more, a phone that sees the hand late gives one more. */
 let chain = 0;                                         // pieces pocketed without a shot that missed in between
 function setUp(n) { chain = 0;
   job = level(n); duo = pilot = false; hush(); later = [];
-  if (job.coins) { const all = job.shots + Math.min(3, lv.fails); lv.count(all, job.three, job.two); lv.goals([{ n: job.coins.length, icon: coin }, { n: all, stock: true, icon: goti }]); }
+  if (job.coins) { const all = job.shots + Math.min(3, lv.fails) + Math.round(lv.late); lv.count(all, job.three, job.two); lv.goals([{ n: job.coins.length, icon: coin }, { n: all, stock: true, icon: goti }]); }
   else { lv.keep(); lv.fill(0); lv.goals([{ n: job.need, icon: coin }, { n: job.need, rival: true, icon: other }]); }
   deal();
 }

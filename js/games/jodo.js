@@ -132,7 +132,7 @@ function movePieces(dt) {
     // an empty hand on the thing itself turns it round
     else if (ptr.down && !turning && ended < 0 && Math.abs(ptr.gx - A.x) < 165 * U && Math.abs(ptr.gy - A.y) < 135 * U) { turning = { x: ptr.gx, yaw: A.yaw }; sfx.soft(); demo = null; idle = 0; } }
   if (turning) { if (ptr.grab) A.want = turning.yaw + (ptr.gx - turning.x) / (80 * U); else { A.want += clamp(ptr.fx / (80 * U), -7, 7) * 0.22; turning = null; } }
-  if (held && ptr.up) { const p = held, [q, d] = target(p); if (q && d < (46 * U + 0.35 * radius(p.part)) * 1.35) fly(p, q); else { held = null; p.mode = "float"; p.vx = clamp(ptr.fx, -1500 * U, 1500 * U); p.vy = clamp(ptr.fy, -1500 * U, 1500 * U); if (Math.hypot(p.vx, p.vy) > 700 * U) sfx.swish(0.5); } }
+  if (held && ptr.up) { const p = held, [q, d] = target(p); if (q && d < (46 * U + 0.35 * radius(p.part)) * 1.7) fly(p, q); else { held = null; p.mode = "float"; p.vx = clamp(ptr.fx, -1500 * U, 1500 * U); p.vy = clamp(ptr.fy, -1500 * U, 1500 * U); if (Math.hypot(p.vx, p.vy) > 700 * U) sfx.swish(0.5); } }
   for (const p of [...pieces]) {
     p.age += dt; p.a = Math.min(1, p.a + dt * 3);
     if (p.mode === "float") {
