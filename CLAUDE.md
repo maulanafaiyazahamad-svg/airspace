@@ -56,6 +56,7 @@ To release a change: edit, bump `js/version.js` ("v28"), `node tools/build.mjs`,
     tools/khiladi/khel node tools/khiladi/camera.js phal,aam     twelve kinds of trouble with the camera (busy, silent, dark, stops, freezes): does the game open and go on? Run it after every change of the camera in `core.js`
     PHONE=weak tools/khiladi/khel node tools/khiladi/doctor.js   every game in one line: our own work per picture, how late the picture is, programs the chip meets while somebody plays. GPU=1: how heavy the drawing is
     PHONE=mid tools/khiladi/khel node tools/khiladi/pace.js      how long does somebody wait between two levels, and how long does nothing happen in one?
+    node tools/khiladi/door.mjs    does the tracker's worker find a small hand far away and follow it? With a made-up tracker, in a second. Run it after every change in `track-worker.js`
     tools/khiladi/khel node tools/khiladi/heavy.js jodo          what costs the graphics chip most
     PHONE=weak tools/khiladi/khel node tools/khiladi/lag.js aam  how late is the hand, and how far beside its place
     PHONE=weak tools/khiladi/khel node tools/khiladi/likho.js abc child     can every letter be written?
@@ -134,11 +135,13 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Chudi | an arm held up / shaken | bangles come over the hand and slide along the arm with its slope / they jingle |
 | Nail | a hand seen from its back, a turned or folded finger too | wears a look on its nails. From the inside only the ends show beyond the fingertips. A new look runs over the old one like polish |
 | Anguthi | a hand seen from its back, turned or bent too | rings slide on over the fingertips, one finger after the other, and stay on the lowest bones. Stones flash when the hand turns. The butterfly opens its wings and flies a round now and then, or when the hand shakes. The snake crawls once around the finger. From the inside only the bands are seen, a fist hides them |
+| Dulhan, Mehndi, Chudi, Nail, Anguthi | the hand turned over, or just dressed completely | a wave of glitter runs from the wrist to the fingertips (`glitters()` in `sajao.js`) |
 | Dulhan | a hand held up | everything at once in colours that go together: henna grows, bangles come, then rings, then nails. The button with the hand brings the next of five whole looks, the others still change one part |
 | Dulhan, Mehndi, Chudi, Nail, Anguthi | the buttons: flower, dot, rings, a fingertip, a ring with a stone, a hand | next design / real henna, gold, white / next set of bangles / next look for the nails / next set of rings / next whole look. In the air only a pointing finger presses them, because an open hand is always about. All of it can be worn together |
 | Jodo | pinch or fist on a floating piece, carry it | its places glow, the thing turns so that one can be seen, near it the piece snaps in. Let go elsewhere it floats back |
 | | pinch or fist on the thing itself, move sideways | turns it round |
 | | the finished car / helicopter | drives / flies after the finger. When the stars come, or without a hand, it goes its own way and leaves |
+| | (six golden stars around the finished car or helicopter) | are picked up by leading it there (`ride()` in `jodo.js`) |
 | | the finished rocket | counts down and takes off, its capsule comes back on a parachute and can be caught with the hand |
 | | (levels) | something half built within the time. Later the pieces drift about, the thing turns by itself, and its empty places are only seen while a piece is held. Every fifth level is a workshop: three broken things roll in one after the other |
 | | the buttons star / car, rocket, helicopter | the levels / building that one without levels and without a clock. Every time it is finished it gets another colour |
@@ -154,6 +157,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | Patang | the hand holds the string, any hand shape | the kite follows it, only higher up. A tug makes it leap. The hand on the screen is the 3D hand, it does with its fingers what the player's own hand does. A level is so many kites within the time |
 | | the string across another one, moving fast | cuts it, that counts one. A resting string takes long. The cut kite sails down |
 | | any touch on a falling kite | catches it, one more and a little time back. Golden ones give four seconds |
+| | (three strings cut quickly one after the other) | the own string turns golden for five seconds: it cuts at a touch, nobody can cut it, the time waits (`gild()`) |
 | | (black kites with eyes, asked for from level 3 on) | have tougher strings, and come and cut the player's string if it rests. The lost kite can be caught, or it costs five seconds |
 | | (every fifth level) | a rain of cut kites, caught with the open hand. Every tenth level a giant black kite on several strings, all of them have to be cut, a lost kite costs a star. The sky is day, evening or night by the level |
 | Patthar Kaagaz | a fist that swings along three times, then a fist, an open hand or a V when the voice says "kainchi" | stone, paper, scissors against a robot's hand. The three things fly out of the hands and fight. A lost round costs the robot a lamp and its hand bursts, three make it fall to pieces, and the level is won. Every level is another robot, faster, with other colours and habits, every fifth one is bigger and takes four or five hits. Two wins running hit twice. The player's three lamps are the stars |
@@ -208,7 +212,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 - `js/core.js`: camera and torch, the hand tracker (in `track-worker.js`, on the page if that fails) with a
   watchdog, the `hand` object with its signs, the old sounds. Robot and keyboard read `hand` directly. The tracker runs on the processor, so that the graphics chip belongs to the game, and with a quick model for the points
   (`assets/model/hand_points_lite.tflite`, made by `tools/hands/`): half the time, the same quality. A very strong phone gets the full model, one that is too slow tries the graphics chip at its next start (`measured()`).
-  The worker also measures the light and brightens a dark picture for the tracker.
+  The worker also measures the light and brightens a dark picture for the tracker, and while no hand is seen it looks at parts of the picture as large as the whole, so that a hand far away is found too (`near` in `track-worker.js`).
   The camera: `open()` asks up to eight times with fewer wishes each time, and only takes a camera that gives a picture. `guard()` opens it again when it ended or its picture stands still. `cameraLog` goes to "Jaanch".
 - `js/engine/`: what the games share.
   - `pointer.js`: `ptr`, the hand made smooth between two sightings, and one "grab" for pinch and fist. `fx`, `fy` is the speed of something let go, never faster than the hand was really seen to move (`pace()`). `grip()` says where a held

@@ -2,7 +2,7 @@
 // colour on the skin, inside and back of the hand each with its own. Chudi: bangles that slide and jingle. The camera picture is
 // shown a moment late (engine/mirror.js), so what is worn never slips. Every press on a button brings the next one. Dulhan: all of it
 // at once, in colours that go together.
-import { stage, begin, end } from "../engine/gl.js";
+import { stage, begin, end, glow } from "../engine/gl.js";
 import { openMirror, closeMirror, mirror, worn, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline, fit, outlineDebug } from "../engine/outline.js";
 import { openEdge } from "../engine/edge.js";
@@ -74,10 +74,17 @@ export function frame(now, dt) {
     outline(worn, now, dt);
     if (worn.on) { if (at >= 0 || set >= 0) follow(fit); away = 0; if (!tried) { tried = true; if (demo) again(); } age(dt); slide(worn, dt); waited += dt; while (plan.length && waited > plan[0][0]) plan.shift()[1](true); } else away += dt;
     if (worn.a > 0.01 && fit.k) { if (bangleBack(worn)) paintSkin(worn.a); if (at >= 0) paintHenna(designs[at][0], designs[at][1], state, PAINTS[paint].paint, worn.a); bangleFront(); if (nail >= 0) { if (worn.on) ageNails(dt); paintNails(worn); } if (ring >= 0) R.drawRings(worn, now, dt); }
-    moveParts(dt); drawParts();
+    if (plan.length) planned = true; else if (planned && worn.on) { planned = false; glitter(); } glitters(dt); moveParts(dt); drawParts();
     demo = !tried && away > 1.6 && !ptr.on; if (demo) shows(now, dt);
   }
   end(); window.__measure?.();
+}
+// A hand that turns over, or that has just been dressed completely, glitters: a wave of light runs from the wrist to the fingertips.
+let wave = 0, side = 0, rested = 9, planned = false; const WAY = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]], SHINE = [0xffffff, 0xffe7a8, 0xffc9e6, 0xffd24a, 0xbfe6ff];
+function glitter() { wave = 0.01; rested = 0; sfx.glint?.(0.5); buzz(12); }
+function glitters(dt) {
+  rested += dt; const now_ = ptr.palm > 0.4 ? 1 : ptr.palm < -0.4 ? -1 : side; if (side && now_ !== side && rested > 2.4) glitter(); side = now_; if (!wave || !worn.on) return; wave += dt / 0.75; if (wave >= 1.1) { wave = 0; return; }
+  const P = fit.pts, k = ptr.size / 110; for (const w of WAY) { const q = Math.min(3.999, wave * 4), i = Math.floor(q), f = q - i, a = P[w[i]], b = P[w[i + 1]], x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; glow(x, y, 20 * k, 0xfff0c8, 0.55 * Math.sin(Math.min(1, wave) * Math.PI)); for (let j = 0; j < 2; j++) part(x + (Math.random() - 0.5) * 20 * k, y + (Math.random() - 0.5) * 20 * k, (Math.random() - 0.5) * 70, -20 - Math.random() * 60, 0.35 + Math.random() * 0.55, (1 + Math.random() * 1.9) * k, SHINE[(Math.random() * 5) | 0], undefined, 60, 1.5); }
 }
 /** Nobody is there: a hand shows what can be worn. Henna grows on its inside, then it turns around; everything else is seen on its back. */
 function shows(now, dt) {
@@ -86,5 +93,5 @@ function shows(now, dt) {
   const h = demoWorn(x, y, yaw, { a, ink: at >= 0 && designs[at] ? { inside: designs[at][0], back: designs[at][1], drawn: Math.min(1.05, t / 2.6), paint: PAINTS[paint].paint } : null, dye: [0.62, 0.07, 0.13], bare: set >= 0 ? 0.34 : 0 }); if (!h) return;
   const all = () => { h.draw(); if (back && nail >= 0) { ageNails(dt); nailsOn(h, a); } if (back && ring >= 0) R.ringsOn(h, now, dt, a); }; if (set >= 0) banglesOn(h, dt, a, all); else all();
 }
-export const test = { set: (s) => Object.assign(state, s), henna: (i) => nextHenna(i), wear: (i) => nextSet(i), nails: (i) => nextNails(i), nailTime, rings: (i) => nextRings(i), all: (i) => nextWhole(i), ringTime: (t) => R.ringTime(t), wake: (o) => R.wake(o), LOOKS, paint: (i) => { paint = i; show(); }, off: () => { at = -1; show(); }, worn, fit };
+export const test = { glitter, get wave() { return wave; }, set: (s) => Object.assign(state, s), henna: (i) => nextHenna(i), wear: (i) => nextSet(i), nails: (i) => nextNails(i), nailTime, rings: (i) => nextRings(i), all: (i) => nextWhole(i), ringTime: (t) => R.ringTime(t), wake: (o) => R.wake(o), LOOKS, paint: (i) => { paint = i; show(); }, off: () => { at = -1; show(); }, worn, fit };
 export const debug = () => ({ ready, at, set, nail, paint, state, demo, on: worn.on, late: late(), bangles: bangles(), wearing: wearing(), nails: nails(), ring, whole, plan: plan.length, rings: R ? R.rings() : null, fit: outlineDebug(), k: fit.k, face: [...fit.face].map((v) => +v.toFixed(2)) });

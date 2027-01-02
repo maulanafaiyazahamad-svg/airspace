@@ -35,7 +35,7 @@ function plan(n) {
     const w = n % 5, others = 3 + Math.round(d(1) + k), any = [0, 18 + 8 * k, 0, 12 + 6 * k, 15 + 7 * k][w], black = [0, 3, 6 + 3 * k, 3 + 3 * k, 4 + 3 * k][w], gold = w === 3 || d(2) < 0.35 ? 1 : 0;
     l = n % 10 === 0 ? { boss: Math.min(5, 2 + ((n / 10) | 0)), others: 1, foes: 1 } : w === 0 ? { rain: 1 - 0.42 * k, any: 16 + 16 * k, time: 46 } : { others, foes: w === 2 || d(3) < k ? 2 : 1, any, black, gold, time: 58 }; l.day = day;
   }
-  const o = { others: 0, foes: 0, any: 0, black: 0, gold: 0, ...l, k }, more = Math.min(1, (n - 1) / 4); o.any *= 1 + 0.4 * more; o.black *= 1 + 0.25 * more; if (o.time) o.time *= 1 - 0.3 * more; for (const q of KIND) o[q] = Math.round(o[q]); return o;      // the robot players won every level with three stars and most of the time left
+  const o = { others: 0, foes: 0, any: 0, black: 0, gold: 0, ...l, k }, more = Math.min(1, (n - 1) / 4); o.any *= (1 + 0.4 * more) * (1 + 0.3 * k); o.black *= (1 + 0.25 * more) * (1 + 0.2 * k); if (o.time) o.time *= (1 - 0.3 * more) * (1 - 0.3 * k); for (const q of KIND) o[q] = Math.round(o[q]); return o;      // the robot players won every level with three stars and most of the time left
 }
 const DYES = [[0xff2458, 0xffd21c, 0x1fa8ff], [0xffc400, 0xe8174b, 0xffffff], [0x18b86a, 0xfff2c2, 0xff6a00], [0x2f6bff, 0xffffff, 0xff2f62], [0xff6f0f, 0xffffff, 0x12924f], [0xff4fa0, 0xfff36b, 0x7a35ff], [0x8a3cff, 0xffe14a, 0xff4f9a], [0x00b7c2, 0xff3d57, 0xfff0a8], [0xffffff, 0xff2f55, 0x2b62ff], [0xe81e2e, 0xffffff, 0xffc21c], [0xc8f03c, 0xff3f8e, 0x1b46d8]];
 const FOE = [0x16161c, 0xf2f2f2, 0xf0142a], AT = (n) => DESIGNS.indexOf(n);
@@ -153,8 +153,8 @@ function sparks(x, y, v, heat, bad, dt) {
   zipT -= dt; if (zipT <= 0) { zipT = 0.075; sfx.zip(0.25 + 0.5 * heat, bad ? 0.62 : 0.9 + heat * 0.7); if (bad) buzz(16); }
 }
 const learnt = () => { shows = false; try { localStorage.setItem(KNOWS, "1"); } catch {} };
-/** Three strings cut quickly one after the other: for six seconds the player's own string is golden. It cuts at a touch, nobody can cut it, others come at once, and the time waits. */
-function gild() { gilt = 6; wait = 0; for (const o of others) o.theirs = 0; flash(G.x, G.y, 1.3, 0xffd24a); sfx.servo?.(1, 1.6, 0.35); buzz([30, 30, 60]); }
+/** Three strings cut quickly one after the other: for five seconds the player's own string is golden. It cuts at a touch, nobody can cut it, others come at once, and the time waits. */
+function gild() { gilt = 5; wait = 0; for (const o of others) o.theirs = 0; flash(G.x, G.y, 1.3, 0xffd24a); sfx.servo?.(1, 1.6, 0.35); buzz([30, 30, 60]); }
 /** The other string is through. */
 function cut(o, x, y) {
   others.splice(others.indexOf(o), 1); slow = 0.2; flash(x, y, 1); sfx.kaata(); buzz(45); const hx = cx(o.home[0], "city"), hy = cy(o.home[1], "city"); bits(o.p, N, x, y, hx, hy); if (o.rope) { snapped(o, x, y); return; } drift(o, x, y); wait = Math.max(wait, 0.5);
@@ -185,7 +185,7 @@ function caught(k) {
 
 /* ---------- points, rain, time of day ---------- */
 /** A light or a caught kite has reached the top. */
-function arrives(f) { if (!lv.playing) return; const q = lv.goal[f.i]; if (q) lv.got(f.i, q.x, q.y, f.k?.dyes[0] ?? GOLD, -0.5); if (f.i < 0 || (job.rain && f.k.gold)) lv.more(f.k?.gold ? 4 : 1.5); }
+function arrives(f) { if (!lv.playing) return; const q = lv.goal[f.i]; if (q) lv.got(f.i, q.x, q.y, f.k?.dyes[0] ?? GOLD, -0.5); if (f.i < 0 || (job.rain && f.k.gold)) lv.more(f.k?.gold ? 3 : 0.7); }
 function tell(id, delay, must) { if (!must && time - said < 1.15) return; said = time; later.push([delay, id]); }
 /** Cut kites sail down from somewhere above. */
 function rains(dt) {

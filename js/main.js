@@ -99,7 +99,7 @@ async function go(id) {
   try { await active.enter(); } catch (e) {
     setTimeout(() => { throw e; }); if (active !== next) return; home(); return fail(FAIL[e.name] || FAIL.net);
   }
-  if (active !== next) return; await Promise.race([handComing(), new Promise((k) => setTimeout(k, 1800))]); await settled(); if (active !== next) return; setTimeout(async () => { if (active !== next) return; $("#how").hidden = !guide.has(id); if (guide.due(id)) { const shown = guide.open(entry); for (let i = 0; i < 300 && !guide.on && active === next; i++) await new Promise((k) => setTimeout(k, 16)); uncover(); await shown; if (active !== next) return; } logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
+  if (active !== next) return; await Promise.race([handComing(), new Promise((k) => setTimeout(k, 1800))]); await settled(); if (active !== next) return; setTimeout(async () => { if (active !== next) return; $("#how").hidden = !guide.has(id); $("#how").classList.toggle("left", entry.game === "drawing"); if (guide.due(id)) { const shown = guide.open(entry); for (let i = 0; i < 300 && !guide.on && active === next; i++) await new Promise((k) => setTimeout(k, 16)); uncover(); await shown; if (active !== next) return; } logReady(); rest(600); uncover(); }, Math.max(0, 420 - (performance.now() - t0)));
 }
 let pendingUpdate = false, opened = null;
 function home() {

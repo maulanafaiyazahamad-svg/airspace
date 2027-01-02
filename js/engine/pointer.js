@@ -16,6 +16,7 @@ export const ptr = {
   sign: "none", pinch: 0, open: 2,
   grab: false, down: false, up: false,     // down / up are true for one frame
   keep: false,                             // a game in which things are held sets it when it opens: then a hand that the camera loses for a moment still holds
+  held: 9,                                 // for how many seconds the hand has been closed
   soft: false, keen: false,                // soft: held because the hand rested on it, the fingers needn't close. keen: a game says that something lies under the hand, then a loose pinch is enough
   fist: false,
   every: 0.05, fresh: false, sure: true,   // seconds between two sightings; a new one came in this frame; its sign is certain
@@ -30,7 +31,7 @@ const PALM = [0, 5, 9, 13, 17];
 const KEEP = 0.9, rest = { id: null, t: 0 }; let gone = 0, back = 0, closed = -1e9, fling = null, shutFor = 0, openFor = 0;
 /** Holding without closing the fingers: call it in every frame with the thing that lies under the hand (or null). Says how much of the time is over, 0 to 1; at 1 the hand holds it (grab, down and soft are set). A hand that only passes by takes nothing. */
 export function linger(id, dt, wait = 0.34) {
-  if (!ptr.on || ptr.grab || gone || performance.now() - closed < 700) { rest.id = null; rest.t = 0; return 0; } if (id !== rest.id) { rest.id = id; rest.t = 0; } if (!id) return 0;
+  if (!ptr.on || ptr.grab || gone || performance.now() - closed < 700) { rest.id = null; rest.t = 0; return 0; } if (id !== rest.id) { rest.t = id && rest.id ? rest.t * 0.5 : 0; rest.id = id; } if (!id) return 0;
   const v = Math.hypot(ptr.cvx, ptr.cvy) / (ptr.size || 1); rest.t = Math.max(0, rest.t + dt * (v < 1.6 ? 1 : v < 3 ? 0.35 : -2)); if (rest.t < wait) return rest.t / wait;
   rest.id = null; rest.t = 0; ptr.grab = ptr.down = ptr.soft = true; shutFor = openFor = 0; return 1;
 }
@@ -96,7 +97,7 @@ export function track(now, dt) {
     palmAt = [sx, sy, hand.detT];
   }
   // a closed hand also counts as pinched, so the fist decides
-  if (ptr.grab) closed = now; const fistK = fist || ptr.soft && hand.sign !== "point" || ptr.wasFist && now - closed < 260 ? 1 : 0;    // a fist that opens hasn't moved: for a moment the knuckles still say where it is and how fast, or the thing would be flung to the side by the thumb
+  if (ptr.grab) { closed = now; ptr.held = ptr.down ? 0 : ptr.held + dt; } const fistK = fist || ptr.soft && hand.sign !== "point" || ptr.wasFist && now - closed < 260 ? 1 : 0;    // a fist that opens hasn't moved: for a moment the knuckles still say where it is and how fast, or the thing would be flung to the side by the thumb
   ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
   const px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4;
   ptr.gx = px + (kx - px) * ptr._f; ptr.gy = py + (ky - py) * ptr._f;

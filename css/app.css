@@ -36,6 +36,8 @@ body.at-home #cam { opacity: 0; }
 @keyframes turn { to { transform: rotate(1turn); } }
 
 /* ---------- from the home screen into a game: its picture, until the game is there ---------- */
+/* the button that shows it again lies under the one for the camera, so that the bar of the level keeps its room */
+#bar #how { position: absolute; right: max(18px, calc(env(safe-area-inset-right,0px) + 4px)); top: calc(66px + env(safe-area-inset-top,0px)); width: 38px; height: 38px; } #bar #how svg { width: 20px; height: 20px; } #bar #how.left { right: auto; left: max(18px, calc(env(safe-area-inset-left,0px) + 4px)); top: calc(144px + env(safe-area-inset-top,0px)); }
 /* how a game goes, before the first time (js/kaise.js) */
 #kaise { position: fixed; inset: 0; z-index: 4; pointer-events: none; color: #fff; text-align: center; }
 #kaise > b { position: absolute; left: 70px; right: 70px; top: calc(84px + env(safe-area-inset-top)); font: 700 clamp(30px, 9vw, 46px)/1.1 "Baloo", var(--font); text-shadow: 0 3px 16px rgba(0,0,0,.7); }

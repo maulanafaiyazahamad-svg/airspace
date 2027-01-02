@@ -208,7 +208,7 @@ function play(dt) {
   if (!ptr.on || ui.busy) return;
   if (job.rain || storm > 0) { calm = 0; return; } const extra = 20 * Math.max(1, near()) * U;
   if (!held && !bk.held && !shake) {
-    target = reach(ptr.gx, ptr.gy, ptr.grab && !ptr.down ? -14 * U : extra) || (ptr.grab ? null : marks().reduce((b, [x, y]) => b || reach(x, y, extra), null)); ptr.keen = !!target; if (!ptr.grab) resting = linger(target && !target.sour && (target.state === "tree" || Math.hypot(target.vx, target.vy) < 80 * U) ? target : null, dt);
+    target = reach(ptr.gx, ptr.gy, ptr.grab && ptr.held > 0.28 ? -14 * U : extra) || (ptr.grab ? null : marks().reduce((b, [x, y]) => b || reach(x, y, extra), null)); ptr.keen = !!target; if (!ptr.grab) resting = linger(target && !target.sour && (target.state === "tree" || Math.hypot(target.vx, target.vy) < 80 * U) ? target : null, dt);
     if (ptr.grab && target) { take(target); target = null; }
     else if (ptr.down) {
       if (bk.mode === "stay" && Math.abs(ptr.gx - bk.x) < bk.w * 0.56 && ptr.gy > bk.y - 34 * U && ptr.gy < bk.y + bk.h) { bk.held = true; bk.ox = bk.x - ptr.gx; bk.oy = bk.y - ptr.gy; sfx.creak(0.6, 1.1); buzz(10); calm = 0; }
