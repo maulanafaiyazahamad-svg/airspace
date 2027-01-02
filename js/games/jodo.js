@@ -2,7 +2,7 @@
 // When the last one sits, the thing comes to life (vahan.js) and then the pieces of the next one arrive.
 // Levels: something half built within the time. Later the pieces drift about, the thing turns by itself, and its empty places aren't shown. Every fifth
 // level is a workshop: one broken thing rolls in after the other. The buttons with the car, the rocket and the helicopter are for building without a clock.
-import { stage, begin, end, room, draw, filling, drop, pic, region, paint, part as cut } from "../engine/gl.js";
+import { picture } from "../engine/assets.js"; import { stage, begin, end, room, draw, glow, filling, drop, pic, region, paint, part as cut } from "../engine/gl.js";
 import { openFront, closeFront, front, cutHand, back as behind } from "../engine/front.js";
 import { loadModel, dropModel, closeModels, models, facing, about, after, between, rotate, seen, lens } from "../engine/model.js";
 import { ptr, linger, release, marks, grip, near } from "../engine/pointer.js";
@@ -70,12 +70,12 @@ function drawIcons() {
   small_ = { all }; LINE.forEach((id, i) => (small_[id] = cut(all, i * 128, 0, 128, 128)));
 }
 const upcoming = () => LINE[(LINE.indexOf(name) + 1) % LINE.length];
-export async function open() { ptr.keep = true;
+export async function open() { ptr.keep = true; picture("level/star.webp").then((r) => { if (alive) starPic = r; else drop(r); }, () => {});
   alive = true; ready = false; time = 0; job = null; step = 0; m = K = live = null; shelf.clear(); const old = saved(); knows = !!old.knows; free = !!old.free; layout(); clearParts(); readySmoke(); openFront(); warm(); drawIcons(); loadVoice("jodo"); loadVoice("wah"); if (!knows) loadDemo();
   const box = el("div.sets"); buttons = {}; for (const id of ["levels", ...LINE]) buttons[id] = el("button.round", { label: id, html: ICON[id], point: true, air: () => choose(id) }, box);
   const first = free && THINGS[old.next] ? old.next : plan(read("jodo").at).things[0].id; await load(first).catch(() => {}); if (!alive) return; await lv.open(); if (!alive) return; if (free) { lv.rest(true); job = null; mark(first); await bring(first, { tell: false }); } mark(first); ready = alive;
 }
-export function close() { alive = ready = false; asked++; closeFront(); lv.close(); hush(); clearParts(); dropSmoke(); dropDemo(); dropVahan(); const now = m; m = live = K = null; for (const p of shelf.values()) p.then((n) => n !== now && dropModel(n), () => {}); shelf.clear(); dropModel(now); if (small_) drop(small_.all); small_ = null; pieces = []; places = []; held = null; closeModels(); }
+export function close() { alive = ready = false; asked++; closeFront(); drop(starPic); starPic = null; stars = []; lv.close(); hush(); clearParts(); dropSmoke(); dropDemo(); dropVahan(); const now = m; m = live = K = null; for (const p of shelf.values()) p.then((n) => n !== now && dropModel(n), () => {}); shelf.clear(); dropModel(now); if (small_) drop(small_.all); small_ = null; pieces = []; places = []; held = null; closeModels(); }
 export const resize = () => { layout(); lv.resize(); };
 export const look = { dim: 0 };
 
@@ -108,6 +108,18 @@ function attach(p) {
   if (q.part === "wheel") sfx.ratchet(); sfx.clunk(0.45 + 0.55 * heavy); buzz([30, 30, 18]); say(q.word, 0.22);
   burst(s[0], s[1], 20, 520 * U, [0xffd98a, 0xffffff, 0xffb347], { size: 2.6 * U, life: 0.5 }); for (let i = 0; i < 4; i++) { const a = rand(0, 6.28); burst(s[0] + Math.cos(a) * r * 0.55, s[1] + Math.sin(a) * r * 0.4, 5, 330 * U, [0xffd98a, 0xffffff], { size: 2.1 * U, life: 0.42 }); }
   if (!knows) { knows = true; keep({ knows: 1 }); } if (!free) lv.got(step, s[0], s[1], 0xffd98a); if (!lost && places.every((e) => e.full)) { ended = 0; A.want += wrap(K.yaw - A.want); if (free) { const c = saved().made || {}; keep({ made: { ...c, [name]: (c[name] || 0) + 1 }, next: upcoming() }); } else if (!more()) lv.win({ gaadi: 9, rocket: 17, heli: 9 }[name] + 1); }
+}
+/* ---------- the ride: six golden stars wait for the finished car or helicopter ---------- */
+let stars = [], starPic = null;
+function spread() { stars = name === "rocket" ? [] : Array.from({ length: 6 }, (_, i) => { const fly = name === "heli", a = (i / 6) * 6.283 + 0.5; return { x: W * (0.5 + (fly ? 0.33 : 0.3) * Math.cos(a)), y: H * ((fly ? 0.4 : 0.66) + (fly ? 0.17 : 0.07) * Math.sin(a)), t: -0.5 - i * 0.14, got: 0 }; }); }
+function ride(v, dt) {
+  if (!starPic || live.over) return; let left = 0;
+  for (const s of stars) {
+    s.t += dt; if (s.t < 0) { left++; continue; } const grow = Math.min(1, s.t / 0.35), size = 46 * U * grow * (1 + 0.5 * s.got) * (1 + 0.06 * Math.sin(time * 4 + s.x));
+    if (s.got) { s.got += dt * 3; if (s.got < 2) draw(starPic, s.x, s.y - s.got * 40 * U, size * Math.cos(s.got * 7), size, 0, 2 - s.got); continue; } left++;
+    glow(s.x, s.y, 42 * U * grow, 0xffc62e, 0.35); draw(starPic, s.x, s.y + Math.sin(time * 2.6 + s.y) * 4 * U, size * (0.82 + 0.18 * Math.cos(time * 3 + s.x)), size);
+    if (s.t > 0.3 && Math.hypot(v.x - s.x, (v.y - s.y) * 0.8) < 50 * U) { s.got = 0.01; const n = stars.filter((q) => q.got).length; sfx.pop(0.9 + n * 0.12); buzz(18); burst(s.x, s.y, 16, 420 * U, [0xffd76a, 0xffffff, 0xffb347], { size: 2.6 * U, life: 0.55 }); if (n === stars.length) { for (let i = 0; i < 4; i++) burst(rand(0.2, 0.8) * W, rand(0.25, 0.5) * H, 20, 520 * U, [0xffd76a, 0xffffff, 0xff7a5a, 0x6ad0ff], { size: 3 * U, life: 0.9, up: 120 * U }); say("wah" + (1 + ((Math.random() * 5) | 0)), 0.1); } }
+  }
 }
 let resting = 0, over_ = null;
 function movePieces(dt) {
@@ -152,12 +164,12 @@ function demoAt() { const p = demo.p, t = demo.t, turned = (q) => (q.view == nul
 /* ---------- every picture ---------- */
 export function frame(now, dt) {
   if (!m || !K) { begin(now); front(now, dt); cutHand(); if (ready) lv.frame(dt); behind(() => room(0.42, [])); end(); return; } const pass = dt; if (lv.paused) dt = 0; time += dt; since += dt; S.W = W; S.H = H; S.U = U; S.bye = !free && ui.panel; if (!free) lv.hold = since < 0.6 || ended >= 0;
-  if (!live) { moveThing(dt); movePieces(dt); showHow(dt); if (ended >= 0) { ended += dt; if (cheer === 0 && ended > 0.55) { cheer = 1; sfx.hitBig(); if (more()) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.1); else say(K.ready, 0.1); for (let i = 0; i < 5; i++) burst(A.x + rand(-130, 130) * U, A.y + rand(-90, 90) * U, 12, 420 * U, [0xffd76a, 0xffffff, 0xff9a3c], { size: 2.8 * U, life: 0.8 }); } if (ended > 0.95 && cheer === 1 && more()) { cheer = 2; (name === "gaadi" ? sfx.vroom : sfx.swish)(0.8); } if (ended > 1.75) { if (more()) { step++; bring(job.things[step].id, { miss: job.things[step].n, look: job.n + step }); } else { A.ox = A.oy = 0; A.roll = 0; A.Q = facing(A.yaw, A.tip); held = null; live = start(S); if (free) load(upcoming()); } } } }
+  if (!live) { moveThing(dt); movePieces(dt); showHow(dt); if (ended >= 0) { ended += dt; if (cheer === 0 && ended > 0.55) { cheer = 1; sfx.hitBig(); if (more()) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.1); else say(K.ready, 0.1); for (let i = 0; i < 5; i++) burst(A.x + rand(-130, 130) * U, A.y + rand(-90, 90) * U, 12, 420 * U, [0xffd76a, 0xffffff, 0xff9a3c], { size: 2.8 * U, life: 0.8 }); } if (ended > 0.95 && cheer === 1 && more()) { cheer = 2; (name === "gaadi" ? sfx.vroom : sfx.swish)(0.8); } if (ended > 1.75) { if (more()) { step++; bring(job.things[step].id, { miss: job.things[step].n, look: job.n + step }); } else { A.ox = A.oy = 0; A.roll = 0; A.Q = facing(A.yaw, A.tip); held = null; live = start(S); spread(); if (free) load(upcoming()); } } } }
   else if (fade < 1) { live.move(dt); if (live.over) { fade += dt * 2; if (fade >= 1 && free) { const id = upcoming(); clear([id]); mark(id); bring(id); return; } } }
   moveSmoke(dt); moveParts(dt);
   begin(now); front(now, pass); const dark = live ? live.dim : 0.4, lights = live ? live.lights : [[A.x, A.y, 250 * U, 0xcfe2ff, 0.32 + 0.5 * (ended >= 0 ? ease(ended * 2) : 0)]];
   const list = [], d = demo && demoAt();
-  if (live && fade >= 1) {} else if (live) { live.under(); drawSmoke(false); live.list(list); models(list, now, { alpha: 1 - Math.min(1, fade), floor: live.floor, discs: live.discs }); drawSmoke(true); live.lamps(); }
+  if (live && fade >= 1) {} else if (live) { live.under(); drawSmoke(false); live.list(list); models(list, now, { alpha: 1 - Math.min(1, fade), floor: live.floor, discs: live.discs }); drawSmoke(true); live.lamps(); if (list[0]) ride(list[0], dt); }
   else {
     const s = A.size, o = rotate(A.Q, K.mid), ax = A.x + A.ox, ay = A.y + A.oy, base = { m, x: ax - o[0] * s, y: ay + o[1] * s, z: -o[2] * s, size: s, dye }, come = ease(since / 0.8), pulse = 0.5 + 0.5 * Math.sin(time * 5.2);
     draw(pic.dot, ax, ay, 420 * U, 340 * U, 0, 0.3 * come, 0);
@@ -178,4 +190,4 @@ export function frame(now, dt) {
 
 /* ---------- for the tests ---------- */
 export const test = { lv, plan, choose, get job() { return job; }, get pieces() { return pieces.map((p) => ({ kind: p.kind, x: p.x, y: p.y, r: bigness(p), mode: p.mode, age: p.age })); }, get near() { if (!held) return null; const [q, d] = target(held); return { d, near: held.near, t: held.t, snap: 36 * U + 0.33 * radius(held.part), x: held.x, y: held.y, q: q && onScreen(q), noGrab }; }, get aim() { const t = held && target(held)[0]; return t ? onScreen(t) : null; }, get A() { return A; }, get live() { return live; }, get places() { return places; }, bring: (id) => bring(id), fill(n = 99) { let i = 0; for (const q of places) if (!q.full && i++ < n) { q.full = true; done++; } pieces = []; queue = places.filter((q) => !q.full).map((q) => q.kind); if (!queue.length) ended = 0; }, get model() { return m; } };
-export const debug = () => ({ ready: ready && !!m, free, step, lost, lv: lv.debug(), name, done, total: places.length, held: held?.kind || null, turning: !!turning, floating: pieces.filter((p) => p.mode === "float").length, live: !!live, over: !!live?.over, ended, demo: !!demo, yaw: A?.want });
+export const debug = () => ({ ready: ready && !!m, free, step, lost, lv: lv.debug(), name, done, total: places.length, held: held?.kind || null, turning: !!turning, floating: pieces.filter((p) => p.mode === "float").length, live: !!live, spots: stars.filter((s) => !s.got && s.t > 0.3).map((s) => [Math.round(s.x), Math.round(s.y)]), stars: stars.filter((s) => !s.got).length, over: !!live?.over, ended, demo: !!demo, yaw: A?.want });

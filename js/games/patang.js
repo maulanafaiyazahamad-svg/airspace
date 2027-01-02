@@ -42,7 +42,7 @@ const FOE = [0x16161c, 0xf2f2f2, 0xf0142a], AT = (n) => DESIGNS.indexOf(n);
 const STRING = { din: [0xffffff, 0xff2f7e], shaam: [0x5b2436, 0xd81860], raat: [0xc9dcff, 0xff7ab4] };
 
 let A = null, alive = false, W = 0, H = 0, U = 1, Z = 1, time = 0, real = 0, slow = 0;
-let job = null, S = null, asks = [], made = 0, losses = 0, big = null, dropT = 0, caughtAt = -9, shows = true, pilot = false, away = 9, said = -9, later = [], flights = [], rings = [], wait = 0, streak = 0, streakT = 0;
+let job = null, S = null, asks = [], made = 0, losses = 0, big = null, dropT = 0, caughtAt = -9, shows = true, pilot = false, away = 9, said = -9, later = [], flights = [], rings = [], wait = 0, streak = 0, streakT = 0, gilt = 0;
 let others = [], falls = [], far = [], bangs = [], K = null, born = 0, gone = 0;
 let was = null, now_ = null, blendT = 1, busy = null;                    // the time of day before and now, and how far it has changed
 const G = { on: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, a: 0 }, P = new Float32Array(M * 2), T = new Float32Array(M * 2), LOOSE = new Float32Array(M * 2), sag = [0, 0], eye = [0, 0];
@@ -142,7 +142,7 @@ function rub(dt) {
     if (o.state !== "fly") continue; let c = null; for (let j = n; j > 0 && !c; j--) { const t = j / n; if (t < 1) hang(T, M, mix(G.px, G.x, t), mix(G.py, G.y, t), mix(K.pbx, K.bx, t), mix(K.pby, K.by, t), sag[0], sag[1]); const q = crossing(t < 1 ? T : P, M, o.p, N); if (q && q[2] > 0.04) c = [...q]; }
     if (!c) { o.touch = 0; if (!o.rope) o.mine = Math.max(0, o.mine - dt * 0.3); o.theirs = Math.max(0, o.theirs - dt * 0.7); continue; }
     const [x, y, s, u] = c, v = Math.hypot(mix(G.vx, K.vx, s) - o.vx * u, mix(G.vy, K.vy, s) - o.vy * u) / (U * wide); if (!o.touch) sfx.zip(0.35, 1); o.touch += dt; o.hx = x; o.hy = y;
-    o.mine += dt * (S.self + S.swing * clamp((v - 60) / 520, 0, 2.4)) * (o.rope ? 0.15 : o.foe ? 0.6 : 1); if (o.foe) o.theirs += (dt / (S.takes * (o.rope ? 0.7 : 1))) * (1 - clamp((v - 60) / (S.safe + (o.rope ? 250 : 0)), 0, 1)); else if (job.foes) o.theirs += (dt / (S.takes * 3)) * (1 - clamp((v - 40) / 160, 0, 1)); hurt = Math.max(hurt, o.theirs);
+    o.mine += dt * (gilt > 0 ? 9 : S.self + S.swing * clamp((v - 60) / 520, 0, 2.4)) * (o.rope ? 0.15 : o.foe ? 0.6 : 1); if (gilt > 0) o.theirs = 0; else if (o.foe) o.theirs += (dt / (S.takes * (o.rope ? 0.7 : 1))) * (1 - clamp((v - 60) / (S.safe + (o.rope ? 250 : 0)), 0, 1)); else if (job.foes) o.theirs += (dt / (S.takes * 3)) * (1 - clamp((v - 40) / 160, 0, 1)); hurt = Math.max(hurt, o.theirs);
     const bad = o.theirs > o.mine && o.theirs > 0.12, heat = Math.max(o.mine, o.theirs); sparks(x, y, v, heat, bad, dt); if ((v > 1050 && (!o.rope || o.mine > 0.6)) || o.mine >= 1) { cut(o, x, y); continue; } if (o.theirs >= 1) { lose(o, x, y); return; }
   }
   K.hurt += (hurt - K.hurt) * Math.min(1, dt * 8);
@@ -153,10 +153,12 @@ function sparks(x, y, v, heat, bad, dt) {
   zipT -= dt; if (zipT <= 0) { zipT = 0.075; sfx.zip(0.25 + 0.5 * heat, bad ? 0.62 : 0.9 + heat * 0.7); if (bad) buzz(16); }
 }
 const learnt = () => { shows = false; try { localStorage.setItem(KNOWS, "1"); } catch {} };
+/** Three strings cut quickly one after the other: for six seconds the player's own string is golden. It cuts at a touch, nobody can cut it, others come at once, and the time waits. */
+function gild() { gilt = 6; wait = 0; for (const o of others) o.theirs = 0; flash(G.x, G.y, 1.3, 0xffd24a); sfx.servo?.(1, 1.6, 0.35); buzz([30, 30, 60]); }
 /** The other string is through. */
 function cut(o, x, y) {
   others.splice(others.indexOf(o), 1); slow = 0.2; flash(x, y, 1); sfx.kaata(); buzz(45); const hx = cx(o.home[0], "city"), hy = cy(o.home[1], "city"); bits(o.p, N, x, y, hx, hy); if (o.rope) { snapped(o, x, y); return; } drift(o, x, y); wait = Math.max(wait, 0.5);
-  if (pilot || !lv.playing) return; if (!job.boss) { let i = asked(o.foe ? "black" : o.gold ? "gold" : "any"); if (i < 0) i = asked("any"); flights.push({ x, y, t: 0, i }); } streak = streakT > 0 ? streak + 1 : 1; streakT = 4.5; if (shows) learnt();
+  if (pilot || !lv.playing) return; if (!job.boss) { let i = asked(o.foe ? "black" : o.gold ? "gold" : "any"); if (i < 0) i = asked("any"); flights.push({ x, y, t: 0, i }); } streak = streakT > 0 ? streak + 1 : 1; streakT = 4.5; if (shows) learnt(); if (streak >= 3 && gilt <= 0 && !job.boss && !job.rain && !pilot) gild();
   tell(o.gold ? "p_sona" : streak > 2 ? "p_kaipo" : any(["p_kaata", "p_kaatdi", "p_wokati", "p_kaata"]), 0.12);
 }
 /** My own string is through. As long as the kite sails down it can be caught by hand, then nothing is lost. */
@@ -217,11 +219,11 @@ function theHand(dt) {
   if (!ptr.on) me.on = false; const q = pilot ? pilotHand(dt) : !ptr.on ? null : handReady() ? held(real) : { x: ptr.gx, y: ptr.gy }; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
   if (!was_ && G.a < 0.1) { G.x = G.px = q.x; G.y = G.py = q.y; } const k = was_ ? 1 : Math.min(1, dt * 12); G.x += (q.x - G.x) * k; G.y += (q.y - G.y) * k; const d = Math.max(dt, 0.004); G.vx += (clamp((G.x - G.px) / d, -5000 * U, 5000 * U) - G.vx) * 0.45; G.vy += (clamp((G.y - G.py) / d, -5000 * U, 5000 * U) - G.vy) * 0.45;
 }
-function clearRound() { K = null; falls = []; gone = 0; others = []; wait = 0.15; dropT = 0.2; flights = []; }
+function clearRound() { gilt = 0; K = null; falls = []; gone = 0; others = []; wait = 0.15; dropT = 0.2; flights = []; }
 function move(dt) {
   theHand(dt); myKite(dt); if (K) { const len = Math.hypot(K.bx - G.x, K.by - G.y), mx = (G.vx + K.vx) / 2, my = (G.vy + K.vy) / 2; sag[0] += (-clamp(mx, -1800 * U, 1800 * U) * 0.05 - sag[0]) * Math.min(1, dt * 9); sag[1] += (len * 0.045 - clamp(my, -1800 * U, 1800 * U) * 0.03 - sag[1]) * Math.min(1, dt * 9); hang(P, M, G.x, G.y, K.bx, K.by, sag[0], sag[1]); }
   if (big) moveBig(dt); for (const o of others) fly(o, dt); if (others.some((o) => o.state === "home" && o.t > 1.4)) others = others.filter((o) => o.state !== "home" || o.t <= 1.4); rub(dt); for (let i = falls.length - 1; i >= 0; i--) { const k = falls[i]; sail(k, dt); if (grabs(k)) caught(k); else if (k.y > H + k.r * 1.3) { falls.splice(i, 1); if (k.own) goneForGood(); } }
-  streakT -= dt; if (job.rain) rains(dt); const want = pilot || lv.playing ? job.others : job.rain ? 0 : 2; if (others.filter((o) => !o.rope && o.state !== "home").length < want && (wait -= dt) <= 0 && (G.a > 0.4 || others.length < 1)) { newOther(pilot ? { foe: false } : {}); wait = rand(0.7, 1.6); }
+  streakT -= dt; if (gilt > 0) { gilt -= dt; if (!lv.playing) gilt = 0; else if (others.length < job.others + 1) wait = Math.min(wait, 0.35); } lv.hold = gilt > 0; if (job.rain) rains(dt); const want = pilot || lv.playing ? job.others : job.rain ? 0 : 2; if (others.filter((o) => !o.rope && o.state !== "home").length < want && (wait -= dt) <= 0 && (G.a > 0.4 || others.length < 1)) { newOther(pilot ? { foe: false } : {}); wait = rand(0.7, 1.6); }
 }
 export function frame(t, dt) {
   const d = Math.min(dt, 0.05); real = lv.paused ? 0 : d; time += real; begin(t); if (!A || !job) { end(); return; }
@@ -258,7 +260,7 @@ function tails(k) {
 const shadeOf = (c, k) => (Math.min(255, ((c >> 16) & 255) * k) << 16) | (Math.min(255, ((c >> 8) & 255) * k) << 8) | Math.min(255, (c & 255) * k);
 /** My kite, its tails and my string, which reddens where it is about to part. */
 function mine() {
-  const k = K, e = dayNow("raat"), c = tint(1); if (e > 0.05) glow(k.x, k.y, k.r * 2.1, k.dyes[0], 0.34 * e); tails(k); kite(k); drawKites(); threads(k, c, 0.95); const a = 0.35 + 0.65 * G.a, bad = k.hurt > 0.15 ? 0.5 + 0.5 * Math.sin(time * 26) : 0, col = bad ? 0xff2a14 : c;
+  const k = K, e = dayNow("raat"), c = tint(1); if (e > 0.05) glow(k.x, k.y, k.r * 2.1, k.dyes[0], 0.34 * e); if (gilt > 0) glow(k.x, k.y, k.r * 2.4, 0xffc62e, 0.5 * Math.min(1, gilt * 2)); tails(k); kite(k); drawKites(); threads(k, c, 0.95); const a = 0.35 + 0.65 * G.a, bad = k.hurt > 0.15 ? 0.5 + 0.5 * Math.sin(time * 26) : 0, col = gilt > 0 ? 0xffc62e : bad ? 0xff2a14 : c; if (gilt > 0) { const f = Math.min(1, gilt * 2) * (0.75 + 0.25 * Math.sin(time * 14)); dor(P, M, 15 * U, 9 * U, 0xffa21a, 0.3 * f, 0.3 * f, 1); for (let i = 0; i < 2; i++) { const j = Math.floor(rand(1, M - 1)) * 2; part(P[j], P[j + 1], rand(-40, 40) * U, rand(-20, 60) * U, 0.5, rand(1.5, 2.8) * U, 0xffe08a, 0, 200 * U, 1); } }
   hang(LOOSE, M, G.x, G.y, G.x + 26 * U - G.vx * 0.02, H + 14 * U, 20 * U + sag[0] * 0.4, 0); dor(LOOSE, M, 1.35 * U, 1.7 * U, c, a * 0.9, a * 0.9); dor(P, M, 4.6 * U, 2.4 * U, col, 0.16 * a, 0.16 * a, 1); dor(P, M, 1.45 * U, 0.95 * U, col, a, a); if (e > 0.05) for (let i = 0; i < 3; i++) { const t = 0.86 - i * 0.13, q = t * (M - 1), j = q | 0, f = q - j; lamp(mix(P[j * 2], P[j * 2 + 2], f), mix(P[j * 2 + 1], P[j * 2 + 3], f), (16 - i) * U, e, i); }
 }
 function leftover(k) { const s = k.string, m = s.length; for (let i = 0; i < m; i++) { T[i * 2] = s[i][0]; T[i * 2 + 1] = s[i][1]; } threads(k, k.own ? tint(1) : tint(0), 0.8); dor(T, m, 0.9 * U, 0.8 * U, k.own ? tint(1) : k.foe ? 0xf0142a : tint(0), 0.9, 0.5); }
@@ -304,8 +306,8 @@ export function close() { camWindow(false); alive = false; lv.close(); hush(); c
 export function resize() { if (A) { layout(); scatter(); lv.resize(); } }
 export { looks as look };
 const looks = { dim: 0 };
-export const debug = () => ({ ready: !!A && !!job, lv: lv.debug(), gone: losses, pilot, time: now_?.name, blend: +blendT.toFixed(2), kite: K && { x: Math.round(K.x), y: Math.round(K.y), state: K.state, hurt: +K.hurt.toFixed(2), turn: +K.turn.toFixed(2) }, big: big && { x: Math.round(big.x), y: Math.round(big.y), state: big.state, ropes: others.filter((o) => o.rope).length }, hand: [Math.round(G.x), Math.round(G.y)], others: others.map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), state: o.state, foe: !!o.foe, gold: !!o.gold, rope: !!o.rope, mine: +o.mine.toFixed(2), theirs: +o.theirs.toFixed(2), home: [Math.round(o.p[0]), Math.round(o.p[1])] })), falls: falls.map((k) => ({ x: Math.round(k.x), y: Math.round(k.y), own: !!k.own, gold: !!k.gold })) });
+export const debug = () => ({ gilt: +gilt.toFixed(1), ready: !!A && !!job, lv: lv.debug(), gone: losses, pilot, time: now_?.name, blend: +blendT.toFixed(2), kite: K && { x: Math.round(K.x), y: Math.round(K.y), state: K.state, hurt: +K.hurt.toFixed(2), turn: +K.turn.toFixed(2) }, big: big && { x: Math.round(big.x), y: Math.round(big.y), state: big.state, ropes: others.filter((o) => o.rope).length }, hand: [Math.round(G.x), Math.round(G.y)], others: others.map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), state: o.state, foe: !!o.foe, gold: !!o.gold, rope: !!o.rope, mine: +o.mine.toFixed(2), theirs: +o.theirs.toFixed(2), home: [Math.round(o.p[0]), Math.round(o.p[1])] })), falls: falls.map((k) => ({ x: Math.round(k.x), y: Math.round(k.y), own: !!k.own, gold: !!k.gold })) });
 export const test = {
-  lv, plan, play() { shows = false; pilot = false; }, finish() { lv.goal.forEach((q, i) => { for (let j = lv.need(i); j > 0; j--) lv.got(i, W / 2, H / 2, GOLD, j * 0.04); }); }, alone(keep = []) { others = []; falls = keep; flights = []; wait = 1e9; }, other(o = {}) { const k = newOther({ foe: false, gold: false, ...o }); k.state = "fly"; k.t = 9; k.r = k.full; if (o.x != null) { k.x = k.tx = o.x; k.y = k.ty = o.y; k.next = 1e9; } if (o.foe) k.anger = o.anger ?? 0; return k; },
+  lv, plan, gild, play() { shows = false; pilot = false; }, finish() { lv.goal.forEach((q, i) => { for (let j = lv.need(i); j > 0; j--) lv.got(i, W / 2, H / 2, GOLD, j * 0.04); }); }, alone(keep = []) { others = []; falls = keep; flights = []; wait = 1e9; }, other(o = {}) { const k = newOther({ foe: false, gold: false, ...o }); k.state = "fly"; k.t = 9; k.r = k.full; if (o.x != null) { k.x = k.tx = o.x; k.y = k.ty = o.y; k.next = 1e9; } if (o.foe) k.anger = o.anger ?? 0; return k; },
   time(name) { return toTime(name); }, done() { blendT = 1; }, cut(i = 0) { const o = others[i]; if (o) cut(o, mix(o.p[0], o.bx, 0.6), mix(o.p[1], o.by, 0.6)); }, wait(s) { wait = s; }, get mine() { return K; }, get others() { return others; }, get falls() { return falls; }, rocket,
 };
