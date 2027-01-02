@@ -116,7 +116,7 @@ function settle() {
   if (turn === 0 && (foul || !gains.length)) chain = 0;
   L = L.filter((b) => b.on && b.k); const got = gains.length > 0, me = turn === 0 || duo, tray = trays[turn]; trail = [];
   if (pilot) { points = [0, 0]; if (++left > 2 || lot() < (duo ? 6 : 1)) { left = 0; deal(); } else { const n = left; next(0); left = n; } return; }
-  if (decided) { phase = "end"; t = 0; return; } const alone = !duo && !!job.coins; if (alone && got && !foul && gains.includes(3)) lv.back(1); else if (alone) lv.spend();
+  if (decided) { phase = "end"; t = 0; return; } const alone = !duo && !!job.coins; if (alone && got && !foul && (gains.includes(3) || chain > 2)) { lv.back(1); if (chain > 2) sfx.glint(0.9); } else if (alone) lv.spend();
   if (foul && (alone ? got : tray.length)) { const c = tray.pop();          // in a level without the robot only this shot is lost, nothing that was pocketed before
      points[turn] -= T.WORTH[c.k]; if (!duo) { lv.back(turn, alone ? 1 : T.WORTH[c.k]); if (rival() && turn === 0) lv.fill(points[0] / job.need); } home.push({ k: c.k, x: c.x, y: c.y, z: c.z, t: -0.3, from: [c.x, c.y, 2.2], to: T.centre([...L, ...home.map((h) => ({ on: true, r: T.COIN, x: h.to[0], y: h.to[1] }))]) }); if (me) tell(any(["c_foul1", "c_foul2"]), 0.15); }
   else if (foul) { if (me) tell("c_foul1", 0.1); } else if (got && me) { if (gains.includes(3)) tell(any(["c_rani1", "c_rani2"]), 0.1); else { tell("n" + (alone ? tray.length : points[turn]), 0.1); if (gains.length > 1) tell(any(["wah1", "wah2", "wah3", "wah4", "wah5"]), 0.9); } }

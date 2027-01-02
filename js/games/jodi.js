@@ -57,14 +57,18 @@ function layout() {
 const lv = levels("jodi", { name: "Jodi Milao", begin: setUp, quiet: true, left: 124 }), icon = (n, k = 1) => (x, y, z) => draw(icons[n], x, y, z * k, (z * k * icons[n].h) / icons[n].w);
 /** So many wrong looks, or the robot sits on the other side and whoever has more than half of the pairs first wins. Never cards that are too small for a finger. */
 let chain = 0;                                         // pairs found without a wrong look in between
-function setUp(n) { chain = 0;
+function setUp(n) { chain = peekT = 0; seenAll = [];
   W = stage.W; HH = stage.H; U = Math.min(W / 412, HH / 760); job = level(n, PLAY[set].most); const less = job.robot ? 2 : 1; while (job.pairs > 3 && wall(job.pairs * 2, W, HH).size < 54) job.pairs -= less;
   duo = pilot = false; hush(); later = []; if (job.robot) { job.need = (job.pairs + 1) / 2; lv.keep(); lv.fill(0); lv.goals([{ n: job.need, icon: icon("pair", 1.22) }, { n: job.need, rival: true, icon: icon("face") }]); }
   else { const [all, three, two] = misses(job.pairs, job.kind), more = 2 * Math.min(3, lv.fails); lv.count(all + more, three + 1, two + 1); lv.goals([{ n: job.pairs, icon: icon("pair", 1.22) }, { n: all + more, stock: true, icon: icon("finger", 0.92) }]); } deal();
 }
+/** Three pairs without a wrong look: all cards show themselves for a moment. */
+let seenAll = [], peekT = 0;
+function peek() { seenAll = cards.filter((c) => shut(c)); peekT = 1.5; for (const c of seenAll) { c.peek = true; c.to = 1; c.t = 0; c.dir = 1; c.p = 0; } sfx.palat(1); sfx.glint(0.8); }
+function peeks(dt) { if (peekT <= 0 || (peekT -= dt) > 0) return; for (const c of seenAll) if (!picked.includes(c) && cards.includes(c) && c.to) shutAgain(c); seenAll = []; sfx.palat(0.6); }
 /** A pair has clapped together: the light that flies to its plate, and whether that was the last one. */
 function scores(j) {
-  if (pilot || duo || decided) return; const [x, y] = middle(j), me = j.who === 0; lv.got(me ? 0 : 1, x, y, me ? 0xffd24a : YOURS, 0.25); if (me && ++chain > 1) lv.combo(x, y, chain);
+  if (pilot || duo || decided) return; const [x, y] = middle(j), me = j.who === 0; lv.got(me ? 0 : 1, x, y, me ? 0xffd24a : YOURS, 0.25); if (me && ++chain > 1) { lv.combo(x, y, chain); if (chain % 3 === 0 && cards.length > 3) peek(); }
   if (job.robot) { if (me) lv.fill(points[0] / job.need); else while (lv.stars > 1 && points[1] >= job.need * (lv.stars === 3 ? 0.34 : 0.67)) lv.slip(); if (points[j.who] >= job.need) ends(j.who === 0); } else if (!cards.length) ends(true);
 }
 /** Two that don't belong together: one look less. In some levels two cards change places after every second one. True: now something else happens than the next look. */
@@ -96,7 +100,7 @@ function next(who, same = false) { if (who === 1) chain = 0;
 }
 
 /* ---------- turning cards over ---------- */
-function flip(c, dir = 1) { c.to = 1; c.t = 0; c.dir = dir; c.p = 0; picked.push(c); sfx.palat(1); buzz(12); idle = 0; touched = true; mind.see(c.id, c.pair); if (c.says && canSay(c.says) && !pilot) say(c.says, 0.22); if (picked.length === 2) { phase = "look"; t = 0; if (!pilot) { tries++; if (!knows()) localStorage.setItem(KNOWS, 1); } } }
+function flip(c, dir = 1) { c.peek = false; c.to = 1; c.t = 0; c.dir = dir; c.p = 0; picked.push(c); sfx.palat(1); buzz(12); idle = 0; touched = true; mind.see(c.id, c.pair); if (c.says && canSay(c.says) && !pilot) say(c.says, 0.22); if (picked.length === 2) { phase = "look"; t = 0; if (!pilot) { tries++; if (!knows()) localStorage.setItem(KNOWS, 1); } } }
 function shutAgain(c) { c.to = 0; c.t = 0; c.dir = -c.dir; }
 /** Two are open: do they belong together? */
 function looks() {
@@ -174,7 +178,7 @@ function shows(dt) {
 
 /* ---------- one frame ---------- */
 export function frame(now, real) {
-  begin(now); pic = mirror(now, real, true); if (!alive || !ready) { under(() => { room(0.3, []); behind(); }); end(); return; } const dt = lv.paused ? 0 : Math.min(real, 0.05); outline(worn, now, real); layout(); time += dt; t += dt; if (phase === "deal" && lv.up <= 0) t = 0; players(dt); shows(dt);
+  begin(now); pic = mirror(now, real, true); if (!alive || !ready) { under(() => { room(0.3, []); behind(); }); end(); return; } const dt = lv.paused ? 0 : Math.min(real, 0.05); outline(worn, now, real); layout(); time += dt; t += dt; if (phase === "deal" && lv.up <= 0) t = 0; players(dt); shows(dt); peeks(dt);
   if (phase === "deal") deals(); else if (phase === "mine") { if (!pilot) { const P = lag.pts[8], g = lag.on && lag.down && !ptr.fist; touches(lag.on && !(ptr.fist && lag.grab), g ? lag.gx : P[0], g ? lag.gy : P[1], g, dt); } } else if (phase === "robot") robots(dt); else if (phase === "look") looks(); else if (phase === "swap" && t > SWAP + 0.1) next(0); else if (phase === "last" && !joins.length && t > 0.4 && (duo || pilot)) finish(); else if (phase === "end" && result && t > 4.6) deal();
   if (phase === "robot" && lag.on) touches(true, lag.pts[8][0], lag.pts[8][1], false, dt, false); else if (phase === "look" && robot()) robots(dt);
   reaches(dt); moves(dt); joinsMove(dt); moveParts(dt); for (let i = 0; i < 2; i++) bump[i] = Math.max(0, bump[i] - dt * 2); for (const l of [...later]) if ((l[0] -= dt) <= 0) { later.splice(later.indexOf(l), 1); say(l[1]); }
@@ -200,7 +204,7 @@ function moves(dt) {
 /* ---------- the picture ---------- */
 /** Place and size of a card: [x, y, z, width, how much it is turned] */
 function where(c) {
-  const o = c.open, l = Math.sin(clamp(c.t, 0, 1) * PI), deal_ = flat(), s0 = deal_ ? size : mix(size, big(), clamp(o, 0, 1.1)), i = c.i; let x = c.x + c.dx * clamp(o, 0, 1), y = c.y + c.dy * clamp(o, 0, 1), z = c.z - 12 * U * c.p + 7 * U * Math.sin(time * 0.9 + c.wob) + l * 46 * U + (deal_ ? 0 : 60 * U * clamp(o, 0, 1)), s = s0;
+  const o = c.open, l = Math.sin(clamp(c.t, 0, 1) * PI), deal_ = flat() || c.peek, s0 = deal_ ? size : mix(size, big(), clamp(o, 0, 1.1)), i = c.i; let x = c.x + c.dx * clamp(o, 0, 1), y = c.y + c.dy * clamp(o, 0, 1), z = c.z - 12 * U * c.p + 7 * U * Math.sin(time * 0.9 + c.wob) + l * 46 * U + (deal_ ? 0 : 60 * U * clamp(o, 0, 1)), s = s0;
   if (deal_ && c.at < 1) { const e = ease(c.at), pop = over(clamp(t / 0.3, 0, 1)); x = mix(W / 2 + (i - cards.length / 2) * 0.7, x, e); y = mix(HH * 0.45 - (i - cards.length / 2) * 0.9, y, e) - Math.sin(e * PI) * 40 * U; z += (1 - e) * (30 + (cards.length - i) * 3) * U + Math.sin(e * PI) * 70 * U; s = size * pop; }
   if (c.no) x += Math.sin(c.no * 22) * 7 * U * c.no; return [x, y, z, s];
 }
@@ -223,7 +227,7 @@ function lines() { const P = lag.pts, w = lag.size * 0.105, l = (a, b, r, s) => 
 /** The camera's picture, a moment late: then the hand in it is exactly where it is known to be, and nothing slips. */
 const behind = () => { if (pic) draw(pic, stage.W / 2, stage.H / 2, stage.W, stage.H); }, dim = (c, a) => { const [x, y, k] = seen(c.x, c.y, c.z), s = c.size * k, up = Math.max(0, c.z) * 0.35; shade(x + s * 0.09 + up * 0.5, y + s * 0.17 + up, s * 0.72, s * 0.88, a); }, far = (p, q) => p.z - q.z;
 function picture(now, dt, real) {
-  const down = [], front = [], hand = lag.on && !pilot; for (const c of cards) (c.open > 0.5 && !flat() ? front : down).push(posed(c)); piles.forEach((p, w) => p.forEach((c, i) => { const [x, y] = slot(w, i, p.length + joins.filter((j) => j.who === w).length); down.push({ x, y, z: i * 1.6 * U, size: pileSize(), Q: around(w ? -0.16 : 0.16, 0.05, (w ? -1 : 1) * 0.05), face: c.face, dye }); }));
+  const down = [], front = [], hand = lag.on && !pilot; for (const c of cards) (c.open > 0.5 && !flat() && !c.peek ? front : down).push(posed(c)); piles.forEach((p, w) => p.forEach((c, i) => { const [x, y] = slot(w, i, p.length + joins.filter((j) => j.who === w).length); down.push({ x, y, z: i * 1.6 * U, size: pileSize(), Q: around(w ? -0.16 : 0.16, 0.05, (w ? -1 : 1) * 0.05), face: c.face, dye }); }));
   if (phase === "deal" && t < 0.35 + cards.length * 0.045 + 0.5) down.sort(far); for (const j of joins) front.push(...joined(j)); for (const c of down) dim(c, 0.5);
   drawCards(down, now, { things: H && !(!rival() && arm.y < -200 * U) && (!H.apart || H.flying) ? H.list([]) : [], hand: hand ? lines() : null, move: [15 * U, 24 * U], soft: 13 * U });
   if (hand && fake.a > 0.02) demoPoint(fake.x, fake.y, 0.8 * fake.a, true); if (hand) cutHand(); if (front.length) { front.sort(far); for (const c of front) dim(c, 0.42); drawCards(front, now); }
@@ -260,6 +264,6 @@ export async function open() {
 }
 export function resize() { layout(); lv.resize(); }
 export function close() { alive = ready = false; round++; lv.close(); pic = null; closeMirror(); closeOutline(); hush(); H?.drop(); closeCards(); closeModels(); drop(result?.r); Object.values(icons).forEach(drop); icons = {}; H = result = job = null; box = null; cards = []; picked = []; joins = []; closeScore(); dropDemo(); clearParts(); }
-export const debug = () => ({ ready, phase, t: +t.toFixed(2), turn, duo, set, pairs, kind: job?.kind || null, robot: !!job?.robot, wrong, pilot, points: [...points], left: cards.length, tries, open: picked.map((c) => c.id), size: Math.round(size), help: +fake.a.toFixed(2), late: late(), lv: lv.debug() });
+export const debug = () => ({ peek: +Math.max(0, peekT).toFixed(1), ready, phase, t: +t.toFixed(2), turn, duo, set, pairs, kind: job?.kind || null, robot: !!job?.robot, wrong, pilot, points: [...points], left: cards.length, tries, open: picked.map((c) => c.id), size: Math.round(size), help: +fake.a.toFixed(2), late: late(), lv: lv.debug() });
 /** For the tests: where every card hangs and which one belongs to it. */
 export const test = { cards: () => cards.map((c) => ({ id: c.id, pair: c.pair, x: Math.round(seen(c.x, c.y, c.z)[0]), y: Math.round(seen(c.x, c.y, c.z)[1]), shut: shut(c), p: +c.p.toFixed(2) })), flip: (id) => { const c = cards.find((q) => q.id === id); if (c && shut(c) && picked.length < 2) flip(c); }, mind: () => mind, plan: () => plan, lv, job: () => job, swap: () => swaps(), duo: (l) => { duo = true; games = l - 1; lv.rest(true); return deal(); }, leave: (n, a, b) => { picked = []; for (const c of cards) if (c.to) shutAgain(c); while (cards.length > n * 2) { const p = cards[0].pair; cards = cards.filter((c) => c.pair !== p); } points = [a, b]; shown = [a, b]; }, next, apart: () => cards.forEach((c) => { c.pair = c.id; }), shut: () => { for (const c of cards) if (c.to) shutAgain(c); next(0, true); }, H: () => H, still(f) { alive = !f; } };
