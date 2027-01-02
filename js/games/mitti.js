@@ -63,8 +63,8 @@ export function plan(n) {
   let ids = f?.pots; if (!ids) { if (shop) { const small = ["kulhad", "gilaas", "katora", "gamla"], a = small[(hash(n) * small.length) | 0]; ids = n % 15 === 0 ? [a, small[(small.indexOf(a) + 1) % 4], a] : [a, a, a]; } else ids = [next(n)]; }
   const rows = f ? f.rows : shop ? (n > 20 ? 1 : 0) : 2 + ((hash(n + 77) * 3) | 0), blind = f ? !!f.blind : n % 10 === 0, near = f ? !!f.near : !shop && !blind && n % 4 === 1;
   const pots = ids.map((id, i) => { const p = f ? { id, h: POTS[id].h, r: curve(POTS[id].r), from: POTS[id].from, end: POTS[id].end, closed: POTS[id].closed } : varied(id, n, shop ? 0 : i), dyes = POTS[id].dyes, dye = dyes[(f ? i : (hash(n + i * 5 + 40) * dyes.length) | 0) % dyes.length]; return { ...p, dye, dress: f ? (n * 2 + i) % DRESS.length : (hash(n * 9 + i) * DRESS.length) | 0, rows }; });
-  const each = pots.map((p) => mix(11.5, 7, k) + (p.h - 0.8) * 4), seconds = Math.round(each.reduce((a, b) => a + b, 0) * (shop ? 0.8 : 1) + rows * pots.length * mix(2.6, 2, k) + (near ? 2 : 0) + (blind ? 4 : 0) + (n < 4 ? 8 : n < 7 ? 4 : 0));
-  return { pots, seconds, shop, near, blind, help: mix(0.15, 0.085, k), tol: mix(0.034, 0.024, k), soft: mix(1, 1.4, k), rows };
+  const each = pots.map((p) => mix(11.5, 7, k) + (p.h - 0.8) * 4), seconds = Math.round(each.reduce((a, b) => a + b, 0) * 1.3 * (shop ? 0.8 : 1) + rows * pots.length * mix(2.6, 2, k) + (near ? 2 : 0) + (blind ? 4 : 0) + (n < 4 ? 8 : n < 7 ? 4 : 0));
+  return { pots, seconds, shop, near, blind, help: mix(0.2, 0.12, k), tol: mix(0.039, 0.028, k), soft: mix(1, 1.4, k), rows };
 }
 
 /* ---------- the clay ---------- */

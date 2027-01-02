@@ -36,6 +36,7 @@ const THINGS = {
 const FIRST = [[["can", 4]], [["can", 2], ["tarbuj", 3]], [["gullak", 3], ["tarbuj", 2]], [["nariyal", 3], ["can", 3]], [["koyla", 2]], [["barf", 3], ["gullak", 3]], [["ghadi", 3], ["can", 4]], [["eent", 2], ["nariyal", 2], ["tarbuj", 3]], [["patthar", 2], ["barf", 3], ["ghadi", 2]], "tarbuj"], GIANTS = ["gullak", "barf", "patthar", "eent", "nariyal", "tarbuj"];
 const STONES = [null, null, [0.05, 0.95, 0.38], null, [1.7, 0.8, 0.05], null, [0.1, 0.5, 2.2]];                        // most diamonds are clear, now and then one is pink, blue or yellow
 
+let told = false;                                       // somebody has been shown already how it goes (js/kaise.js)
 let net = null, M = null, alive = false, ready = false, W = 0, H = 0, U = 1, K0 = 70, time = 0, job = null, before = "", thing = null, bits = [], heere = 0, icons = [], later = [], gem = null, flash = null, bump = 0;
 let away = 9, dressed = false, shown = 0, frozen = 0, fist = 0, near = 9, last = { closed: 0, near: 9, v: 0 }, pilot = null, slow = 1, stuck = false, patience = 1, size1 = 70, back = 0, quake = 0, wasShut = false, light = 1;
 export const look = { dim: 0 };
@@ -168,7 +169,7 @@ function hands(now, dt) {
     if (!frozen && pose.on && !pilot && inside && away < 0.25 && T && (T.held ? last.closed > 0.22 : T.t > 0.6 && last.near < T.q.r + 0.75 && last.v < 5 && wear.t > DRESSED * 0.6 && !stuck)) { if (!T.held) grab(); frozen = 0.01; patience = Math.min(2.4, T.q.time * (1 - T.p) + 0.5); }
     if (frozen) { frozen += dt; hold.shut = Math.min(1, hold.shut + dt * 9); if (frozen > (T?.held ? patience : 0.35)) { frozen = 0; if (T?.held) letGo(); } }
     if (!frozen && !pilot && away > 0.12) { if (T?.held) letGo(); pose.on = pose.on && shown > 0.02; }
-    if (!alive || frozen || !M) return; if (away > 1.7 || pilot) showHow(dt);
+    if (!alive || frozen || !M) return; if (away > (told ? 5 : 1.7) || pilot) showHow(dt);
   }
 }
 function things(dt) {
@@ -221,7 +222,7 @@ function scene(list, tint) {
   if (gem?.size) list.push({ m: M, part: "heera", x: gem.sx, y: gem.sy, z: gem.sz, size: gem.size, Q: facing(gem.t * 1.3, 0.5 + 0.12 * Math.sin(gem.t * 1.7), 0.06), drink: gem.drink || undefined, far: true });
 }
 function panel(list) { if (heere && M) list.push({ m: M, part: "heera", x: 29, y: 160, z: 0, size: 15 * (1 + 0.35 * Math.max(0, bump - 1)), Q: facing(time * 0.9, 0.55), far: true }); }
-export async function open() {
+export async function open() { try { told = localStorage.getItem("shahzad.knows.robohaath") === "1"; } catch {}
   alive = true; ready = false; layout(); time = 0; job = null; icons = []; thing = gem = flash = pilot = null; bits = []; later = []; away = 9; dressed = false; shown = frozen = fist = bump = quake = 0; slow = 1; stuck = false; size1 = K0; back = view.facing === "user" ? 0 : 1; Object.assign(hold, { a: 0, shut: 0 }); let kept = 0; try { heere = +localStorage.getItem(KEY) || 0; kept = +localStorage.getItem(LOOK) || 0; } catch {}
   Object.assign(wear, { look: kept % COLOURS.length, old: kept % COLOURS.length, lamps: 0, power: 0, t: 0, turn: 9, grown: 0 }); openMirror(false, true); openScore(); readySmoke();
   const box = el("div.sets"); button = el("button.round.drop", { label: "Rang", html: "<i></i>", point: true, air: change }, box); paint();

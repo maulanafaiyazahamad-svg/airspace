@@ -93,6 +93,8 @@ export const guide = {
   /** Does this game show by itself how it goes? The first two times. The tests of the app begin without it. */
   due: (id) => !!HOW[id] && (!window.__demo || !!window.__kaise) && (read()[kind(id)] || 0) < TIMES,
   has: (id) => !!HOW[id],
+  /** Call it before the game opens. Who has been shown how it goes here needn't be shown again by the game itself a second later: the drawn hand comes only when nobody plays for a while. */
+  tell(id) { if (!guide.due(id)) return; const k = { aam: "take", phal: "cut" }[id] || id; try { localStorage.setItem("shahzad.knows." + k, "1"); if (id === "jodo" || id === "rail") localStorage.setItem("shahzad." + id, JSON.stringify({ ...JSON.parse(localStorage.getItem("shahzad." + id) || "{}"), [id === "jodo" ? "knows" : "k"]: 1 })); } catch {} },
   /** Shows it. Comes back when the game may go on. */
   async open({ id, name: title }, { asked = false } = {}) {
     const my = ++turn, [lines, name] = HOW[id]; box.querySelector("b").textContent = title; box.querySelector("ol").replaceChildren(...lines.map((l) => { const e = document.createElement("li"); e.textContent = l; return e; }));

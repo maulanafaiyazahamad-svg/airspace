@@ -24,7 +24,8 @@ import { N, POTS, IDS, DYES, ROWS, curve, at, plan, lump, press, begun, settle, 
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), over = (t, k = 1.4) => { t = clamp(t, 0, 1) - 1; return 1 + (k + 1) * t * t * t + k * t * t; };
 const KEY = "shahzad.matka", KNOWS = "shahzad.knows.matka", TIP = 0.30, COS = Math.cos(TIP), FAST = 2 * PI * 1.15, KEEP = 5, GOLDEN = 0xffc93c, LINE = 0xbfe6ff, MUD = [0x9a6a48, 0x7c5238, 0xb58460];
-const NEAR = 0.19, FAR = 0.34, FLIGHT = 0.75, BURN = 1.35, COOL = 0.75;          // so near to the wall the clay is taken, so far away it is lost (1 = 200 px); seconds to the table's front, in the fire, until it is cool
+const NEAR = 0.24, FAR = 0.42, FLIGHT = 0.75, BURN = 1.35, COOL = 0.75;          // so near to the wall the clay is taken, so far away it is lost (1 = 200 px); seconds to the table's front, in the fire, until it is cool
+let shownHow = false;                                       // somebody has been shown already how it goes (js/kaise.js)
 let alive = false, ready = false, pic = null, box = null, W = 0, H = 0, U = 1, S = 200, X = 0, Y = 0, Q = null, time = 0, t = 0, phase = "wait", turn = 0, spin = FAST, shake = 0, later = [], icons = {}, shape = "";
 let job = null, which = 0, pot = null, clay = null, bands = [], hold = null, wait = 0, brush = null, idle = 0, last = -1, rung = 0, wet = 1, fire = null, shelf = [], flier = null, flowers = [], fill = 0, coins = [], lid = 9, puffT = 0, spot = 0;
 let free = false, mode = "shape", tool = 0, made = 0, away = 9, here = 0, pilot = false, met = false, told = {}, side = 1, showLine = 1;
@@ -64,7 +65,7 @@ function flop() { if (phase === "flop") return; phase = "flop"; t = 0; hold = br
 function players(dt) {
   if (lag.on) { here += dt; away = 0; } else { away += dt; if (away > 0.4) here = 0; }
   if (pilot && here > 0.15) { pilot = false; met = true; if (phase !== "lump" || t > 0.5) fresh(); }
-  if (!pilot && !met && away > 1.6 && lv.ready && !free && phase === "shape") { pilot = true; fake.y = 0; fake.dir = 1; }
+  if (!pilot && !met && away > (shownHow ? 5 : 1.6) && lv.ready && !free && phase === "shape") { pilot = true; fake.y = 0; fake.dir = 1; }
   if (!pilot && !met && lag.on && here > 0.5) met = true;
 }
 /** Where the finger is and what it does there. Everything it needs is one fingertip, whatever the rest of the hand does. */
@@ -218,7 +219,7 @@ async function flower(name, leaf) { const b = await bitmap(`things/${name}.webp`
 const marks = () => { if (!box) return; const [a, h, b, c] = box.children; a.innerHTML = free ? STAR : POT; for (const q of [h, b, c]) q.style.display = free ? "" : "none"; h.innerHTML = HAND; c.innerHTML = FLAME; b.innerHTML = `<img src="${tag(tool)}" alt="" style="width:40px;height:40px;margin-top:-4px;border-radius:50%">`; h.classList.toggle("on", mode === "shape"); b.classList.toggle("on", mode === "paint"); };
 const tags = {}, tag = (i) => (tags[i] ||= paint(80, 80, (c) => { const [k, q] = TOOLS[i], f = "#" + DYES[0][2][q].toString(16).padStart(6, "0"); c.beginPath(); c.arc(40, 40, 40, 0, 7); c.fillStyle = "#b4562c"; c.fill(); c.clip(); if (!k) { c.fillStyle = f; c.fillRect(0, 28, 80, 24); } else { c.save(); c.translate(-2, 10); c.scale(0.47, 0.47); for (const x of [0, 128]) { c.save(); c.translate(x, 0); patternOn(c, k, f, "#ffffff"); c.restore(); } c.restore(); } }).toDataURL());
 function change(to) { quiet(); sfx.snap(); free = to; pilot = false; store(); marks(); if (pot) pot.done = false; if (free) { lv.rest(true); fresh(); } else lv.rest(false); }
-export async function open() {
+export async function open() { try { shownHow = localStorage.getItem("shahzad.knows.matka") === "1"; } catch {}
   alive = true; ready = false; time = turn = 0; later = []; pilot = met = false; here = 0; away = 9; idle = 0; fake.a = 0; told = {}; free = false; pot = null; clay = null; shelf = []; phase = "wait"; shape = ""; Q = leaning(TIP); made = 0; tool = 1;
   try { const k = JSON.parse(localStorage.getItem(KEY) || "{}"); shelf = (k.shelf || []).slice(-KEEP).map((s) => stand(s)).filter(Boolean); shelf.forEach((s, i) => { s.x = slotX(i, shelf.length); }); made = k.made | 0; tool = (k.tool | 0) % TOOLS.length; free = !!k.free; } catch {}
   box = el("div.sets"); box.style.cssText = "flex-direction:row;gap:6px"; el("button.round", { label: "Levels ya apna matka", point: true, air: () => change(!free) }, box); el("button.round", { label: "Aakaar", point: true, air: () => { mode = "shape"; marks(); sfx.snap(); } }, box);
