@@ -10,7 +10,7 @@ const esbuild = createRequire(path.join(HOME, "x.js"))("esbuild"), hash = (b) =>
 
 // Which file lies in which pack. The first line that fits wins. m1- is for weak phones (light models), m2- for the others (js/main.js leaves the other ones out). The order is the order in which they come to the phone.
 const PACKS = [
-  ["home", /^(tiles|fonts|ui|level|hand)\/|^hand3d\/skin|^voice\/(wah|gino)/], ["tracker", /^model\//],
+  ["home", /^(tiles|fonts|ui|level|hand)\/|^hand3d\/skin|^things\/gift|^voice\/(wah|gino)/], ["tracker", /^model\//],
   ["phal", /^khel\/phal|^voice\/phal/], ["carrom", /^khel\/(carrom|goti)|^voice\/carrom/], ["cricket", /^khel\/(cric|maidan)|^voice\/cricket/], ["aam", /^khel\/aam/], ["ball", /^khel\/ball|^voice\/ball/],
   ["patang", /^khel\/(din|patang)|^voice\/patang/], ["patang2", /^khel\/(shaam|raat)/], ["patthar", /^voice\/patthar/], ["rail", /^voice\/rail/], ["jodo", /^voice\/jodo/], ["matka", /^voice\/matka/], ["gubbare", /^voice\/shabd/], ["likho", /^letters|^voice\/(abc|hindi|ginti|naam)/], ["things", /^things\//],
   ["sajao", /^khel\/(n_|haath)/], ["mehndi", /^khel\/m_/], ["robot", /^robot\//],

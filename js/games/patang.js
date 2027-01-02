@@ -279,11 +279,13 @@ function fireworks() {
 }
 /** No drawn hand: the wooden reel with the string is where the player's own hand is. */
 let reel = null, net = null, spun = 0;
+/** The wooden reel as a picture, also for the home screen (tools/tiles.js). */
+export const reelPicture = () => region(paint(440, 180, (c) => {
+  const wood = (x0, x1, y0, y1, r) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#8a4f1f"); g.addColorStop(0.28, "#f0b978"); g.addColorStop(0.6, "#c07f3e"); g.addColorStop(1, "#5c3010"); c.fillStyle = g; c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, r); c.fill(); };
+  wood(4, 436, 76, 104, 13); wood(0, 60, 68, 112, 18); wood(380, 440, 68, 112, 18); const g = c.createLinearGradient(0, 24, 0, 156); g.addColorStop(0, "#a30f4c"); g.addColorStop(0.3, "#ff6fa6"); g.addColorStop(0.55, "#f02a74"); g.addColorStop(1, "#7a0636"); c.fillStyle = g; c.beginPath(); c.moveTo(112, 46); c.quadraticCurveTo(220, 8, 328, 46); c.lineTo(328, 134); c.quadraticCurveTo(220, 172, 112, 134); c.fill();
+  c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1.6; for (let x = 118; x < 326; x += 7) { const k = Math.sin(((x - 112) / 216) * Math.PI) * 19; c.beginPath(); c.moveTo(x, 46 - k + 2); c.quadraticCurveTo(x + 9, 90, x + 3, 134 + k - 2); c.stroke(); } wood(92, 118, 14, 166, 12); wood(322, 348, 14, 166, 12); }), { mip: true });
 function firki(a, rgb) {
-  reel ||= region(paint(440, 180, (c) => {
-    const wood = (x0, x1, y0, y1, r) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#8a4f1f"); g.addColorStop(0.28, "#f0b978"); g.addColorStop(0.6, "#c07f3e"); g.addColorStop(1, "#5c3010"); c.fillStyle = g; c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, r); c.fill(); };
-    wood(4, 436, 76, 104, 13); wood(0, 60, 68, 112, 18); wood(380, 440, 68, 112, 18); const g = c.createLinearGradient(0, 24, 0, 156); g.addColorStop(0, "#a30f4c"); g.addColorStop(0.3, "#ff6fa6"); g.addColorStop(0.55, "#f02a74"); g.addColorStop(1, "#7a0636"); c.fillStyle = g; c.beginPath(); c.moveTo(112, 46); c.quadraticCurveTo(220, 8, 328, 46); c.lineTo(328, 134); c.quadraticCurveTo(220, 172, 112, 134); c.fill();
-    c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1.6; for (let x = 118; x < 326; x += 7) { const k = Math.sin(((x - 112) / 216) * Math.PI) * 19; c.beginPath(); c.moveTo(x, 46 - k + 2); c.quadraticCurveTo(x + 9, 90, x + 3, 134 + k - 2); c.stroke(); } wood(92, 118, 14, 166, 12); wood(322, 348, 14, 166, 12); }), { mip: true });
+  reel ||= reelPicture();
   spun += (Math.hypot(G.vx, G.vy) / U) * real * 0.02; const w = 168 * U, tilt = clamp(G.vx / (3800 * U), -0.24, 0.24) + 0.012 * Math.sin(spun * 9); draw(pic.dot, G.x, G.y + 46 * U, 200 * U, 60 * U, 0, 0.3 * a, 0); draw(reel, G.x, G.y + 26 * U, w, (w * 180) / 440, tilt, a, rgb);
 }
 /** In a rain of cut kites nobody holds a string: a hoop with a net catches them. */

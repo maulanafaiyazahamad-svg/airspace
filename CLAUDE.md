@@ -43,7 +43,7 @@ file.
     node tools/phone.js film.mjpeg carrom    how long does somebody wait? Imitates the app's slow file server and says when the home screen, the game and the hand are there. LOOSE=1 for the many files
     node tools/update.js <folder>    does a phone get a new version by itself, and what if the file is broken? About a minute
     node tools/build.mjs          makes the finished app: `dist/app-<name>.js` and the packs, and writes the name into `index.html`
-    tools/home.html?stars=57&last=patang    the home screen with made-up stars, in a real browser. It keeps nothing
+    tools/home.html?stars=57&last=patang    the home screen with made-up stars, in a real browser. It keeps nothing. `&open=7&show=khazana` the shelf and a gift, `&show=level` a gift after a level
     tools/release.sh --check      is the live site the same as this copy?
     tools/release.sh              test, push to main, wait until it is live
 
@@ -156,6 +156,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
 | | (levels) | something half built within the time. Later the pieces drift about, the thing turns by itself, and its empty places are only seen while a piece is held. Every fifth level is a workshop: three broken things roll in one after the other |
 | | the buttons star / car, rocket, helicopter | the levels / building that one without levels and without a clock. Every time it is finished it gets another colour |
 | All games with levels | the blue number at the top, a tap or a finger held on it | the map with all levels. After a level the next one begins by itself after 2 seconds, a finger on one of the buttons stops that until it is gone |
+| | (six stars, from whatever game) | bring a gift: after the level a box drops in, opens by itself, and what is in it is called by its name. It stays on the shelf "Khazana" (`js/khazana.js`), whose button on the home screen also opens boxes that wait. Nothing can be lost or bought |
 | Aam Todo | pinch or fist on a mango, pull | the stem stretches and breaks. Letting go over the basket or throwing it in counts it aloud. So many are asked for in so much time. Green ones jump out of the basket again and cost 3 seconds, a golden one counts three. Five quickly one after the other bring a storm (`thunder()` in `aam.js`): for five seconds the wind shakes them all down, the basket follows the hand, the time waits |
 | | pinch on the branch and shake / on the basket | mangoes fall / carries the basket |
 | | a fast slap | knocks a mango about |
@@ -276,6 +277,7 @@ that when you report. A new account's network settings may block `maulanafaiyaza
     Ten levels are made by hand (`FIRST`), after them `plan(n)` works them out: the same number is always the same level. The function for `begin` is called `setUp`, because `begin` belongs to `gl.js`. Which level somebody has reached lies in localStorage (`shahzad.lv.<id>`) and shows on the home screen, where all stars together have a name too (`RANKS` in `home.js`) and the last game is one tap away.
     A game with several rows of levels gives `levels()` a function instead of the id (`() => ROWS[mode]`), and `lv.start(1e9)` begins the highest open level after a change of the row (Gubbare, Ginti Rail).
     `lv.got()` also counts things done right after one another and shows ×2, ×3 …, from the third on with a little time back (`calm: true` turns it off, `above` moves it up). `patience()` gives a phone that sees the hand late up to a third more time, `lv.late` tells a game how late (Cricket waits for the bat).
+  - `tohfa.js`: the gifts: `THINGS` what is in the boxes one after the other (pictures of `assets/things`, lines of the voice packs), `EACH` how many stars, `box()` a box that opens, made of one picture cut in two along the rim of its lid. Kept in `shahzad.khazana`. `tohfa()` in `levels.js` shows it, and under the buttons how near the next one is.
   - `camWindow()` in `ui.js`: the camera in a small window, for painted worlds (Cricket, Patang), so that nobody thinks the camera is off.
   - `openMirror(play, fast)`: fast for games in which the hand has to be quick: the picture is less late and the hand in it is guessed up to 60 ms ahead.
   - `score.js`: big numbers, the crown for a record and the golden number at the end of a round (`trophy`).
