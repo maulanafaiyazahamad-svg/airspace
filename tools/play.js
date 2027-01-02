@@ -12,7 +12,7 @@ function bots() {
   window.__bots = {
     async phal(p) {
       await show("point", 60, 560); while (on()) {
-        const want = T().plan(D().lv.n).want.map((w) => w[0]), open = D().lv.goals, good = (f) => f[0] !== "mirchi" && f[2] > 90 && f[2] < 720 && (!want[0] || !want.some((n) => n === f[0]) ? !want[0] : open[want.indexOf(f[0])] > 0), d = D();
+        const want = T().plan(D().lv.n).want.map((w) => w[0]), open = D().lv.goals, good = (f) => f[0] !== "mirchi" && f[2] > 90 && f[2] < 720 && (D().storm > 0 || (!want.includes(f[0]) ? !want[0] : open[want.indexOf(f[0])] > 0)), d = D();
         if (d.giant) { const [x, y] = d.giant, s = hx < x ? 1 : -1; await glide(clampX(x + s * 190), y + rnd() * 70, 380 / p.speed); await wait(p.react * 0.35); continue; }
         const see = d.hover ? d.fruit : d.fruit.filter(good); if (!see.length) { await wait(0.05); continue; } const f = see.sort((a, b) => a[2] - b[2])[0]; await wait(p.react); const near = (l, q, r) => l.filter((o) => o[0] === q[0]).sort((a, b) => Math.hypot(a[1] - q[1], a[2] - q[2]) - Math.hypot(b[1] - q[1], b[2] - q[2])).find((o) => Math.hypot(o[1] - q[1], o[2] - q[2]) < r);
         const a = near(D().fruit, f, 420); if (!a) continue; await wait(0.05); const b = near(D().fruit, a, 90); if (!b) continue; const far = Math.hypot(b[1] - hx, b[2] - hy) / p.speed, x = b[1] + ((b[1] - a[1]) / 0.05) * far + rnd() * p.miss * 1.6, y = Math.min(760, b[2] + ((b[2] - a[2]) / 0.05) * far * 0.8 + rnd() * p.miss * 1.6), l = Math.hypot(x - hx, y - hy) || 1;
@@ -68,7 +68,7 @@ function bots() {
   window.__bots.gubbare = async (p) => {
     const kid = p.react > 0.5, far = (o) => Math.hypot(o.x - hx, o.y - hy); let sign = -1; await show("open", 206, 850); while (on()) {
       const d = D(), job = T().job; if (!d.lv.ready || d.turning || d.phase !== "play") { await wait(0.05); continue; } if (d.sign && sign !== d.sign.i) { sign = d.sign.i; await wait(job.signs[sign].sum ? (kid ? 2.4 : 1.1) : p.react); continue; }      // looks at the sign, works out the sum
-      const see = d.all.filter((o) => !o.free && !o.whizz && o.y > 215 && o.y < 790), l = see.filter((o) => o.right || o.gold); if (!l.length) { await wait(0.06); continue; } const o = Math.random() < (kid ? 0.07 : 0.015) ? see[0] : l.sort((a, b) => far(a) - far(b))[0]; await wait(p.react * (job.rain ? 0.5 : 0.6 + 0.09 * see.length));
+      const see = d.all.filter((o) => !o.free && !o.whizz && o.y > 215 && o.y < 790), l = see.filter((o) => o.right || o.gold || o.boom); if (!l.length) { await wait(0.06); continue; } const o = Math.random() < (kid ? 0.07 : 0.015) ? see[0] : l.sort((a, b) => far(a) - far(b))[0]; await wait(p.react * (job.rain ? 0.5 : 0.6 + 0.09 * see.length));
       const q = D().all.filter((b) => b.g === o.g && !b.whizz && !b.free).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0]; if (!q) continue; await show("point"); const t = far(q) / p.speed + 0.05; await glide(clampX(q.x + rnd() * p.miss), q.y - (74 + 104 * d.skill) * t + rnd() * p.miss, t); await wait(0.08);
     }
   };

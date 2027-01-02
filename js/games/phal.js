@@ -1,6 +1,7 @@
 // Phal Kaato: every level orders a juice, so many of this fruit and so many of that. Fruit flies up, the hand cuts it in two, and
 // the juice of what was ordered runs into the glass. A full glass is drunk. The time runs: a golden apple and many with one swing
-// give some back, a hot chilli costs some. In between it rains fruit, or a giant one comes that takes many cuts.
+// give some back, a hot chilli costs some. In between it rains fruit, or a giant one comes that takes many cuts. Who cuts seven
+// ordered ones right after one another gets a storm: for some seconds fruit flies from both sides, all of it counts, and the time waits.
 import { stage, begin, end, room, draw, quad, glow, text, drop, pic, region, paint, box } from "../engine/gl.js";
 import { ptr } from "../engine/pointer.js";
 import { openHandLight, closeHandLight, handLight } from "../engine/handlight.js";
@@ -19,7 +20,7 @@ import { buzz } from "../core.js";
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), pick = (a) => a[(Math.random() * a.length) | 0], ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 const CELLS = 26;                                    // layers of juice in the glass
 let S = null, O = null, disc = null, streak = null, alive = false, W = 0, H = 0, U = 1, G = 500, time = 0, speed = 1, slow = 0, heat = 0, shakeT = 0;
-let fruit = [], halves = [], splats = [], stream = [], slashes = [], queue = [], wait = 0, made = 0, cuts = 0, last = "", quiet = 0, num = null, helped = false, hover = null, glass = null, job = null, giant = null, goldT = 0;
+let fruit = [], halves = [], splats = [], stream = [], slashes = [], queue = [], wait = 0, made = 0, cuts = 0, last = "", quiet = 0, num = null, helped = false, hover = null, glass = null, job = null, giant = null, goldT = 0, storm = 0, stormy = 0, blown = 0;
 const blade = { on: false, had: false, x: 0, y: 0, cx: 0, cy: 0, vx: 0, vy: 0, v: 0, lost: 9, path: [], row: 0, rowT: 9, at: [0, 0], swished: 0 };
 
 function layout() {
@@ -30,20 +31,20 @@ function layout() {
 /* ---------- the levels ---------- */
 // want: what is ordered. with: what else flies. hot: how often a chilli comes. giant: one that takes so many cuts. rain: everything counts and falls from above.
 const EASY = ["tarbooz", "santra", "seb", "papita", "aam", "nariyal"], FIRST = [
-  { want: { tarbooz: 5 }, with: ["santra"] }, { want: { santra: 7 }, with: ["tarbooz", "seb"] }, { want: { seb: 5, aam: 5 }, with: ["santra", "anar"] }, { want: { kela: 8 }, with: ["papita", "santra"], hot: 0.25 }, { giant: "tarbooz", cuts: 12, with: ["santra", "seb"] },
-  { want: { nariyal: 5, papita: 5 }, with: ["seb", "kiwi"], hot: 0.25 }, { want: { anar: 6, kiwi: 6 }, with: ["aam", "santra"], hot: 0.3 }, { rain: 24 }, { want: { tamatar: 6, amrood: 5, nimbu: 4 }, with: ["seb", "aam"], hot: 0.3 }, { giant: "nariyal", cuts: 18, with: ["kela", "aam"], hot: 0.2 },
+  { want: { tarbooz: 5 }, with: ["santra"] }, { want: { santra: 7 }, with: ["tarbooz", "seb"] }, { want: { seb: 6, aam: 6 }, with: ["santra", "anar"] }, { want: { kela: 11 }, with: ["papita", "santra"], hot: 0.25 }, { giant: "tarbooz", cuts: 15, with: ["santra", "seb"] },
+  { want: { nariyal: 8, papita: 7 }, with: ["seb", "kiwi"], hot: 0.25 }, { want: { anar: 9, kiwi: 9 }, with: ["aam", "santra"], hot: 0.3 }, { rain: 32 }, { want: { tamatar: 8, amrood: 7, nimbu: 6 }, with: ["seb", "aam"], hot: 0.3 }, { giant: "nariyal", cuts: 22, with: ["kela", "aam"], hot: 0.2 },
 ];
 /** The same number is always the same level. */
 function plan(n) {
   let q = n * 9301 + 49297; const dice = () => (q = (q * 9301 + 49297) % 233280) / 233280, shuffled = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   let l = FIRST[n - 1]; const k = Math.min(1, (n - 1) / 30), all = shuffled(NAMES);
-  if (!l) { const hot = 0.25 + 0.2 * k; if (n % 5 === 0) l = { giant: shuffled(EASY)[0], cuts: Math.round(16 + 16 * k), with: all.slice(0, 2), hot }; else if (n % 5 === 3) l = { rain: Math.round(24 + 16 * k), hot: hot * 0.6 }; else { const kinds = 2 + (dice() < 0.3 + 0.5 * k), sum = Math.round(12 + 12 * k), want = {}; for (let i = 0; i < kinds; i++) want[all[i]] = Math.max(3, Math.round(sum / kinds + (dice() - 0.5) * 4)); l = { want, with: all.slice(kinds, kinds + 2), hot }; } }
+  if (!l) { const hot = 0.25 + 0.2 * k; if (n % 5 === 0) l = { giant: shuffled(EASY)[0], cuts: Math.round(22 + 18 * k), with: all.slice(0, 2), hot }; else if (n % 5 === 3) l = { rain: Math.round(32 + 22 * k), hot: hot * 0.6 }; else { const kinds = 2 + (dice() < 0.3 + 0.5 * k), sum = Math.round(19 + 17 * k), want = {}; for (let i = 0; i < kinds; i++) want[all[i]] = Math.max(3, Math.round(sum / kinds + (dice() - 0.5) * 4)); l = { want, with: all.slice(kinds, kinds + 2), hot }; } }
   const want = l.rain ? [["", l.rain]] : l.giant ? [[l.giant, l.cuts]] : Object.entries(l.want), total = want.reduce((a, w) => a + w[1], 0);
-  return { ...l, hot: l.hot || 0, want, total, k, many: 1.7 + 2.6 * Math.min(1, n / 14), rest: 2.1 - 0.8 * k, fast: 1 + 0.55 * k, seconds: Math.round(l.giant ? 20 + total * (1.5 - 0.5 * k) : l.rain ? 16 + total * (1 - 0.25 * k) : (n < 4 ? 26 : 20 - 4 * k) + total * (2 - 0.5 * k)) };
+  return { ...l, hot: l.hot || 0, want, total, k, many: 2 + 2.5 * Math.min(1, n / 14), rest: 1.6 - 0.5 * k, fast: 1 + 0.55 * k, seconds: Math.round(l.giant ? 12 + total * (1.1 - 0.35 * k) : l.rain ? 9 + total * (0.8 - 0.15 * k) : (n < 4 ? 22 : 12 - 3 * k) + total * (1.25 - 0.35 * k)) };
 }
 const lv = levels("phal", { name: "Phal Kaato", begin: setUp, all: done, over: () => { glass.vt += 16; sfx.phuss(); queue = []; lv.lose(1); } });
 function setUp(n) {
-  job = plan(n); queue = []; stream = []; for (const o of fruit) o.gone = o.age < 0.1; hover = giant = num = null; wait = 0.15; goldT = rand(7, 11); made = 0; blade.row = 0; Object.assign(glass, { mode: "fill", t: 0, fill: 0, show: 0, straw: 0, sips: 0 }); G = 500 * U * (H / (760 * U)) * job.fast;
+  job = plan(n); queue = []; stream = []; for (const o of fruit) o.gone = o.age < 0.1; hover = giant = num = null; storm = stormy = 0; wait = 0.15; goldT = rand(7, 11); made = 0; blade.row = 0; Object.assign(glass, { mode: "fill", t: 0, fill: 0, show: 0, straw: 0, sips: 0 }); G = 500 * U * (H / (760 * U)) * job.fast;
   lv.time(job.seconds); lv.goals(job.want.map(([name, m]) => { const R = turned(); spin(R, 0.3, 1, 0.1, 0.5); return { n: m, icon: (x, y, s, dt) => icon(name, R, x, y, s, dt) }; })); lv.hold = !helped;
   const names = job.want.filter(([name]) => name).map(([name]) => "phal_" + name); quiet = time + 0.5 + (job.rain ? say("phal_toofan", 0.35) : sayAll(names, 0.05, 0.45)); if (job.giant) bring(job.giant, job.want[0][1]);
 }
@@ -63,18 +64,27 @@ function toss(n, x0, xa, ya) {
 }
 /** One that falls from above. */
 function falls(n, x) { const f = FRUIT[n], size = f.size * U, R = turned(); spin(R, rand(-1, 1), rand(-1, 1), rand(-1, 1), rand(0.4, 1.4)); fruit.push({ n, f, x: x * W, y: -size, vx: rand(-25, 25) * U, vy: rand(120, 210) * U * job.fast, R, w: dizzy(f.long ? 0.8 : 1), size, age: 0.2, rain: true }); made++; }
+/** One of those that are still missing, the more often the more of it is asked for. */
+function missing() { const miss = job.want.map(([name], i) => [name, lv.need(i)]).filter((q) => q[0] && q[1] > 0); let r = Math.random() * miss.reduce((a, q) => a + q[1], 0); for (const q of miss) if ((r -= q[1]) <= 0) return q[0]; return miss[0]?.[0]; }
 /** Which one comes next: mostly what is still missing. */
 function fresh() {
   let n; const miss = job.want.map(([name], i) => [name, lv.need(i)]).filter((q) => q[0] && q[1] > 0 && !job.giant); if (miss.length && Math.random() < 0.7) { let r = Math.random() * miss.reduce((a, q) => a + q[1], 0); for (const q of miss) if ((r -= q[1]) <= 0) return (last = q[0]); return (last = miss[0][0]); }
   const from = job.with || NAMES; do n = pick(from); while (n === last && Math.random() < 0.8 && from.length > 1); return (last = n);
 }
+/** Fruit from both sides, more than anybody can cut. */
+function startStorm() { storm = 4.2; stormy = 1; blown = 0; queue = []; lv.hold = true; quiet = time + 0.3 + say("phal_toofan", 0.05); sfx.launch?.(); buzz(40); slow = Math.max(slow, 0.12); for (const o of fruit) if (o.f.hot) o.gone = true; }
+function blows(dt) {
+  storm -= dt; if (storm <= 0) { storm = 0; lv.hold = false; wait = 0.9; return; }
+  if (storm < 0.9 || fruit.length > (quality.level ? 8 : 6)) return; blown -= dt; if (blown > 0) return; blown = 0.15;
+  const left = made % 2, name = Math.random() < 0.6 ? fresh() : pick(job.with || NAMES), o = toss(name, left ? 0.02 : 0.98, left ? rand(0.3, 0.75) : rand(0.25, 0.7), rand(0.14, 0.4)); o.blown = true; if (made % 3 === 0) sfx.swish(0.3);
+}
 function wave() {
-  if (hover) return; const list = [], first = made < 2 && !job.rain;
+  if (hover || storm) return; const list = [], first = made < 2 && !job.rain;
   if (!helped && !made) { queue.push([0, "tarbooz", 0.5, 0.5, 0.36]); wait = 2.1; return; }
   if (job.rain) { const n = 3 + Math.floor(rand(0, 2.2)); for (let i = 0; i < n; i++) list.push([rand(0, 1), fresh(), rand(0.12, 0.88), 0, -1]); if (cuts > 4 && Math.random() < job.hot) list.push([rand(0, 1), "mirchi", rand(0.15, 0.85), 0, -1]); queue.push(...list); wait = 1.05 - 0.25 * job.k; return; }
-  const n = first ? 1 : 1 + Math.floor(rand(0, job.giant ? 1.6 : job.many)), kind = n === 1 ? "one" : pick(["fan", "stairs", "row", "cross"]), same = Math.random() < 0.22 ? fresh() : null, flip = Math.random() < 0.5 ? 1 : -1, ya = rand(0.2, 0.36);
+  const n = first ? 1 : 1 + Math.floor(rand(0, job.giant ? 1.6 : job.many)), kind = n === 1 ? "one" : pick(["fan", "stairs", "row", "cross"]), same = Math.random() < 0.22 ? fresh() : null, flip = Math.random() < 0.5 ? 1 : -1, ya = rand(0.2, 0.36), sure = Math.floor(rand(0, n));      // one of them is always one that is still missing, or there is nothing to do until the next ones come
   for (let i = 0; i < n; i++) {
-    const k = n === 1 ? 0 : i / (n - 1) - 0.5, name = same || fresh();
+    const k = n === 1 ? 0 : i / (n - 1) - 0.5, name = same || (i === sure && !job.giant ? missing() || fresh() : fresh());
     if (kind === "one") { const x = rand(0.15, 0.85); list.push([0, name, x, clamp(0.5 + (0.5 - x) * rand(0, 0.8), 0.2, 0.8), rand(0.18, 0.36)]); }
     else if (kind === "fan") list.push([i * 0.05, name, 0.5 + k * 0.25, 0.5 + k * 0.62, ya + Math.abs(k) * 0.14]);
     else if (kind === "stairs") list.push([i * 0.2, name, 0.5 + k * 0.64 * flip, 0.5 + k * 0.6 * flip, ya + rand(-0.02, 0.05)]);
@@ -91,12 +101,14 @@ function golden() { const x = rand(0.2, 0.8), o = toss("seb", x, clamp(1 - x + r
 function bring(n, cuts) { const f = FRUIT[n]; giant = { n, f, x: W / 2, y: -H * 0.3, size: Math.min(150 * U, W * 0.37), R: turned(), cuts, all: cuts, t: 0, punch: 0, cool: 0, dx: 0, dy: 0, in: false, vx: 0, vy: 0, scars: [] }; spin(giant.R, 0.2, 0.5, 0.1, 1); }
 function moveGiant(dt) {
   const g = giant; g.t += dt; g.cool -= dt; g.punch = Math.max(0, g.punch - dt * 5); const tx = W / 2 + Math.sin(g.t * 0.7) * 34 * U, ty = H * 0.42 + Math.sin(g.t * 1.1) * 22 * U; g.vx += ((tx - g.x) * 46 - g.vx * 7.5) * dt; g.vy += ((ty - g.y) * 46 - g.vy * 7.5) * dt; g.x += g.vx * dt; g.y += g.vy * dt; spin(g.R, 0.15 + g.dy * 1.6 * g.punch, 0.35 + g.dx * 1.6 * g.punch, 0.1, dt);
-  for (let i = g.scars.length - 1; i >= 0; i--) if ((g.scars[i].t += dt) > 2.6) g.scars.splice(i, 1);
+  for (let i = g.scars.length - 1; i >= 0; i--) g.scars[i].t += dt; const hurt = 1 - g.cuts / g.all; if (g.scars.length && Math.random() < dt * 9 * hurt) { const q = pick(g.scars), c = light(g.f.juice, 0.1); part(g.x - Math.sin(q.a) * q.off + rand(-0.3, 0.3) * g.size, g.y + Math.cos(q.a) * q.off + 4 * U, rand(-20, 20) * U, rand(20, 90) * U, 0.8, rand(2.6, 5) * U, c, DROP, 1100 * U, 0.6); }
 }
+/** Cuts along the same way lie beside one another, or one sees only the first of them. */
+function apart(g, off, a) { const step = g.size * 0.17; for (const k of [0, 1, -1, 2, -2, 3, -3]) { const o = off + k * step; if (Math.abs(o) < g.size * 0.72 && !g.scars.some((q) => Math.abs(Math.sin(q.a - a)) < 0.35 && Math.abs(q.off * Math.sign(Math.cos(q.a - a)) - o) < step * 0.8)) return o; } return off; }
 /** Every time the knife comes in, or turns around inside, it is one cut. */
 function slashGiant(x, y, dx, dy, v) {
   const g = giant, d = Math.hypot(x - g.x, y - g.y), inside = d < g.size * 0.96, turns = g.in && dx * g.dx + dy * g.dy < 0.1; if (!inside) { g.in = false; return; } if ((g.in && !turns) || g.cool > 0 || v < 330 * U) return; g.in = true; g.dx = dx; g.dy = dy; g.cool = 0.1; g.punch = 1; g.cuts--; cuts++; blade.row = 0;
-  const c = g.f.juice, tones = [c, c, light(c, 0.35), light(c, -0.18)], a = Math.atan2(dy, dx), off = clamp((x - g.x) * -dy + (y - g.y) * dx, -g.size * 0.6, g.size * 0.6), px = g.x - dy * off, py = g.y + dx * off; g.vx += dx * 260 * U; g.vy += dy * 260 * U; g.scars.push({ off, a, t: 0, s: rand(0.75, 1) }); if (g.scars.length > 9) g.scars.shift();
+  const c = g.f.juice, tones = [c, c, light(c, 0.35), light(c, -0.18)], a = Math.atan2(dy, dx), off = apart(g, clamp((x - g.x) * -dy + (y - g.y) * dx, -g.size * 0.6, g.size * 0.6), a), px = g.x - dy * off, py = g.y + dx * off; g.vx += dx * 260 * U; g.vy += dy * 260 * U; g.scars.push({ off, a, t: 0, s: rand(0.75, 1) }); if (g.scars.length > 11) g.scars.shift();
   slashes.push({ x: px, y: py, a, L: g.size * 2.5, t: 0 }); burst(px, py, 20, 760 * U, tones, { life: 0.8, size: 5 * U, kind: DROP, g: 1100 * U, drag: 1.2, dir: a, spread: 1.6, up: 90 * U }); splats.push({ x: px + dx * g.size * 1.1, y: py + dy * g.size * 1.1, r: g.size * rand(0.5, 0.7), k: 1 + ((Math.random() * 4) | 0), rot: a, rgb: light(c, -0.04), t: 0, vy: 0 }); if (splats.length > 7) splats.shift();
   sfx.chop(1, g.f.hard); buzz(22); slow = Math.max(slow, 0.05); lv.got(0, px, py, c); juice(px, py, dx, c, CELLS / g.all, g.size * 0.5); if (g.cuts > 0) return;
   slow = 0.32; sfx.hitBig(); sfx.splat(1); buzz(120); shakeT = 0.4; for (let i = 0; i < 9; i++) { const R = turned(); spin(R, rand(-2, 2), rand(-2, 2), rand(-2, 2), 1); const q = (i / 9) * 6.283; halves.push({ n: g.n, f: g.f, side: i % 2 ? 1 : -1, x: g.x + Math.cos(q) * g.size * 0.4, y: g.y + Math.sin(q) * g.size * 0.4, vx: Math.cos(q) * rand(250, 560) * U, vy: Math.sin(q) * rand(250, 520) * U - 240 * U, R, w: [rand(-5, 5), rand(-5, 5), rand(-3, 3)], size: g.size * rand(0.34, 0.52), age: 0 }); }
@@ -104,7 +116,7 @@ function slashGiant(x, y, dx, dy, v) {
 }
 function drawGiant() {
   const g = giant, s = g.size * (1 + 0.07 * Math.sin(g.punch * 3.14)); glow(g.x, g.y, s * 1.75, 0xffe2a0, 0.4); solids(O.set); solid(O.things[g.n], 0, g.x, g.y, s, g.R, g.f.gloss, 1, g.punch > 0.6 ? [1, 1, 0.94, 0.5 * g.punch] : null); solidsEnd();
-  for (const q of g.scars) { const c = Math.cos(q.a), n = Math.sin(q.a), L = Math.sqrt(Math.max(0, 1 - (q.off / g.size) ** 2)) * s * 1.7 * q.s, a = clamp((2.6 - q.t) * 1.4, 0, 1), x = g.x - n * q.off, y = g.y + c * q.off; draw(pic.dot, x, y, L * 1.12, 20 * U, q.a, 0.75 * a, light(g.f.juice, -0.45)); draw(pic.dot, x, y, L, 11 * U, q.a, a, light(g.f.juice, 0.1)); }
+  for (const q of g.scars) { const c = Math.cos(q.a), n = Math.sin(q.a), L = Math.sqrt(Math.max(0, 1 - (q.off / g.size) ** 2)) * s * 1.7 * q.s, a = clamp(1.15 - q.t * 0.05, 0.8, 1), gape = (0.7 + 0.9 * (1 - g.cuts / g.all)) * (1 + 0.7 * Math.exp(-q.t * 7)), x = g.x - n * q.off, y = g.y + c * q.off; draw(pic.dot, x, y, L * 1.1, 26 * U * gape, q.a, 0.7 * a, light(g.f.juice, -0.7)); draw(disc, x, y, L * 0.86, 13 * U * gape, q.a, a, g.n === "tarbooz" ? 0xe9f2c8 : light(g.f.juice, 0.55)); draw(disc, x, y, L * 0.8, 9 * U * gape, q.a, a, light(g.f.juice, -0.12)); draw(disc, x + n * 1.4 * U * gape, y - c * 1.4 * U * gape, L * 0.7, 4 * U * gape, q.a, 0.85 * a, light(g.f.juice, 0.3)); }
 }
 
 /* ---------- the hand as a knife ---------- */
@@ -156,7 +168,7 @@ function cut(o, dx, dy, v) {
   sfx.chop(1, f.hard); blade.row++; blade.rowT = 0;
   if (o === hover) { hover = null; helped = true; lv.hold = false; try { localStorage.setItem("shahzad.knows.cut", "1"); } catch {} wait = 0.8; }
   if (o.gold) { lv.more(4); sfx.ding(12); sfx.glint(1); buzz(30); burst(x, y, 34, 700 * U, [0xffd24a, 0xfff4c8, 0xffffff], { life: 0.9, size: 3 * U, g: 500 * U }); return; }
-  const i = job.rain ? 0 : job.giant ? -1 : job.want.findIndex((w) => w[0] === o.n), asked = i >= 0 && glass.mode === "fill" && lv.playing && lv.need(i) > 0; if (asked) { lv.got(i, x, y, c, 0.06); juice(x, y, dx, c, CELLS / job.total, sz); }
+  let i = job.rain ? 0 : job.giant ? -1 : job.want.findIndex((w) => w[0] === o.n); if (storm && !job.rain && !(i >= 0 && lv.need(i) > 0)) i = job.want.reduce((b, w, j) => (lv.need(j) > (b < 0 ? 0 : lv.need(b)) ? j : b), -1); const asked = i >= 0 && glass.mode === "fill" && lv.playing && lv.need(i) > 0; if (asked) { lv.got(i, x, y, c, 0.06); juice(x, y, dx, c, CELLS / job.total, sz); if (!stormy && !job.rain && lv.run >= 6 && job.want.reduce((a, w, j) => a + lv.need(j), 0) > 1) startStorm(); }
   if (time > quiet && Math.random() < (asked ? 0.45 : 0.15)) quiet = time + say("phal_" + o.n, 0.06) + 0.3;
 }
 /** Juice jumps from x, y into the glass. */
@@ -202,7 +214,7 @@ function drawGlass() {
 
 /* ---------- everything moves ---------- */
 function move(dt) {
-  if (lv.ready && glass.mode === "fill" && !hover) { wait -= dt; if (wait <= 0 || (!fruit.length && !queue.length && wait < 1.2 && made > 1)) wave(); if (lv.n > 2 && ptr.on && (goldT -= dt) < 0) { goldT = rand(13, 19); golden(); } } if (giant && (lv.ready || giant.t > 0)) moveGiant(dt);
+  if (storm) { if (glass.mode === "fill" && lv.playing) blows(dt); else { storm = 0; lv.hold = false; } } if (lv.ready && glass.mode === "fill" && !hover) { wait -= dt; if (wait <= 0 || (!fruit.length && !queue.length && wait < 1.2 && made > 1)) wave(); if (lv.n > 2 && ptr.on && !storm && (goldT -= dt) < 0) { goldT = rand(13, 19); golden(); } } if (giant && (lv.ready || giant.t > 0)) moveGiant(dt);
   for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; q[0] -= dt; if (q[0] <= 0) { queue.splice(i, 1); const o = q[4] < 0 ? falls(q[1], q[2]) : toss(q[1], q[2], q[3], q[4]); if (!helped && made === 1) hover = o; if (q[4] >= 0) sfx.swish(0.22); } }
   for (let i = fruit.length - 1; i >= 0; i--) {
     const o = fruit[i]; if (o.gone) { fruit.splice(i, 1); continue; } o.age += dt;
@@ -232,7 +244,7 @@ const lights = [];
 export function frame(now, real) {
   real = Math.min(real, 0.05); time += real; begin(now); if (!S || !O) { end(); return; }
   moveBlade(real); slow = Math.max(0, slow - real); speed += ((slow > 0 ? 0.22 : 1) - speed) * Math.min(1, real * 30); const dt = lv.paused ? 0 : real * speed; move(dt); heat = Math.max(0, heat - real * 1.1); shakeT = Math.max(0, shakeT - real);
-  lights.length = 0; lights.push([W * 0.2, H * 0.05, H * 0.5, 0xfff0d0, 0.5], [glass.x, glass.y + glass.h * 0.4, 150 * U, 0xffd9a0, 0.42]); if (heat > 0) lights.push([W / 2, H / 2, H * 0.6, 0xff3010, heat * 0.95]); room(0.4 + heat * 0.12, lights); handLight();
+  lights.length = 0; lights.push([W * 0.2, H * 0.05, H * 0.5, 0xfff0d0, 0.5], [glass.x, glass.y + glass.h * 0.4, 150 * U, 0xffd9a0, 0.42]); if (heat > 0) lights.push([W / 2, H / 2, H * 0.6, 0xff3010, heat * 0.95]); if (storm) lights.push([W * 0.06, H * 0.62, H * 0.5, 0xffb030, 0.75 * Math.min(1, storm)], [W * 0.94, H * 0.62, H * 0.5, 0xffb030, 0.75 * Math.min(1, storm)]); room(0.4 + heat * 0.12, lights); handLight();
   for (const s of splats) { const k = Math.min(1, s.t / 0.09), e = 0.55 + 0.45 * (1 - (1 - k) ** 3) + 0.05 * Math.min(1, s.t), r = S["chheenta" + s.k]; draw(r, s.x, s.y, s.r * 2.5 * e, (s.r * 1.75 * e * r.h) / r.w, s.rot, 0.86 * clamp((1.5 - s.t) * 1.5, 0, 1), s.rgb); }
   if (giant) drawGiant(); for (const o of fruit) if (o.gold) glow(o.x, o.y, o.size * 2.4, 0xffc02a, 0.75); else if (!o.gone && !job.rain && !job.giant && lv.playing && !o.f.hot && job.want.some((w, i) => w[0] === o.n && lv.need(i) > 0)) glow(o.x, o.y, o.size * 1.65, 0xffe6a0, 0.5);
   solids(O.set);
@@ -266,7 +278,7 @@ export async function open() {
 export function close() { alive = false; closeHandLight(); lv.close(); hush(); clearParts(); if (S) { drop(S.all); drop(disc); drop(streak); S = null; } fell(O); O = null; dropDemo(); fruit = []; halves = []; splats = []; stream = []; slashes = []; queue = []; glass = hover = num = giant = null; }
 export function resize() { if (S) { layout(); lv.resize(); } }
 export const look = { dim: 0 };
-export const debug = () => ({ ready: !!O, fruit: fruit.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(o.size)]), halves: halves.length, cuts, lv: lv.debug(), giant: giant ? [Math.round(giant.x), Math.round(giant.y), giant.cuts] : null, gold: fruit.some((o) => o.gold), juice: glass ? +(glass.fill / CELLS).toFixed(3) : 0, mode: glass?.mode, hover: !!hover && hover.vy > -90 * U, blade: [Math.round(blade.x), Math.round(blade.y), Math.round(blade.v)], made });
+export const debug = () => ({ ready: !!O, storm: +storm.toFixed(2), fruit: fruit.map((o) => [o.n, Math.round(o.x), Math.round(o.y), Math.round(o.size)]), halves: halves.length, cuts, lv: lv.debug(), giant: giant ? [Math.round(giant.x), Math.round(giant.y), giant.cuts] : null, gold: fruit.some((o) => o.gold), juice: glass ? +(glass.fill / CELLS).toFixed(3) : 0, mode: glass?.mode, hover: !!hover && hover.vy > -90 * U, blade: [Math.round(blade.x), Math.round(blade.y), Math.round(blade.v)], made });
 export const test = {
   /** One fruit that stands still at x, y */
   put(n, x, y) { const o = toss(n, 0.5, 0.5, 0.4); Object.assign(o, { x, y, vx: 0, vy: 0, age: 1 }); return o; },

@@ -35,14 +35,16 @@ const WORDS = Object.fromEntries(Object.entries({ abc: "JUG|ZIP|BALL|CAKE|DUCK|K
 const ALIKE = ["O Q C G D", "E F L H T", "M N W V Z", "I J L T", "P R B D", "U V Y W", "X K Y Z", "S G C", "अ आ ओ औ अं अः", "इ ई ह ड झ", "उ ऊ", "ए ऐ", "घ ध छ", "ब व क", "भ म झ", "प ष य फ", "न त ल त्र", "ट ठ ढ द ड ङ", "ख र व स", "च ज ञ", "ग म भ ण न", "थ य", "1 7 4 11", "6 9 16 19", "3 8 13 18", "2 12 20 5", "5 15 3", "10 20 1", "14 4 17"].map((s) => s.split(" "));
 const PARTY = [0xff2f55, 0xffc21c, 0x25c86a, 0x2a8bff, 0xff7ac0, 0xffffff], KEY = "shahzad.gubbare", GLOSS = [0.95, 0.34, 0], LAMP = [1.5, 0.42];
 let alive = false, ready = false, W = 0, H = 0, U = 1, time = 0, real = 0, S = null, plate = null, ring = null, pics = new Map(), buttons = {};
-let name = "abc", items = [], job = null, step = 0, stepT = 0, mates = [], skill = 0.1, phase = "", t0 = 0, sign = null, meshes = [], lamps = [], flyers = [], rings = [], all = [], wait = 0, dry = 0, quiet = 0, away = 9, wrongT = 0, goldT = 0, turning = false, shown = null, later = [], bunch = null, won = 0, wrongs = 0, knows = false, demo = null;
+let name = "abc", items = [], job = null, step = 0, stepT = 0, mates = [], skill = 0.1, phase = "", t0 = 0, sign = null, meshes = [], lamps = [], flyers = [], rings = [], all = [], wait = 0, boomT = 1e9, dry = 0, quiet = 0, away = 9, wrongT = 0, goldT = 0, turning = false, shown = null, later = [], bunch = null, won = 0, wrongs = 0, knows = false, demo = null;
 
 function layout() { const w0 = W, h0 = H; W = stage.W; H = stage.H; U = Math.min(W / 412, H / 760); if (w0) for (const o of all) { o.x *= W / w0; o.lane *= W / w0; o.y *= H / h0; } }
 const signY = () => Math.max(lv.y + 50 * U, H * 0.15), size0 = () => mix(53, 45, skill) * U * Math.min(1.12, H / (760 * U));
 
 /* ---------- the skins: twelve pictures in one sheet, painted when a letter is needed ---------- */
 const COLS = 4, ROWS = 3, SW = 256, SH = 320, FRONT = 0.92;                   // a picture covers so many radians to each side of the front
-const STAR = "*";                                                               // the golden balloon
+const STAR = "*", BOOM = "#";                                                   // the golden balloon, and the one in all colours that takes the right ones with it
+/** All colours, one after the other. */
+const colours = (t) => { const f = (k) => { const x = (((t * 0.35 + k) % 1) + 1) % 1, v = clamp(Math.abs(x * 6 - 3) - 1, 0, 1); return Math.round(255 * (0.12 + 0.88 * v)); }; return (f(0) << 16) | (f(2 / 3) << 8) | f(1 / 3); };
 const front = round((x, y, z) => dropAt(-x, -y, z), { nu: 40, nv: 24 });       // turned round, so that the seam is at the back
 front.uv = (u, v) => { const up = (0.5 - v) * 2, side = (u - 0.5) * 6.2832 * Math.cos(up * 1.5708); return [clamp(0.5 + side / (2 * FRONT), 0, 1), 0.5 - 0.5 * (1.45 * up - 0.45 * up ** 3)]; };
 function sheetOpen() {
@@ -57,6 +59,7 @@ function skin(i, str) {
   const { w, h, pad } = S, c = pad.getContext("2d"), g = c.createLinearGradient(0, 0, 0, h); c.globalCompositeOperation = "source-over";
   g.addColorStop(0, "#d2d2d2"); g.addColorStop(0.14, "#fff"); g.addColorStop(0.7, "#fff"); g.addColorStop(0.9, "#c4c4c4"); g.addColorStop(1, "#8c8c8c"); c.fillStyle = g; c.fillRect(0, 0, w, h);
   if (str === STAR) { c.globalCompositeOperation = "destination-out"; c.beginPath(); for (let k = 0; k < 10; k++) { const r = (k % 2 ? 0.115 : 0.25) * h, q = (k * Math.PI) / 5; c.lineTo(w / 2 + Math.sin(q) * r, h * 0.49 - Math.cos(q) * r); } c.closePath(); c.lineJoin = "round"; c.lineWidth = h * 0.03; c.fill(); c.stroke(); }
+  else if (str === BOOM) { c.globalCompositeOperation = "destination-out"; c.beginPath(); for (let k = 0; k < 24; k++) { const r = (k % 2 ? 0.14 : k % 4 ? 0.2 : 0.27) * h, q = (k * Math.PI) / 12; c.lineTo(w / 2 + Math.sin(q) * r, h * 0.49 - Math.cos(q) * r); } c.closePath(); c.fill(); }
   else if (str) {
     c.textAlign = "center"; c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.font = '700 200px Baloo, Geist, sans-serif'; const m = c.measureText(str), tw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, th = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, k = Math.min((w * 0.74) / tw, (h * 0.47) / th);
     c.save(); c.translate(w / 2, h * 0.475); c.scale(k, k); c.translate((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
@@ -77,15 +80,17 @@ function plan(n) {
   const sign = (o, list) => { signs.push(o); for (const g of list) steps.push({ g, s: signs.length - 1 }); }, one = (it, times) => sign({ keys: [it.keys], say: it.say, end: it }, Array(times).fill(it.g)), job = { n, k, skill: 0.08 + 0.72 * k, signs, steps };
   if (n % 10 === 0) return { ...job, rain: Math.round(20 + 14 * k), letters: L.slice(Math.max(0, known - 9), known).map((it) => it.g), end: L[known - 1], seconds: Math.round(28 + 2 * k) };
   if (n % 5 === 0) { const from = L.slice(Math.max(0, known - 8), known); let last = null; for (let i = 0; i < 7 + Math.round(3 * k); i++) { let it; do it = from[Math.floor((dice() < 0.6 ? 1 - dice() * 0.5 : dice()) * from.length * 0.999)]; while (it === last); one((last = it), 1); } job.mix = true; }
-  else if (nth < L.length) one(L[nth], n < 3 ? 5 : n < 8 ? 6 : n < 20 ? 7 : 8);
+  else if (nth < L.length) one(L[nth], n < 3 ? 5 : n < 5 ? 7 : n < 9 ? 9 : 10);
   else if (WORDS[name]) { const l = WORDS[name], m = nth - L.length; let i = (m * 2) % l.length, sum = 0; do { const w = l[i++ % l.length]; sign({ keys: [...w.g].map((c) => [c]), word: w, end: w }, [...w.g]); sum += w.g.length; } while (sum < 8); }
   else { const top = Math.min(20, 5 + Math.floor((nth - L.length) * 0.8)); let last = ""; for (let i = 0; i < 6 + Math.round(2 * k); ) { const less = nth % 4 === 3 ? true : nth % 4 === 1 ? dice() < 0.5 : false, r = 2 + Math.floor(dice() * (top - 1)), a = 1 + Math.floor(dice() * (r - 1)), s = less ? `${r}-${a}` : `${a}+${r - a}`; if (s === last) continue; last = s; i++; const [x, y] = less ? [r, a] : [a, r - a], out = String(less ? r - a : r); sign({ keys: [[...s]], sum: less ? ["=" + x, "-a", "=" + y, "-b", "-q"] : ["=" + x, "+a", "=" + y, "+q"], end: L[out - 1] }, [out]); } job.mix = true; }
   return { ...job, end: signs[signs.length - 1].end, seconds: Math.round((11 + steps.length * (job.mix ? mix(4.4, 3.8, k) : signs[0].word ? 3.6 : mix(3.4, 2.7, k))) * mix(1, 0.8, k)) };
 }
 const lv = levels(() => PLAY[name].id, { name: "Gubbare", quiet: true, begin: setUp, all: party, over() { phase = "over"; if (sign) sign.off = true; sfx.lampOut(); later = []; demo = null; hush(); lv.lose(1.1); } });
+/** One letter after the other, or any at all: then a whole lot may burst at once. */
+const chains = () => job.n > 3 && (!!job.rain || (job.signs.length === 1 && !job.signs[0].word && !job.signs[0].sum));
 const goal = () => job.steps[step], good = (g) => !!job.rain || g === goal()?.g;
 function setUp(n) {
-  job = plan(n); step = 0; stepT = -9; skill = job.skill; lamps = []; flyers = []; demo = shown = null; turning = false; phase = "play"; t0 = time; dry = quiet = 0; wait = 0.5; goldT = rand(6, 9); wrongT = -9; if (bunch) bunch.off ||= 0.001;
+  job = plan(n); step = 0; stepT = -9; skill = job.skill; lamps = []; flyers = []; demo = shown = null; turning = false; phase = "play"; t0 = time; dry = quiet = 0; wait = 0.5; goldT = rand(6, 9); boomT = chains() ? rand(3.5, 5.5) : 1e9; wrongT = -9; if (bunch) bunch.off ||= 0.001;
   for (const o of all) if (!o.whizz && !o.free) o.fuse = rand(0.02, 0.35); dropSigns(); lv.time(job.seconds); if (job.rain || !job.signs[0].say) loadVoice("shabd");
   if (job.rain) { const o = { R: new Float32Array(9) }; aim(o, 0.12, 0, 0.16); lv.goals([{ n: job.rain, icon: (x, y, s) => { solids(S.set); solid(S.things[0], 0, x, y - s * 0.06, s * 0.4, o.R, GLOSS, 1, null, DYES[0], LAMP); solidsEnd(); } }]); mates = job.letters; later = [[0.95, ["g_sab"]]]; want(job.end); }
   else { show(0); mates = others(3 + Math.round(skill * 3)); later = [[0.95, question]]; for (const s of job.signs) want(s.end); }
@@ -120,8 +125,9 @@ function rise(g) {
 function spawn(dt) {
   if (phase !== "play" || !lv.playing || (wait -= dt) > 0) return; const up = all.filter((o) => !o.whizz && !o.dead && !o.free && !(o.fuse > 0)), early = time - t0 < 2.6;
   if (goldT <= 0 && job.n > 2 && lv.left < job.seconds * 0.8 && !up.some((o) => o.gold)) { if (rise(STAR)) { const o = all[all.length - 1]; o.gold = true; o.right = false; o.dye = 0xffc21c; sfx.glint(0.7); } goldT = rand(10, 15); wait = 0.4; return; }                 // it gives time
+  if (boomT <= 0 && !up.some((o) => o.boom)) { if (rise(BOOM)) { const o = all[all.length - 1]; o.boom = true; o.right = false; o.size = o.base = o.size * 1.06; sfx.glint(0.4); } boomT = rand(13, 18); wait = 0.4; return; }
   if (job.rain) { if (up.length >= 9 || lv.need(0) <= 0) return; rise(job.letters[(won + up.length) % job.letters.length]); wait = early ? 0.2 : mix(0.42, 0.3, job.k); return; }
-  if (up.length >= 6 + Math.round(skill * 1.6)) return; const g0 = goal()?.g; if (!g0) return; const right = up.filter((o) => o.right && o.y > H * 0.3).length, g = right < 1 || (right < 3 && Math.random() < (right < 2 ? 0.55 : 0.22)) ? g0 : any(mates.filter((m) => !up.some((o) => o.g === m && o.y > H * 0.4)).concat(any(mates))); rise(g); wait = early ? 0.24 : rand(0.4, 0.75);
+  if (up.filter((o) => o.y > H * 0.24).length >= 6 + Math.round(skill * 1.6) || up.length > 10) return; const g0 = goal()?.g; if (!g0) return; const right = up.filter((o) => o.right && o.y > H * 0.3).length, g = right < 2 || (right < 3 && Math.random() < 0.4) ? g0 : any(mates.filter((m) => !up.some((o) => o.g === m && o.y > H * 0.4)).concat(any(mates))); rise(g); wait = early ? 0.24 : rand(0.4, 0.75);
 }
 /** The hand burst it, or its fuse did. */
 function bang(o, loud = 1) {
@@ -133,15 +139,22 @@ function hit(o, vx, vy, bySelf = false) {
   if (o.free) { bang(o, o.size > 30 * U ? 1 : 0.4); buzz(12); return; }
   if (phase !== "play" || !lv.ready || lv.hold || turning) { o.vx += vx * 0.1; return; }
   if (o.gold) { bang(o); sfx.star(1); buzz(30); lv.more(5); burst(o.x, o.y, 30, 640 * U, [0xffd24a, 0xfff4c8, 0xffffff], { life: 0.8, size: 3 * U, g: 420 * U }); return; }
+  if (o.boom) { chain(o); return; }
   if (!o.right) {                                                              // the air goes out of it
     if (time - wrongT < 0.45 || time - stepT < 0.4) { o.vx += vx * 0.25; o.lane += clamp(vx * 0.2, -70 * U, 70 * U); return; } wrongT = time; wrongs++; o.whizz = 1.15; o.dir = Math.atan2(-1, clamp(vx / (600 * U), -1.4, 1.4)) + rand(-0.4, 0.4); o.bend = rand(5, 9) * (Math.random() < 0.5 ? -1 : 1); o.bendT = 0.16; sfx.whizz(1.15); buzz(18);
     if (!bySelf) lv.more(-3); const g = o.g; later = [[1.2, () => [nameOf(g), ...question()]]]; quiet = 0; return;
   }
-  bang(o); buzz(22); dry = 0; quiet = 0; later = []; if (!bySelf) { won++; if (!knows) { knows = true; try { localStorage.setItem(KEY, JSON.stringify({ name, knows })); } catch {} } }
+  bang(o); buzz(22); if (!bySelf && !job.rain) lv.combo(o.x, o.y); dry = 0; quiet = 0; later = []; if (!bySelf) { won++; if (!knows) { knows = true; try { localStorage.setItem(KEY, JSON.stringify({ name, knows })); } catch {} } }
   if (job.rain) { if (!bySelf) { lv.got(0, o.x, o.y, o.dye); if (lv.need(0) <= 0) lv.hold = true; } if (!talking() && canSay("=" + o.g)) say("=" + o.g, 0.05); return; }
   const now = goal(), s = sign, part = s.word ? s.g[job.steps.slice(0, step).filter((q) => q.s === now.s).length] : s.g[0]; flyers.push({ x: o.x, y: o.y, t: 0, side: o.x < W / 2 ? 1 : -1, dye: o.dye, count: !bySelf, part, s, last: false });
   { const n = "=" + o.g; if (canSay(n)) say(n, 0.09); else if (!talking()) say(o.g, 0.09); } if (bySelf) return;
-  step++; const next = goal(), f = flyers[flyers.length - 1]; if (!next) { f.last = true; lv.hold = true; return; } if (next.s !== now.s) { f.turn = next.s; turning = true; } for (const b of all) if (!b.free && !b.gold) b.right = good(b.g); if (s.word && next.s === now.s) later = [[0.95, () => [nameOf(next.g)]]];
+  step++; const next = goal(), f = flyers[flyers.length - 1]; if (!next) { f.last = true; lv.hold = true; return; } if (next.s !== now.s) { f.turn = next.s; turning = true; } for (const b of all) if (!b.free && !b.gold && !b.boom) b.right = good(b.g); if (s.word && next.s === now.s) later = [[0.95, () => [nameOf(next.g)]]];
+}
+/** The one in all colours: three or more balloons turn into right ones, and all of them go off one after the other, the nearest first. */
+function chain(o) {
+  bang(o); sfx.star(1); sfx.hitBig(); buzz(60); for (let i = 0; i < 3; i++) rings.push({ x: o.x, y: o.y, r: o.size * (3 + i * 2.2), t: -i * 0.12, c: colours(i / 3) }); burst(o.x, o.y, 46, 900 * U, PARTY, { life: 1, size: 3.4 * U, g: 380 * U });
+  const up = all.filter((b) => !b.dead && !b.whizz && !b.free && !b.gold && !b.boom && !(b.fuse > 0) && b.y > H * 0.1 && b.y < H).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y)), g = goal()?.g; let n = up.filter((b) => b.right).length;
+  const most = job.rain ? 99 : Math.min(4, Math.max(1, job.steps.length - step - 1)); if (g && !job.rain) for (const b of up) if (!b.right && n < most) { const slot = slotFor(g); if (slot < 0) break; b.slot = slot; b.g = g; b.right = true; b.sq = 0.2; n++; } let i = 0; for (const b of up) if (b.right && i < most) b.zap = 0.3 + 0.15 * i++; wait = 0.6;
 }
 /** A letter has reached the sign. */
 function arrive(f) {
@@ -181,7 +194,7 @@ function hands(dt) {
     if (o.dead || o.whizz || o.y > H + o.size * 0.4 || o.hold > 0) continue; const r = o.size;
     for (let i = from; i < to; i++) {
       const ax = was.p[i][0], ay = was.p[i][1], bx = q[i][0], by = q[i][1], vx = (bx - ax) / span, vy = (by - ay) / span, v = Math.hypot(vx, vy), dx = bx - ax, dy = by - ay, t = clamp(((o.x - ax) * dx + (o.y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), px = ax + dx * t, py = ay + dy * t, fat = ptr.size * (i ? 0.08 : 0.4), ex = o.x - px, ey = (o.y - py) * 0.9, d = Math.hypot(ex, ey), deep = r + fat - d; if (deep <= 0) continue;
-      if (o.touch <= 0) o.came = v > 120 * U; o.touch += dt * 2; if (v > (one ? 90 : 150) * U || (one && o.touch > 0.3) || (v > 45 * U && deep > r * 0.75)) { if (o.right || o.gold || o.free || (o.came && (v < 270 * U || o.touch > 0.24))) { hit(o, vx, vy); break; } o.vx += clamp(vx, -700 * U, 700 * U) * dt * 2.2; o.vy += clamp(vy, -700 * U, 500 * U) * dt * 1.4; o.vt += clamp(vx / U, -500, 500) * dt * 0.04; }
+      if (o.touch <= 0) o.came = v > 120 * U; o.touch += dt * 2; if (v > (one ? 90 : 150) * U || (one && o.touch > 0.3) || (v > 45 * U && deep > r * 0.75)) { if (o.right || o.gold || o.boom || o.free || (o.came && (v < 270 * U || o.touch > 0.24))) { hit(o, vx, vy); break; } o.vx += clamp(vx, -700 * U, 700 * U) * dt * 2.2; o.vy += clamp(vy, -700 * U, 500 * U) * dt * 1.4; o.vt += clamp(vx / U, -500, 500) * dt * 0.04; }
       const l = d || 1, nx = d > 1 ? ex / l : rand(-1, 1), ny = ey / l, f = Math.min(1, deep / (r * 0.5)); o.vx += nx * 900 * U * f * dt; o.vy += ny * 500 * U * f * dt; o.lane += nx * 60 * U * f * dt; o.dx = nx; o.dy = ny; o.sq += (-0.16 * f - o.sq) * Math.min(1, dt * 14); break;
     }
   }
@@ -191,7 +204,7 @@ function hands(dt) {
 /* ---------- everything moves ---------- */
 function aim(o, tilt, yaw, nod) { const c = Math.cos(tilt), s = Math.sin(tilt), a = Math.cos(yaw), b = Math.sin(yaw), R = o.R; R[0] = c * a; R[1] = s * a; R[2] = b; R[3] = c * b; R[4] = s * b; R[5] = -a; R[6] = -s; R[7] = c; R[8] = 0; if (nod) spin(R, nod, 0, 0, 1); }
 function move(o, dt) {
-  o.t += dt; o.touch = Math.max(0, o.touch - dt); if (o.fuse > 0 && (o.fuse -= dt) <= 0) { bang(o, o.free ? 0.4 : 0.7); return; }
+  o.t += dt; o.touch = Math.max(0, o.touch - dt); if (o.boom) o.dye = colours(time + o.x / W); if (o.zap && (o.zap -= dt) <= 0) { o.zap = 0; hit(o, 0, 0); if (o.dead) return; } if (o.fuse > 0 && (o.fuse -= dt) <= 0) { bang(o, o.free ? 0.4 : 0.7); return; }
   if (o.whizz) {
     o.whizz -= dt; const q = 1 - o.whizz / 1.15; if (q >= 1) { o.dead = true; return; } if ((o.bendT -= dt) < 0) { o.bendT = rand(0.12, 0.3); o.bend = rand(4, 13) * (Math.random() < 0.5 ? -1 : 1); } o.dir += o.bend * dt; const v = mix(1000, 560, q) * U, vx = Math.cos(o.dir) * v, vy = Math.sin(o.dir) * v;
     o.x += vx * dt; o.y += vy * dt; if ((o.x < o.size && vx < 0) || (o.x > W - o.size && vx > 0)) o.dir = Math.PI - o.dir; if ((o.y < H * 0.2 && vy < 0) || (o.y > H * 0.92 && vy > 0)) o.dir = -o.dir; o.size = o.base * mix(1, 0.26, q ** 0.8); o.yaw += 15 * dt; aim(o, Math.atan2(-Math.cos(o.dir), -Math.sin(o.dir)), o.yaw, 0);
@@ -236,7 +249,7 @@ function drawShown() { const q = shown, r = q?.r; if (!r) return; const k = ((13
 const UP = new Float32Array([1, 0, 0, 0, 0, -1, 0, 1, 0]);
 export function frame(t, dt) {
   const pass = Math.min(dt, 0.05); real = lv.paused ? 0 : pass; time += real; begin(t); if (!ready) { room(0.45, []); end(); return; }
-  if (!lv.paused) hands(real); if (lv.ready && ptr.on) goldT -= real; spawn(real); for (let left = real; left > 0; left -= 0.02) { const d = Math.min(0.02, left); apart(d); for (const o of all) if (!o.dead) move(o, d); } all = all.filter((o) => !o.dead); signStep(real); moveParts(real);
+  if (!lv.paused) hands(real); if (lv.ready && ptr.on) { goldT -= real; boomT -= real; } spawn(real); for (let left = real; left > 0; left -= 0.02) { const d = Math.min(0.02, left); apart(d); for (const o of all) if (!o.dead) move(o, d); } all = all.filter((o) => !o.dead); signStep(real); moveParts(real);
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += real / 0.62; if (f.t >= 1) { flyers.splice(i, 1); arrive(f); } } for (const l of lamps) l.t += real; if (bunch) partyStep(real);
   for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= real) <= 0) { const [, ids] = later.splice(i, 1)[0]; sayAll(typeof ids === "function" ? ids() : ids); quiet = 0; }
   if (phase === "play" && lv.ready && !lv.hold) { dry += real; quiet += real; if (quiet > 7.5 && away < 9 && !later.length) { quiet = 0; sayAll(question()); } }
@@ -246,7 +259,7 @@ export function frame(t, dt) {
   for (const o of all) if (o.string) thread(o.string, U);
   solids(S.set); for (const o of all) if (!(o.hold > 0)) solid(S.things[o.slot], 0, o.x, o.y, o.size * (help && o.right ? 1 + 0.05 * help : 1), squeezed(o), GLOSS, 1, null, o.dye, LAMP); solidsEnd();
   if (bunch?.r && bunch.state) { const r = bunch.r, k = (128 * U) / Math.max(r.w, r.h); draw(r, bunch.x, bunch.y, r.w * k, r.h * k, bunch.rot + Math.sin(time * 1.6) * 0.04); }
-  for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.26; if (q.t >= 1) { rings.splice(i, 1); continue; } const s = q.r * (0.5 + 1.1 * (1 - (1 - q.t) ** 2)); draw(ring, q.x, q.y, s * 2, s * 2, 0, 0.8 * (1 - q.t), q.c, 1); }
+  for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += real / 0.26; if (q.t >= 1) { rings.splice(i, 1); continue; } if (q.t < 0) continue; const s = q.r * (0.5 + 1.1 * (1 - (1 - q.t) ** 2)); draw(ring, q.x, q.y, s * 2, s * 2, 0, 0.8 * (1 - q.t), q.c, 1); }
   drawSign(); drawLamps(); drawShown(); drawParts(); teach(real); if (ptr.on && !ui.busy) tip(); lv.frame(pass); end();
 }
 function tip() { const P = ptr.pts, c = sign ? sign.c0 : 0xffc21c; for (const i of ptr.sign === "point" ? [8] : TIPS) { glow(P[i][0], P[i][1], 17 * U, c, 0.55); glow(P[i][0], P[i][1], 6 * U, 0xffffff, 0.9); } }
@@ -292,7 +305,7 @@ export function still(list) {
 /** For the tests. place: balloons that stand still, [x, y, a letter or whether it is the right one]. */
 export const test = {
   lv, plan, choose, get job() { return job; }, skill: (k) => { skill = k; }, gold: () => { goldT = 0; }, win: () => { step = job.steps.length; party(); },
-  place: (l) => { wait = 1e9; all = []; for (const [x, y, right] of l) { const g = typeof right === "string" ? right : right ? goal().g : mates.find((m) => !good(m)), slot = slotFor(g); all.push(Object.assign(make(g, x * W, y * H, size0()), { slot, right: good(g) && g !== STAR, gold: g === STAR, still: true })); } },
+  place: (l) => { wait = 1e9; all = []; for (const [x, y, right] of l) { const g = typeof right === "string" ? right : right ? goal().g : mates.find((m) => !good(m)), slot = slotFor(g); all.push(Object.assign(make(g, x * W, y * H, size0()), { slot, right: good(g) && g !== STAR && g !== BOOM, gold: g === STAR, boom: g === BOOM, still: true })); } },
   whizz: () => { const o = all.find((b) => !b.right && !b.whizz && !b.free && !b.gold); if (o) hit(o, 100, -300); }, hit: () => { const o = all.find((b) => b.right && !b.whizz); if (o) hit(o, 0, -300); },
 };
-export const debug = () => ({ ready, phase, set: name, letter: job && goal()?.g, step, steps: job?.steps.length, lamps: lamps.length, wrongs, won, turning, skill: +skill.toFixed(3), away: +away.toFixed(1), demo: !!demo, knows, sign: sign && { x: sign.x, y: +sign.y.toFixed(1), big: +sign.big.toFixed(2), i: sign.i, lit: sign.lit }, lv: lv.debug(), all: all.map((o) => ({ g: o.g, right: o.right, gold: !!o.gold, free: o.free, x: Math.round(o.x), y: Math.round(o.y), r: Math.round(o.size), whizz: o.whizz > 0 })) });
+export const debug = () => ({ ready, phase, set: name, letter: job && goal()?.g, step, steps: job?.steps.length, lamps: lamps.length, wrongs, won, turning, skill: +skill.toFixed(3), away: +away.toFixed(1), demo: !!demo, knows, sign: sign && { x: sign.x, y: +sign.y.toFixed(1), big: +sign.big.toFixed(2), i: sign.i, lit: sign.lit }, lv: lv.debug(), all: all.map((o) => ({ g: o.g, right: o.right, gold: !!o.gold, boom: !!o.boom, free: o.free, x: Math.round(o.x), y: Math.round(o.y), r: Math.round(o.size), whizz: o.whizz > 0 })) });
