@@ -76,11 +76,12 @@ export function levels(id, o) {
   /* ---------- the pages ---------- */
   function open(cls) { shut(); ui.panel = true; top.classList.toggle("off", cls === "map"); page = el("div.lv-page." + cls); dot = el("i.lv-dot", {}, page); layoutChanged(); return page; }
   function shut() { auto = anew = null; top?.classList.remove("off"); if (page) { page.remove(); page = dot = null; layoutChanged(); } ui.panel = false; }
-  const press = (name, label, f, parent) => el("button.lv-btn." + name, { air: () => { sfx.pop(1.15); f(); }, label, html: `<svg viewBox="0 0 24 24"><path d="${SHAPES[name]}"/></svg>` }, parent);
+  /** careful: only a pointing finger presses it. A hand that rests in the middle after a level has opened the map or begun the same level again without meaning to. */
+  const press = (name, label, f, parent, careful = false) => el("button.lv-btn." + name, { point: careful, air: () => { sfx.pop(1.15); f(); }, label, html: `<svg viewBox="0 0 24 24"><path d="${SHAPES[name]}"/></svg>` }, parent);
   function result(won, s) {
     const p = open(won ? "won" : "lost"), mid = el("div.lv-mid", {}, p); if (won) el("div.lv-rays", {}, mid); el("div.lv-name", { html: `Level <b>${n}</b>` }, mid);
-    const row = el("div.lv-stars", {}, mid), all = [0, 1, 2].map(() => el("s", { html: pic("star0") + pic("star", "on") }, row)), line = el("div.lv-row", {}, mid); press("map", "Levels", () => map(), line);
-    if (won) { const t = 0.3 + s * 0.24; byItself(press("next", "Next", () => start(n + 1), line), t + (coming ? 3.1 : 0)); tohfa(mid, t); press("again", "Again", () => start(n), line); all.slice(0, s).forEach((e, i) => later(0.16 + i * 0.24, () => { e.classList.add("on"); sfx.star(i); buzz(35); sparks(e); if (i === 2) paper(24); })); }
+    const row = el("div.lv-stars", {}, mid), all = [0, 1, 2].map(() => el("s", { html: pic("star0") + pic("star", "on") }, row)), line = el("div.lv-row", {}, mid); press("map", "Levels", () => map(), line, true);
+    if (won) { const t = 0.3 + s * 0.24; byItself(press("next", "Next", () => start(n + 1), line), t + (coming ? 3.1 : 0)); tohfa(mid, t); press("again", "Again", () => start(n), line, true); all.slice(0, s).forEach((e, i) => later(0.16 + i * 0.24, () => { e.classList.add("on"); sfx.star(i); buzz(35); sparks(e); if (i === 2) paper(24); })); }
     else { byItself(press("again", "Again", () => start(n), line), 0.5).classList.add("big"); el("span.lv-btn.none", {}, line); sfx.fail(); }
   }
   /** Under the buttons: how near the next gift is (tohfa.js). When it is there the box comes where the stars were and opens by itself. */
@@ -100,7 +101,7 @@ export function levels(id, o) {
     const me = read(key()), pages = Math.ceil((me.at + 1) / PAGE), p = open("map"); at = clamp(at, 0, pages - 1); quiet();
     el("div.lv-head", { html: `<b>${o.name || ""}</b><span>${pic("star")}${me.stars.reduce((a, b) => a + b, 0)}</span>` }, p); const grid = el("div.lv-grid", {}, p);
     for (let i = at * PAGE + 1; i <= (at + 1) * PAGE; i++) {
-      const free = i <= me.at, s = me.stars[i - 1] || 0, b = el("button.lv-cell" + (free ? "" : ".shut") + (i === me.at ? ".new" : ""), { air: free ? () => { sfx.pop(1.15); start(i); } : null, label: "Level " + i, html: pic(free ? "badge" : "badge0", "disc") + (free ? `<b class="${i > 99 ? "long" : ""}">${i}</b><span>${[0, 1, 2].map((j) => pic(j < s ? "star" : "star0")).join("")}</span>` : pic("lock", "lock")) }, grid); if (!free) b.disabled = true;
+      const free = i <= me.at, s = me.stars[i - 1] || 0, b = el("button.lv-cell" + (free ? "" : ".shut") + (i === me.at ? ".new" : ""), { point: true, air: free ? () => { sfx.pop(1.15); start(i); } : null, label: "Level " + i, html: pic(free ? "badge" : "badge0", "disc") + (free ? `<b class="${i > 99 ? "long" : ""}">${i}</b><span>${[0, 1, 2].map((j) => pic(j < s ? "star" : "star0")).join("")}</span>` : pic("lock", "lock")) }, grid); if (!free) b.disabled = true;
     }
     const line = el("div.lv-row", {}, p), side = (name, label, q) => { const b = press(name, label, () => map(q), line); if (q < 0 || q >= pages) b.classList.add("none"); }; side("left", "Back", at - 1); press("close", "Close", () => { if (state === "play") shut(); else start(state === "won" ? n + 1 : n); }, line); side("right", "More", at + 1);
   }
