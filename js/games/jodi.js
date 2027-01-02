@@ -56,18 +56,19 @@ function layout() {
 /* ---------- a level ---------- */
 const lv = levels("jodi", { name: "Jodi Milao", begin: setUp, quiet: true, left: 124 }), icon = (n, k = 1) => (x, y, z) => draw(icons[n], x, y, z * k, (z * k * icons[n].h) / icons[n].w);
 /** So many wrong looks, or the robot sits on the other side and whoever has more than half of the pairs first wins. Never cards that are too small for a finger. */
-function setUp(n) {
+let chain = 0;                                         // pairs found without a wrong look in between
+function setUp(n) { chain = 0;
   W = stage.W; HH = stage.H; U = Math.min(W / 412, HH / 760); job = level(n, PLAY[set].most); const less = job.robot ? 2 : 1; while (job.pairs > 3 && wall(job.pairs * 2, W, HH).size < 54) job.pairs -= less;
   duo = pilot = false; hush(); later = []; if (job.robot) { job.need = (job.pairs + 1) / 2; lv.keep(); lv.fill(0); lv.goals([{ n: job.need, icon: icon("pair", 1.22) }, { n: job.need, rival: true, icon: icon("face") }]); }
   else { const [all, three, two] = misses(job.pairs, job.kind), more = 2 * Math.min(3, lv.fails); lv.count(all + more, three + 1, two + 1); lv.goals([{ n: job.pairs, icon: icon("pair", 1.22) }, { n: all + more, stock: true, icon: icon("finger", 0.92) }]); } deal();
 }
 /** A pair has clapped together: the light that flies to its plate, and whether that was the last one. */
 function scores(j) {
-  if (pilot || duo || decided) return; const [x, y] = middle(j), me = j.who === 0; lv.got(me ? 0 : 1, x, y, me ? 0xffd24a : YOURS, 0.25);
+  if (pilot || duo || decided) return; const [x, y] = middle(j), me = j.who === 0; lv.got(me ? 0 : 1, x, y, me ? 0xffd24a : YOURS, 0.25); if (me && ++chain > 1) lv.combo(x, y, chain);
   if (job.robot) { if (me) lv.fill(points[0] / job.need); else while (lv.stars > 1 && points[1] >= job.need * (lv.stars === 3 ? 0.34 : 0.67)) lv.slip(); if (points[j.who] >= job.need) ends(j.who === 0); } else if (!cards.length) ends(true);
 }
 /** Two that don't belong together: one look less. In some levels two cards change places after every second one. True: now something else happens than the next look. */
-function misses_() { wrong++; lv.use(1); lv.spend(); if (!lv.goal[1].left) { ends(false); return true; } return job.kind === "swap" && wrong % 2 === 0 && swaps(); }
+function misses_() { wrong++; chain = 0; lv.use(1); lv.spend(); if (!lv.goal[1].left) { ends(false); return true; } return job.kind === "swap" && wrong % 2 === 0 && swaps(); }
 function swaps() {
   const l = shuffled(cards.filter(shut)); if (l.length < 3) return false; const a = l[0], b = l.slice(1).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[(Math.random() * Math.min(4, l.length - 1)) | 0];
   [a.i, b.i] = [b.i, a.i]; a.go = { x: a.x, y: a.y, t: 0, s: 1 }; b.go = { x: b.x, y: b.y, t: 0, s: -1 }; phase = "swap"; t = 0; sfx.palat(0.8); return true;
@@ -89,7 +90,7 @@ async function deal() {
   const known = shuffled(cards).slice(0, Math.round(l[3])); for (const c of known) mind.known.set(c.id, c.pair); phase = "deal"; t = 0;
 }
 const dealt = () => 0.35 + cards.length * 0.045 + 0.5, blind = () => !duo && job?.kind === "blind", looked = () => dealt() + (blind() ? -0.2 : Math.min(3.4, 1.2 + 0.14 * cards.length));
-function next(who, same = false) {
+function next(who, same = false) { if (who === 1) chain = 0;
   turn = who; phase = robot() ? "robot" : "mine"; t = 0; plan = null; picked = []; idle = 0; spent = tip && over_(tip[0], tip[1]); spentT = 0; if (!same) { streak = 0; mind.sleep(); }
   if (pilot) return; if (duo && !same && tries && tries < 5) tell(who ? "c_doosra" : "c_pehla", 0.1); else if (rival() && !who && !same && tries && Math.random() < 0.3) tell(any(["c_baari", "c_khelo"]), 0.1);
 }

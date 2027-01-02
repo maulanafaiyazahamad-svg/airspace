@@ -42,7 +42,8 @@ const knows = () => localStorage.getItem(KNOWS), rival = () => !duo && !!job && 
 const lv = levels("carrom", { name: "Carrom", begin: setUp, quiet: true });
 const coin = (x, y, z) => { for (const [r, dy] of [[G.kaali, 0.15], [G.safed, -0.13]]) draw(r, x, y + dy * z, z * 1.05, (z * 1.05 * r.h) / r.w); }, goti = (x, y, z) => draw(G.striker, x, y, z * 1.18, (z * 1.18 * G.striker.h) / G.striker.w), other = (x, y, z) => draw(face, x, y, z, z);
 /** Some pieces and so many shots, or the robot sits on the other side and both need the same number of points. Who loses again and again gets a few shots more. */
-function setUp(n) {
+let chain = 0;                                         // pieces pocketed without a shot that missed in between
+function setUp(n) { chain = 0;
   job = level(n); duo = pilot = false; hush(); later = [];
   if (job.coins) { const all = job.shots + Math.min(3, lv.fails); lv.count(all, job.three, job.two); lv.goals([{ n: job.coins.length, icon: coin }, { n: all, stock: true, icon: goti }]); }
   else { lv.keep(); lv.fill(0); lv.goals([{ n: job.need, icon: coin }, { n: job.need, rival: true, icon: other }]); }
@@ -94,6 +95,7 @@ function won(k, i) { points[turn] += T.WORTH[k]; const x = (i & 1 ? 1 : -1) * T.
 /** The lights that fly to the plates at the top, and whether that was the end. */
 function scores(k, x, y) {
   if (pilot || duo || decided) return; const me = turn === 0, rgb = me ? 0xffd24a : YOURS; if (job.coins) lv.got(0, x, y, rgb); else for (let i = 0; i < T.WORTH[k]; i++) lv.got(me ? 0 : 1, x, y, rgb, i * 0.09);
+  if (me && ++chain > 1) lv.combo(x, y, chain);
   if (!job.coins) { if (me) lv.fill(points[0] / job.need); else while (lv.stars > 1 && points[1] >= job.need * (lv.stars === 3 ? 0.34 : 0.67)) lv.slip(); }
   if ((job.coins ? !L.some((b) => b.on && b.k) && !home.length : points[turn] >= job.need) && safe()) ends(turn);
 }
@@ -111,6 +113,7 @@ function rolls(dt) {
 }
 /** Everything lies still: who goes on, what comes back, is it over? */
 function settle() {
+  if (turn === 0 && (foul || !gains.length)) chain = 0;
   L = L.filter((b) => b.on && b.k); const got = gains.length > 0, me = turn === 0 || duo, tray = trays[turn]; trail = [];
   if (pilot) { points = [0, 0]; if (++left > 2 || lot() < (duo ? 6 : 1)) { left = 0; deal(); } else { const n = left; next(0); left = n; } return; }
   if (decided) { phase = "end"; t = 0; return; } const alone = !duo && !!job.coins; if (alone && got && !foul && gains.includes(3)) lv.back(1); else if (alone) lv.spend();
