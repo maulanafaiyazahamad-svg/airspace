@@ -65,7 +65,7 @@ async function buttons() {
 }
 
 const DO = {
-  setup: (o) => { opt = o; store = o.storage || {}; }, init: (c) => { inits.push(c); }, goto: (u) => open(u),
+  setup: (o) => { opt = o; store = o.storage || {}; }, init: (c) => { inits.push(c); }, goto: async (u) => { const r = await open(u); if (process.env.FRONT) G.document.querySelector('[data-cam="user"]')?.click(); return r; },
   evaluate: async ({ src, arg, fn }) => { const v = run(src, arg, fn ? 1 : undefined), r = fn && typeof v === "function" ? v(arg) : v; return r && typeof r.then === "function" ? through(r) : r; },
   wait: (ms) => advance(ms), frames: async (n) => { for (let i = 0; i < n; i++) await frame(); },
   until: async ({ src, arg, timeout, polling }) => { const f = run(src, arg, 1), end = clock.now + (timeout ?? 30000); for (;;) { const v = f(arg), r = v && typeof v.then === "function" ? await through(v) : v; if (r) return true; if (clock.now >= end) throw new Error("Timeout " + timeout + "ms exceeded."); calm(); await advance(Math.max(clock.step, typeof polling === "number" ? polling : 16)); } },

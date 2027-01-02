@@ -4,7 +4,8 @@
 import { hand, view, video } from "../core.js";
 
 const N = 21, P = Array.from({ length: N }, () => [0, 0]), err = Array.from({ length: N }, () => [0, 0]), prev = Array.from({ length: N }, () => [0, 0]), q = [0, 0];
-let spots = [], quick = [], palmAt = null, lastV = 0, det = 0, was = false, grabN = 0, trail = [], lastDet = 0;
+const LOOSE = 1.8;                                    // so much open hand lets go: two sightings of a hand that is wide open, four of one that has hardly opened (tried out on the real tracker with hands that move, 2 January 2027)
+let spots = [], quick = [], palmAt = null, lastV = 0, det = 0, was = false, grabN = 0, loose = 0, trail = [], lastDet = 0;
 export const ptr = {
   on: false, pts: P, seen: 0,              // seen: seconds since the hand came
   x: 0, y: 0,                              // tip of the first finger
@@ -88,8 +89,11 @@ export function track(now, dt) {
   if (moved || fresh) {
     const g = Math.min(0.3, ptr.every || 0.05); shutFor = want ? shutFor + g : 0; openFor = want ? 0 : openFor + g;
     if (ptr.soft) { if (shutFor > 0.28) { ptr.soft = false; grabN = 0; } }               // the fingers have really closed around it: from now on it is held like that
-    else if (want === ptr.grab) { grabN = 0; fling = null; }
-    else if (want ? ++grabN >= (hand.sign === "point" ? 4 : hand.sign === "open" ? 2 : 1) : ++grabN >= (hand.pinch < 0.4 || hand.open > 1.72 && !ptr.wasFist ? 1 : 2)) { ptr.grab = want; ptr[want ? "down" : "up"] = true; grabN = 0; }
+    else if (ptr.grab) {
+      // A hand that moves is blurred in the camera's picture, and for up to three sightings its closed fingers look open. So every open look only adds to a sum, the more the wider it is, and a closed one takes some of it away again.
+      if (want) { loose = Math.max(0, loose - 0.35); if (loose < 0.5) fling = null; } else if ((loose += Math.sqrt(1 - Math.min(0.66, hand.pinch) / 0.66) * Math.max(0.7, Math.min(1.7, (ptr.every || 0.05) / 0.048))) >= LOOSE) { ptr.grab = false; ptr.up = true; grabN = 0; loose = 0; }
+    } else if (!want) grabN = 0;
+    else if (++grabN >= (hand.sign === "point" ? 4 : hand.sign === "open" ? 2 : 1)) { ptr.grab = ptr.down = true; grabN = 0; loose = 0; fling = null; }
     if (!want && ptr.grab && !fling) fling = [ptr.fx, ptr.fy]; if (want) ptr.wasFist = fist;
   }
   if (moved) { const g = Math.min(0.3, (hand.detT - lastDet) / 1000); if (lastDet && g > 0) ptr.every += (g - ptr.every) * 0.12; lastDet = hand.detT; } ptr.fresh = moved || fresh; ptr.sure = hand._signCand === hand.sign;
