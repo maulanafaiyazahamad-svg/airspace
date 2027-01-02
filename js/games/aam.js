@@ -21,6 +21,7 @@ let S = null, alive = false, U = 1, W = 0, H = 0, G = 2100, floor = 0, time = 0;
 let main = null, back = null, bunches = [], spots = [], mangoes = [], leaves = [], bk = null;
 let held = null, shake = null, target = null, lent = null, lesson = null, count = 0, num = null, helped = false, calm = 0, ticks = 0, hush1 = 0, wonAt = -1, job = null, gust = 0, gustT = 6, nextFall = 0, falls = 0;
 
+let waits = 0, let_ = null, letT = -9;                                  // a mango that fell into the basket by itself isn't taken again at once
 let resting = 0, storm = 0, storms = 0, quick = 0, lastIn = -9;       // the storm after quick picking
 /* ---------- the levels ---------- */
 // n: how many mangoes. sour: how many of them are green. gold: golden ones come. wind, slide: the tree moves, the basket moves. rain: they fall by themselves
@@ -94,7 +95,7 @@ function free(m, vx, vy) { if (m.spot) { m.spot.m = null; m.spot.wait = again();
 function pluck(m) {                                  // the stem breaks
   const [ax, ay] = at(m.spot.b, m.spot.s); m.spot.m = null; m.spot.wait = again(); m.spot = null; m.state = "held"; sfx.snap(); sfx.rustle(0.9); buzz(18); stir(ax, ay, 2.6, 260); shed(ax, ay, 4); burst(ax, ay + 6, 7, 170 * U, [0xcfe27a, 0x8fb84a], { life: 0.4, size: 2.2 * U, kind: DUST }); helped = true; try { localStorage.setItem("shahzad.knows.take", "1"); } catch {}
 }
-function reach(x, y, extra) { let best = null, bd = 1e9; for (const m of mangoes) { if (m.state === "in" || m.state === "held" || m.grow < 0.7 || m.state === "gone") continue; const d = Math.hypot(m.x - x, m.y - y); if (d < m.h * 0.5 + extra && d < bd) { best = m; bd = d; } } return best; }
+function reach(x, y, extra) { let best = null, bd = 1e9; for (const m of mangoes) { if (m.state === "in" || m.state === "held" || m.grow < 0.7 || m.state === "gone" || m === let_ && time - letT < 1.2) continue; const d = Math.hypot(m.x - x, m.y - y); if (d < m.h * 0.5 + extra && d < bd) { best = m; bd = d; } } return best; }
 const G2 = [0, 0];
 function take(m) { held = m; m.hid = true; grip(m.h, G2, true); m.ox = m.x - G2[0]; m.oy = m.y - G2[1]; ticks = 0; calm = 0; if (m.state === "free") { m.state = "held"; sfx.pop(0.75); } else sfx.rustle(0.3); buzz(10); }
 /** The hand opened: a mango that is still on its stem swings back, a loose one flies. */
@@ -203,7 +204,9 @@ function party() {
 /* ---------- the hand ---------- */
 function play(dt) {
   calm += dt; target = null; resting = 0; ptr.keen = false;
-  if (held && ptr.soft && !held.spot && bk.mode === "stay" && Math.abs(held.x - bk.x) < bk.half * 0.8 && held.y > bk.y - 190 * U) release();          // held by resting on it: over the basket it falls by itself
+  const over = held && !held.spot && bk.mode === "stay" && Math.abs(held.x - bk.x) < bk.half * 0.8 && held.y > bk.y - 190 * U;
+  if (over && ptr.soft) release();                                                      // held by resting on it: over the basket it falls by itself
+  else if (over && Math.hypot(ptr.vx, ptr.vy) < 190 * U && held.y < bk.y + 30 * U) { if ((waits += dt) > 0.3) { let_ = held; letT = time; ptr.fx = ptr.fy = 0; letGo(); waits = 0; } } else waits = 0;      // and a pinched one too, as soon as the hand waits there: many people hardly open their fingers, and it stuck to them
   if (ptr.up || !ptr.on) { letGo(); if (bk.held) { bk.held = false; bk.vy = 0; } shake = null; }
   if (!ptr.on || ui.busy) return;
   if (job.rain || storm > 0) { calm = 0; return; } const extra = 20 * Math.max(1, near()) * U;

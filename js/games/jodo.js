@@ -50,7 +50,7 @@ async function bring(id, { tell = true, miss = 99, look = null } = {}) {
 function plan(n) {
   const k = Math.min(1, (n - 1) / 30), shop = n % 5 === 0; let list = FIRST[n - 1];
   if (!list) list = shop ? [0, 1, 2].map((i) => [LINE[(n / 5 + i) % 3], 3 + Math.round(k * 1.6)]) : [[LINE[(n + Math.floor(n / 5)) % 3], 99]]; const things = list.map(([id, q]) => ({ id, n: Math.min(q, THINGS[id].order.length) })), all = things.reduce((s, q) => s + q.n, 0);
-  return { n, things, shop, sway: n < 7 ? 0 : 0.35 + 0.65 * k, turn: n > 7 && n % 2 === 0 ? 0.3 + 0.5 * k : 0, dark: n > 11 && n % 3 === 0, seconds: Math.round(4 + all * (6.8 - 2.2 * k) + (things.length - 1) * 2) };
+  return { n, things, shop, sway: n < 7 ? 0 : 0.35 + 0.65 * k, turn: n > 7 && n % 2 === 0 ? 0.3 + 0.5 * k : 0, dark: n > 11 && n % 3 === 0, seconds: Math.round((n < 5 ? 9 - n : 4) + all * (6.8 - 2.2 * k) + (things.length - 1) * 2) };
 }
 const lv = levels("jodo", { name: "Jodo", quiet: true, begin: setUp, all() {}, over() { lost = true; held = null; turning = null; demo = null; for (const p of pieces) if (p.mode !== "fly") { p.mode = "fall"; p.vx = rand(-160, 160) * U; p.vy = rand(-420, -160) * U; } sfx.lampOut(0.6); lv.lose(1.1); } });
 function setUp(n) {
