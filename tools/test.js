@@ -133,6 +133,16 @@ test("home: all stars together with a name for them, and the last game one tap a
   await app.page.evaluate(() => { localStorage.setItem("shahzad.lv.phal", JSON.stringify({ at: 7, stars: [3, 3, 3, 3, 2, 3] })); localStorage.setItem("shahzad.lv.rail.jod", JSON.stringify({ at: 2, stars: [3] })); localStorage.setItem("shahzad.last", "phal"); }); await app.page.goto(app.base); await app.until(() => !document.getElementById("mine").hidden, null, "no card");
   const t = await app.page.evaluate(() => document.getElementById("mine").textContent.replace(/\s+/g, " ")); check(t.includes("20") && t.includes("Achha khiladi") && t.includes("Phal Kaato, level 7"), "the card says: " + t); await app.wait(900); await app.shot("card");
 });
+test("gifts: six stars bring a box, the home screen calls, it opens on the shelf and stays open", null, async (app) => {
+  await app.page.goto(app.base); await app.page.evaluate(() => { localStorage.clear(); localStorage.setItem("shahzad.lv.phal", JSON.stringify({ at: 4, stars: [3, 3, 2] })); }); await app.page.goto(app.base); await app.until(() => document.querySelector("#mine .shelf strong")?.textContent === "1", null, "no box waits");
+  await app.page.evaluate(() => document.querySelector("#mine .shelf").click()); await app.until(() => document.querySelector("#khazana .kz-gift .tf"), null, "the box is not there"); await app.wait(300); check((await app.page.evaluate(() => document.querySelectorAll(".kz-shelf .got").length)) === 0, "something is open already");
+  await app.page.evaluate(() => document.querySelector(".kz-gift").click()); await app.wait(1500); await app.shot("shelf"); check((await app.page.evaluate(() => localStorage.getItem("shahzad.khazana"))) === "1", "it is not kept"); await app.until(() => document.querySelectorAll(".kz-shelf .got").length === 1 && document.querySelector(".kz-gift").hidden, null, "the thing does not go to the shelf", 9000);
+  await app.page.evaluate(() => document.querySelector(".kz-back").click()); await app.until(() => !document.getElementById("khazana") && document.querySelector("#mine .shelf strong").textContent === "1/48", null, "it does not close, or the card still calls", 6000);
+});
+test("gifts: after a level the box comes, opens by itself, and the next level begins", "phal", async (app) => {
+  await app.until(() => window.shahzad.game.debug().lv.ready, null, "level 1 never began"); await app.page.evaluate(async () => { (await import("./js/engine/progress.js")).put("aam", 3, [3, 2]); }); await G2(app, "t.all()"); await app.until(() => document.querySelector(".lv-tohfa .tf.open"), null, "no box opens", 12000);
+  await app.wait(900); await app.shot("box"); check((await app.page.evaluate(() => localStorage.getItem("shahzad.khazana"))) === "1", "it is not kept"); await app.until(() => { const d = window.shahzad.game.debug().lv; return d.n === 2 && d.state === "play"; }, null, "the next level does not begin", 15000);
+});
 for (const id of ["aam", "jodo", "carrom", "abc", "drawing"]) test(`what is held stays in the hand while the camera loses it: ${id}`, id, async (app) => { await app.wait(300); check(await app.page.evaluate(() => window.shahzad.ptr.keep) === true, "the game forgot to ask for it, or something put it out while the game opened"); });
 test("home opens and shows the version", null, async (app) => {
   await app.page.goto(app.base);

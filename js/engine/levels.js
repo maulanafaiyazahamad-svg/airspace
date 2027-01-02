@@ -21,7 +21,8 @@ import { link } from "./assets.js";
 import { stage, draw, glow, drop, region, paint } from "./gl.js";
 import { openScore, closeScore, number } from "./score.js";
 import { burst, SHRED } from "./parts.js";
-import { read, write, put } from "./progress.js";
+import { read, write, put, total as starsInAll } from "./progress.js";
+import { EACH, waiting, ready as nextGift, box as giftBox, complete } from "./tohfa.js";
 import { loadVoice, say } from "./voice.js";
 import * as sfx from "./sfx.js";
 import { buzz, tracker } from "../core.js";
@@ -38,7 +39,7 @@ const NAMES = ["star", "star0", "badge", "badge0", "lock"];
 export function levels(id, o) {
   const key = typeof id === "function" ? id : () => id;                       // a game with several rows of levels gives a function that says which one is on
   let alive = false, pics = null, tick = null, plate = null, top = null, badge = null, bar = null, fill = null, marks = [], y0 = 96, timers = [], page = null, dot = null, auto = null, anew = null, intro = null;
-  let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null, run = { n: 0, t: 9, x: 0, y: 0, show: 9 }, opened = true, gift = 0;
+  let n = 1, fails = 0, state = "", mode = "", begun = 0, k = 0, shown = 0, last = "", lit = 0, value = 0, steps = [1, 1, 1], total = 1, left = 1, runs = false, away = 0, beat = 0, wants = [], flying = [], lives = null, run = { n: 0, t: 9, x: 0, y: 0, show: 9 }, opened = true, gift = 0, had = 0, coming = null;
   const later = (s, f) => { const t = setTimeout(() => { timers = timers.filter((q) => q !== t); if (alive) f(); }, s * 1000); timers.push(t); return t; }, quiet = () => { timers.forEach(clearTimeout); timers = []; auto = anew = null; };
   const pic = (name, cls = "") => `<img class="${cls}" src="${pics[name]}" alt="" draggable="false">`, again = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
 
@@ -65,7 +66,7 @@ export function levels(id, o) {
   }
   function finish(won, stars, delay) {
     if (state !== "play") return; if (page) shut(); state = won ? "won" : "lost"; bar.classList.remove("hurry"); const s = won ? clamp(stars, 1, 3) : 0;
-    if (won) { fails = 0; write(key(), n, s); sfx.hitBig(); buzz(60); if (!o.quiet) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.25); paper(30); } else fails++;
+    if (won) { fails = 0; had = starsInAll(); write(key(), n, s); coming = null; link("things/gift.webp").catch(() => {}); if (waiting()) nextGift().then((g) => { coming = g; }).catch(() => {}); sfx.hitBig(); buzz(60); if (!o.quiet) say("wah" + (1 + ((Math.random() * 5) | 0)), 0.25); paper(30); } else fails++;
     later(delay, () => result(won, s));
   }
 
@@ -79,8 +80,14 @@ export function levels(id, o) {
   function result(won, s) {
     const p = open(won ? "won" : "lost"), mid = el("div.lv-mid", {}, p); if (won) el("div.lv-rays", {}, mid); el("div.lv-name", { html: `Level <b>${n}</b>` }, mid);
     const row = el("div.lv-stars", {}, mid), all = [0, 1, 2].map(() => el("s", { html: pic("star0") + pic("star", "on") }, row)), line = el("div.lv-row", {}, mid); press("map", "Levels", () => map(), line);
-    if (won) { byItself(press("next", "Next", () => start(n + 1), line), 0.3 + s * 0.24); press("again", "Again", () => start(n), line); all.slice(0, s).forEach((e, i) => later(0.16 + i * 0.24, () => { e.classList.add("on"); sfx.star(i); buzz(35); sparks(e); if (i === 2) paper(24); })); }
+    if (won) { const t = 0.3 + s * 0.24; byItself(press("next", "Next", () => start(n + 1), line), t + (coming ? 3.1 : 0)); tohfa(mid, t); press("again", "Again", () => start(n), line); all.slice(0, s).forEach((e, i) => later(0.16 + i * 0.24, () => { e.classList.add("on"); sfx.star(i); buzz(35); sparks(e); if (i === 2) paper(24); })); }
     else { byItself(press("again", "Again", () => start(n), line), 0.5).classList.add("big"); el("span.lv-btn.none", {}, line); sfx.fail(); }
+  }
+  /** Under the buttons: how near the next gift is (tohfa.js). When it is there the box comes where the stars were and opens by itself. */
+  function tohfa(mid, t) {
+    if (complete()) return; const all = starsInAll(), from = coming && all - had < 1 ? EACH : had % EACH, to = coming ? EACH : all % EACH, e = el("div.lv-gift", { html: `<img class="bx" alt="">` }, mid); link("things/gift.webp").then((u) => { e.firstChild.src = u; }).catch(() => {});
+    const dots = Array.from({ length: EACH }, (_, i) => el(i < Math.min(from, to) ? "s.had" : "s", { html: pic("star0") + pic("star", "on") }, e)); for (let i = from, j = 0; i < to; i++, j++) later(t + 0.1 + j * 0.13, () => { dots[i].classList.add("on"); sfx.tick(); });
+    if (coming) { const g = coming; coming = null; later(t + 0.5, () => { if (state !== "won" || !mid.isConnected) return; e.classList.add("full"); mid.classList.add("gift"); const b = giftBox(el("div.lv-tohfa", {}, mid), g); later(0.72, () => { if (b.e.isConnected) { b.open(); later(0.5, () => paper(12)); } }); }); }
   }
   /** Light flies off a star: a few small pieces that only move, which costs a phone nothing. */
   function sparks(e) { for (let i = 0; i < 9; i++) { const q = document.createElement("i"), a = (i / 9) * 6.283 + Math.random() * 0.5, d = 58 + Math.random() * 46; q.style.setProperty("--x", (Math.cos(a) * d).toFixed(0) + "px"); q.style.setProperty("--y", (Math.sin(a) * d).toFixed(0) + "px"); e.append(q); } }
@@ -123,7 +130,7 @@ export function levels(id, o) {
   }
   /** One thing right after the other: a number that grows, higher and higher sounds, and a little time back from the third on. */
   function counted(x, y) {
-    run.n = run.t < 2.4 ? run.n + 1 : 1; run.t = 0; if (run.n < 2) return; run.x = clamp(x, 70, stage.W - 70); run.y = clamp(y - 46 - (o.above || 0), y0 + 70, stage.H - 120); run.show = 0; sfx.ding(Math.min(12, 3 + run.n * 2)); if (run.n > 2) { buzz(18); burst(run.x, run.y, 6 + 2 * Math.min(8, run.n), 260, PARTY, { life: 0.6, size: 2.6, g: 320 }); if (mode === "time" && gift > 0) { const g = Math.min(gift, 0.3 * (run.n - 1), 1.2); gift -= g; api.more(g); } }
+    run.n = run.t < 2.4 ? run.n + 1 : 1; run.t = 0; if (run.n < 2) return; run.x = clamp(x, 70, stage.W - 70); run.y = clamp(y - 46 - (o.above || 0), y0 + 122, stage.H - 120); run.show = 0; sfx.ding(Math.min(12, 3 + run.n * 2)); if (run.n > 2) { buzz(18); burst(run.x, run.y, 6 + 2 * Math.min(8, run.n), 260, PARTY, { life: 0.6, size: 2.6, g: 320 }); if (mode === "time" && gift > 0) { const g = Math.min(gift, 0.3 * (run.n - 1), 1.2); gift -= g; api.more(g); } }
   }
   function streak(dt) {
     run.t += dt; run.show += dt; const t = run.show, life = 0.95; if (t > life || run.n < 2) return; const pop = t < 0.13 ? mix(0.4, 1.25, ease(t / 0.13)) : t < 0.24 ? mix(1.25, 1, ease((t - 0.13) / 0.11)) : 1, a = ease((life - t) / 0.3), size = (54 + 7 * Math.min(7, run.n)) * pop;
