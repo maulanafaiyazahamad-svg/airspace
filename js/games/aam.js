@@ -2,8 +2,8 @@
 // mangoes down too, and the basket can be carried under them. Every level asks for so many in so much time. Green ones jump out
 // of the basket again, a golden one counts three, wind shakes the tree, the basket slides, and in every fifth level the mangoes
 // fall by themselves and the basket follows the hand.
-import { stage, begin, end, room, draw, quad, glow, line, text, drop, pic, part as cut } from "../engine/gl.js";
-import { ptr, grip, hit, near } from "../engine/pointer.js";
+import { stage, begin, end, room, draw, filling, quad, glow, line, text, drop, pic, part as cut } from "../engine/gl.js";
+import { ptr, linger, release, marks, grip, hit, near } from "../engine/pointer.js";
 import { openFront, closeFront, front, cutHand, back as behind } from "../engine/front.js";
 import { ui } from "../engine/ui.js";
 import { quality } from "../engine/quality.js";
@@ -21,7 +21,7 @@ let S = null, alive = false, U = 1, W = 0, H = 0, G = 2100, floor = 0, time = 0;
 let main = null, back = null, bunches = [], spots = [], mangoes = [], leaves = [], bk = null;
 let held = null, shake = null, target = null, lent = null, lesson = null, count = 0, num = null, helped = false, calm = 0, ticks = 0, hush1 = 0, wonAt = -1, job = null, gust = 0, gustT = 6, nextFall = 0, falls = 0;
 
-let storm = 0, storms = 0, quick = 0, lastIn = -9;       // the storm after quick picking
+let resting = 0, storm = 0, storms = 0, quick = 0, lastIn = -9;       // the storm after quick picking
 /* ---------- the levels ---------- */
 // n: how many mangoes. sour: how many of them are green. gold: golden ones come. wind, slide: the tree moves, the basket moves. rain: they fall by themselves
 const FIRST = [{ n: 5 }, { n: 8 }, { n: 8, sour: 0.35 }, { n: 10, gold: true }, { n: 12, rain: 1.5 }, { n: 10, slide: 1 }, { n: 10, wind: 1, sour: 0.3 }, { n: 12, sour: 0.45, gold: true }, { n: 12, slide: 1, wind: 1 }, { n: 14, rain: 1.2, sour: 0.3, gold: true }];
@@ -202,12 +202,13 @@ function party() {
 
 /* ---------- the hand ---------- */
 function play(dt) {
-  calm += dt; target = null;
+  calm += dt; target = null; resting = 0; ptr.keen = false;
+  if (held && ptr.soft && !held.spot && bk.mode === "stay" && Math.abs(held.x - bk.x) < bk.half * 0.8 && held.y > bk.y - 190 * U) release();          // held by resting on it: over the basket it falls by itself
   if (ptr.up || !ptr.on) { letGo(); if (bk.held) { bk.held = false; bk.vy = 0; } shake = null; }
   if (!ptr.on || ui.busy) return;
   if (job.rain || storm > 0) { calm = 0; return; } const extra = 18 * near() * U;
   if (!held && !bk.held && !shake) {
-    target = reach(ptr.gx, ptr.gy, ptr.grab && !ptr.down ? -14 * U : extra);
+    target = reach(ptr.gx, ptr.gy, ptr.grab && !ptr.down ? -14 * U : extra) || (ptr.grab ? null : marks().reduce((b, [x, y]) => b || reach(x, y, extra), null)); ptr.keen = !!target; if (!ptr.grab) resting = linger(target && !target.sour && (target.state === "tree" || Math.hypot(target.vx, target.vy) < 80 * U) ? target : null, dt);
     if (ptr.grab && target) { take(target); target = null; }
     else if (ptr.down) {
       if (bk.mode === "stay" && Math.abs(ptr.gx - bk.x) < bk.w * 0.56 && ptr.gy > bk.y - 34 * U && ptr.gy < bk.y + bk.h) { bk.held = true; bk.ox = bk.x - ptr.gx; bk.oy = bk.y - ptr.gy; sfx.creak(0.6, 1.1); buzz(10); calm = 0; }
@@ -259,6 +260,7 @@ export function frame(now, dt) {
   for (const m of mangoes) if (loose(m) && !(m.hid || over(m))) rest(m);
   for (const l of leaves) draw(S.ekpatta, l.x, l.y, l.w, (l.w * S.ekpatta.h) / S.ekpatta.w * (0.35 + 0.9 * Math.abs(Math.sin(l.ph * 0.9))), l.rot, 1, 0xffffff);
   drawParts();
+  if (resting && target) filling(target.x, target.y, target.h * 0.62, resting, 6 * U);
   if (!held && !shake && !bk.held && ptr.on && !ptr.grab) { glow(ptr.gx, ptr.gy, 17 * U, 0xffe9a8, 0.55); }
   if (num) { num.t += dt; const t = num.t, k = t > 0.45 ? 1 : 1 - Math.exp(-t * 11) * Math.cos(t * 17), a = clamp((1.25 - t) * 4, 0, 1), r = text(String(num.n), 132, { fill: "#fffaf0", shadow: "rgba(60,20,0,.85)" }), y = bk.y - 104 * U - Math.max(0, t - 0.95) * 90 * U; if (a <= 0) num = null; else { glow(bk.x, y, 120 * U * k, 0xff9a1c, 0.5 * a); draw(r, bk.x, y, r.w * U * k, r.h * U * k, 0, a); } }
   lent = null; if (!helped && calm > 2.4 && !main.come && lv.ready) teach();

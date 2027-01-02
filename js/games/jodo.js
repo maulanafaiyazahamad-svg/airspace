@@ -2,10 +2,10 @@
 // When the last one sits, the thing comes to life (vahan.js) and then the pieces of the next one arrive.
 // Levels: something half built within the time. Later the pieces drift about, the thing turns by itself, and its empty places aren't shown. Every fifth
 // level is a workshop: one broken thing rolls in after the other. The buttons with the car, the rocket and the helicopter are for building without a clock.
-import { stage, begin, end, room, draw, drop, pic, region, paint, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, filling, drop, pic, region, paint, part as cut } from "../engine/gl.js";
 import { openFront, closeFront, front, cutHand, back as behind } from "../engine/front.js";
 import { loadModel, dropModel, closeModels, models, facing, about, after, between, rotate, seen, lens } from "../engine/model.js";
-import { ptr, grip, near } from "../engine/pointer.js";
+import { ptr, linger, release, marks, grip, near } from "../engine/pointer.js";
 import { quality } from "../engine/quality.js";
 import { el, ui } from "../engine/ui.js";
 import { levels } from "../engine/levels.js";
@@ -109,10 +109,14 @@ function attach(p) {
   burst(s[0], s[1], 20, 520 * U, [0xffd98a, 0xffffff, 0xffb347], { size: 2.6 * U, life: 0.5 }); for (let i = 0; i < 4; i++) { const a = rand(0, 6.28); burst(s[0] + Math.cos(a) * r * 0.55, s[1] + Math.sin(a) * r * 0.4, 5, 330 * U, [0xffd98a, 0xffffff], { size: 2.1 * U, life: 0.42 }); }
   if (!knows) { knows = true; keep({ knows: 1 }); } if (!free) lv.got(step, s[0], s[1], 0xffd98a); if (!lost && places.every((e) => e.full)) { ended = 0; A.want += wrap(K.yaw - A.want); if (free) { const c = saved().made || {}; keep({ made: { ...c, [name]: (c[name] || 0) + 1 }, next: upcoming() }); } else if (!more()) lv.win({ gaadi: 9, rocket: 17, heli: 9 }[name] + 1); }
 }
+let resting = 0, over_ = null;
 function movePieces(dt) {
   wait -= dt; noGrab -= dt; if (wait <= 0 && since > 0.5) { if (pieces.length < 3 && queue.length) { supply(); wait = pieces.length < 3 ? 0.28 : 0; } }
   const free = pieces.filter((p) => p.mode === "float");
-  if (ptr.grab && !held && noGrab <= 0 && !live && !lost && !ui.panel) { let best = null, bd = 1e9; for (const p of free) { const d = Math.hypot(p.x - ptr.gx, p.y - ptr.gy), far = ptr.down ? bigness(p) + 30 * U * near() : bigness(p) * 0.8; if (d < far && d < bd && p.age > 0.35) { bd = d; best = p; } } if (best) take(best);
+  // a hand that rests on a piece takes it, without closing the fingers
+  resting = 0; ptr.keen = false; let under = null; if (!held && !ptr.grab && ptr.on && noGrab <= 0 && !live && !lost && !ui.panel && !ui.busy) { let bd = 1e9; for (const p of free) if (p.age > 0.35) for (const [x, y] of marks()) { const d = Math.hypot(p.x - x, p.y - y); if (d < bigness(p) + 8 * U && d < bd) { bd = d; under = p; } } } ptr.keen = !!under; resting = linger(under, dt); over_ = under;
+  if (held && ptr.soft) { const [q, d] = target(held); if (q && d < 36 * U + 0.33 * radius(held.part)) release(); }
+  if (resting >= 1 && over_) take(over_); else if (ptr.grab && !held && noGrab <= 0 && !live && !lost && !ui.panel) { let best = null, bd = 1e9; for (const p of free) { const d = Math.hypot(p.x - ptr.gx, p.y - ptr.gy), far = ptr.down ? bigness(p) + 30 * U * near() : bigness(p) * 0.8; if (d < far && d < bd && p.age > 0.35) { bd = d; best = p; } } if (best) take(best);
     // an empty hand on the thing itself turns it round
     else if (ptr.down && !turning && ended < 0 && Math.abs(ptr.gx - A.x) < 165 * U && Math.abs(ptr.gy - A.y) < 135 * U) { turning = { x: ptr.gx, yaw: A.yaw }; sfx.soft(); demo = null; idle = 0; } }
   if (turning) { if (ptr.grab) A.want = turning.yaw + (ptr.gx - turning.x) / (80 * U); else { A.want += clamp(ptr.fx / (80 * U), -7, 7) * 0.22; turning = null; } }
@@ -167,6 +171,7 @@ export function frame(now, dt) {
     if (d && d.closed !== undefined && demo.t > 0.85) { const h = home(d.q), k = small(demo.p.part); put(list, demo.p.part, d.px, d.py, k + (1.02 - k) * d.b, between(demo.p.Q, h.Q, d.b), { alpha: 0.8 * d.a, far: true }); }
     drawSmoke(false); models(list, now, { sweep: ended > 0.35 ? [((ended - 0.35) / 0.75 - 0.5) * W * 1.5, 70 * U, 1.5] : null }); drawSmoke(true);
     if (d) demoHand(d.x, d.y, d.closed, 0.92 * d.a); cutHand();
+    if (resting > 0 && resting < 1 && over_) filling(over_.x, over_.y, bigness(over_) * 1.05, resting, 6 * U);
   }
   drawParts(); lv.frame(pass); behind(() => room(dark, lights)); end();
 }

@@ -163,6 +163,11 @@ export function line(x0, y0, x1, y1, w, a = 1, rgb = 0xffffff, light = 0, r = wh
 }
 /** A line with smooth edges on every phone, for strings and thin things. It never gets thinner than a pixel, only paler. */
 export function cord(x0, y0, x1, y1, w, a = 1, rgb = 0xffffff, light = 0) { const least = 1.2 / S; if (w < least) { a *= w / least; w = least; } line(x0, y0, x1, y1, w * 1.33, a, rgb, light, thread); }
+/** A ring that fills while a hand rests on something: k is how far, 0 to 1. */
+export function filling(x, y, r, k, w = 5, rgb = 0xffd24a) {
+  if (k <= 0.04) return; const n = 30, m = Math.ceil(n * Math.min(1, k)), at = (i) => { const a = -1.5708 + 6.2832 * Math.min(i / n, k); return [x + Math.cos(a) * r, y + Math.sin(a) * r]; };
+  for (const [e, u, c] of [[w + 3, 0.35, 0], [w, 1, rgb]]) for (let i = 0; i < m; i++) { const [a, b] = at(i), [p, q] = at(i + 1); cord(a, b, p, q, e, u, c); }
+}
 export function box(x, y, w, h, a = 1, rgb = 0) { draw(white, x + w / 2, y + h / 2, w, h, 0, a, rgb); }
 
 /** Darkens the camera picture, except where there is light. lights = [[x, y, radius, colour, strength], ...] */

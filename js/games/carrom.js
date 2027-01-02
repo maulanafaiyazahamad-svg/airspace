@@ -2,11 +2,11 @@
 // slingshot and let go, or really flicked: a finger that springs off the thumb lets go too. A thin line shows where the shot goes.
 // Levels (nishana.js): some pieces have to be pocketed with so many shots, the queen's shot is free. In every fifth one the robot's hand
 // plays along: black counts 1, white 2, the queen 5, and who has more than half of all points first wins. Or two people play a whole board in turns.
-import { stage, begin, end, room, draw, drop, glow, shade, under, cord, part as cut } from "../engine/gl.js";
+import { stage, begin, end, room, draw, drop, glow, filling, shade, under, cord, part as cut } from "../engine/gl.js";
 import { models, closeModels, rotate } from "../engine/model.js";
 import { openScore, closeScore, number, crownAt, trophy, GOLDEN, AZURE } from "../engine/score.js";
 import { levels } from "../engine/levels.js";
-import { ptr } from "../engine/pointer.js";
+import { ptr, linger, release } from "../engine/pointer.js";
 import { openMirror, closeMirror, mirror, worn, lag, late } from "../engine/mirror.js";
 import { openOutline, closeOutline, outline } from "../engine/outline.js";
 import { openEdge, cutHand } from "../engine/edge.js";
@@ -32,7 +32,7 @@ const READY = [[38, 98, 58, 2], [82, 92, 50, -1], [84, 94, 52, -3], [84, 92, 52,
 
 let alive = false, pic = null, P = null, edge = null, G = null, H = null, box = null, W = 0, HH = 0, U = 1, time = 0;
 let L = [], s = null, phase = "set", t = 0, turn = 0, duo = false, points = [0, 0], job = null, decided = 0, face = null, trays = [[], []], falls = [], home = [], gains = [], foul = false, shots = 0, result = null, later = [];
-let hold = null, pilot = false, here = 0, away = 9, idle = 0, grabbed = 0, glide = null, trail = [], knock = 0, brain = null, plan = null, idea = null, muse = null, left = 0, hop = 0, lit = 0, fall = 0, streak = 0, last = null;
+let resting = 0, hold = null, pilot = false, here = 0, away = 9, idle = 0, grabbed = 0, glide = null, trail = [], knock = 0, brain = null, plan = null, idea = null, muse = null, left = 0, hop = 0, lit = 0, fall = 0, streak = 0, last = null;
 const arm = { y: 1, x: 0, tx: 0, ty: 0, lean: 0, on: 0, gone: 0 }, fake = { on: true, grab: false, gx: 0, gy: 0, vx: 0, vy: 0, every: 0.03, a: 0, t: 0 };
 
 function layout() { W = stage.W; HH = stage.H; U = Math.min(W / 412, HH / 760); seat.w = Math.min(W, HH * 0.575); seat.x = (W - seat.w) / 2; seat.y = Math.max(HH * 0.172, 126); if (H) { H.at.size = seat.w * 0.42; H.floor = HH * 2; } }
@@ -64,9 +64,14 @@ function next(who, same = false) {
 /* ---------- the player's hand ---------- */
 /** Pinching near the line takes the striker. Beside the line it slides, further down it is pulled back and aims. */
 function takes(p, dt) {
-  const base = foot(); grabbed = p.grab ? grabbed + dt : 0;
-  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, y: p.down ? clamp(p.gy, base - 40 * U, base + 150 * U * n) : base, x: null, raw: PI / 2, ang: PI / 2, pow: 0, log: [], way: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
+  const base = foot(); resting = 0; if (p === lag) { ptr.keen = !hold; if (!hold) { const [x, y] = eye(s.x, s.y), over = !ui.busy && glide.t > 0.2 && p.on && !p.grab && [[p.gx, p.gy], ...(ptr.sign === "point" ? [[p.pts[8][0], p.pts[8][1]]] : [[p.cx, p.cy]])].some((q) => Math.hypot(q[0] - x, q[1] - y) < 40 * U); resting = linger(over ? "striker" : null, dt, 0.4); if (resting >= 1) { p.grab = p.down = true; resting = 0; } } }
+  grabbed = p.grab ? grabbed + dt : 0;
+  if (!hold) { if (p.on && p.grab && (p.down || grabbed > 0.3) && !ui.busy && glide.t > 0.2) { const n = p === lag ? clamp(lag.size / (Math.min(W, HH) * 0.25), 0.8, 1.3) : 1, dy = p.gy - base; if (dy > -80 * U && dy < 210 * U * n) { hold = { place: true, t: 0, n, y: p.down ? clamp(p.gy, base - 40 * U, base + 150 * U * n) : base, x: null, raw: PI / 2, ang: PI / 2, pow: 0, still: 0, log: [], way: [], lost: 0, tick: 0 }; sfx.pick(); buzz(10); idle = 0; } } return; }
   hold.t += dt; if (!p.on) { hold.lost += dt; if (hold.lost > 0.7) hold = null; return; } hold.lost = 0; if (!p.grab) return lets(p);
+  if (p === lag && ptr.soft) {                                                       // taken by resting: pulled back and held still it flies by itself, and a hand that goes away upwards leaves it
+    if (hold.place && p.gy - hold.y < -150 * U * hold.n) { release(); hold = null; return; }
+    hold.still = !hold.place && hold.pow > 0.06 && Math.hypot(p.vx, p.vy) < 75 * U * hold.n ? hold.still + dt : Math.max(0, hold.still - dt * 4); if (hold.still > 0.75) { release(); p.grab = false; return lets(p); }
+  }
   const rest = REST * U * hold.n, off = Math.max(0, hold.y - base), full = Math.min(FULL * U * hold.n, HH - base - off - rest - 50 * U), dy = p.gy - hold.y, want = clamp(below(p.gx, base)[0], -T.SIDE, T.SIDE);
   const way = hold.way, at = p === lag ? worn.at / 1000 : time; if (!way.length || at > way[way.length - 1][0]) { way.push([at, want, p.gx, p.gy]); if (way.length > 60) way.shift(); }          // only new pictures of the camera: in a dim room one stays for several frames, and the hand would seem to rest in it
   if (hold.place) {                                                                  // it slides with the hand. Where the hand began to go down, there it stays: a pull to the side would drag it along
@@ -216,7 +221,7 @@ function picture(now, dt, real) {
   for (const c of trays[0]) if (c.t >= 0) { shadow(c.k, c.x, c.y, c.z, c.t < 0.5 ? 0 : 2.15, 0.8); } for (const c of trays[0]) if (c.t >= 0) disc(c.k, c.x, c.y, c.z);
   if (H && !(!rival() && arm.y < -100 * U)) { const p = H.point(3, [0, 0, 0.3]); if (!arm.gone && p[1] > -40 * U) shade(p[0] + 16 * U, p[1] + 34 * U, 74 * U, 62 * U, 0.34); if (!H.apart || H.flying) models(H.list([]), now); }
   const help = lag.on && !pilot && fake.a > 0.02; drawParts(); if (help) demoHand(fake.gx, fake.gy, fake.grab, 0.8 * fake.a); if (lag.on && !pilot && (help || handTop() < bottom + 24 * U)) cutHand(); under(() => { room(0.42, [[lag.on ? lag.cx : cx, lag.on ? lag.cy : HH * 0.74, 210 * U, 0xfff0da, 0.8], [cx, seat.y, 260 * U, 0xcfe2ff, 0.35]]); behind(); });
-  if (hold && s) band(pilot ? fake : lag); else if (fake.pull && s && phase === "mine") band(fake, fake.pull, 0.8 * fake.a); counts(bottom); if (!help && fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); lv.frame(real); end();
+  if (s && phase === "mine" && !pilot && (resting || hold?.still > 0.1)) { const [x, y] = eye(s.x, s.y); filling(x, y, 34 * U, resting || (hold.still - 0.1) / 0.65, 6 * U); } if (hold && s) band(pilot ? fake : lag); else if (fake.pull && s && phase === "mine") band(fake, fake.pull, 0.8 * fake.a); counts(bottom); if (!help && fake.a > 0.02) demoHand(fake.gx, fake.gy, fake.grab, (pilot ? 0.96 : 0.8) * fake.a); if (result) prize(); lv.frame(real); end();
 }
 /** The rubber between the fingers and the striker: the further, the hotter. */
 function band(p, h = hold, a = 1) {

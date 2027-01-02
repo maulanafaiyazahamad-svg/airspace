@@ -15,6 +15,7 @@ export const ptr = {
   angle: -Math.PI / 2,                     // where the fingers point
   sign: "none", pinch: 0, open: 2,
   grab: false, down: false, up: false,     // down / up are true for one frame
+  soft: false, keen: false,                // soft: held because the hand rested on it, the fingers needn't close. keen: a game says that something lies under the hand, then a loose pinch is enough
   fist: false,
   every: 0.05, fresh: false, sure: true,   // seconds between two sightings; a new one came in this frame; its sign is certain
   tipV: 0,                                 // speed of the fingertip
@@ -23,6 +24,19 @@ export const ptr = {
   palm: 1,                                 // which side of the hand the camera sees: 1 the palm, -1 the back, in between while it turns
 };
 const PALM = [0, 5, 9, 13, 17];
+// The tracker loses a closed hand now and then, above all one seen from behind, and sometimes misreads a single picture. Whoever holds something must not lose it for that:
+// KEEP: so many seconds a held thing stays where it is when the hand is not seen. What counts as letting go is an open hand in two sightings, or one that is surely open.
+const KEEP = 0.9, rest = { id: null, t: 0 }; let gone = 0, back = 0, closed = -1e9, fling = null, shutFor = 0, openFor = 0;
+/** Holding without closing the fingers: call it in every frame with the thing that lies under the hand (or null). Says how much of the time is over, 0 to 1; at 1 the hand holds it (grab, down and soft are set). A hand that only passes by takes nothing. */
+export function linger(id, dt, wait = 0.34) {
+  if (!ptr.on || ptr.grab || gone || performance.now() - closed < 700) { rest.id = null; rest.t = 0; return 0; } if (id !== rest.id) { rest.id = id; rest.t = 0; } if (!id) return 0;
+  const v = Math.hypot(ptr.cvx, ptr.cvy) / (ptr.size || 1); rest.t = Math.max(0, rest.t + dt * (v < 1.6 ? 1 : v < 3 ? 0.35 : -2)); if (rest.t < wait) return rest.t / wait;
+  rest.id = null; rest.t = 0; ptr.grab = ptr.down = ptr.soft = true; shutFor = openFor = 0; return 1;
+}
+/** Where a hand means to take something: between thumb and finger, at the tip of a pointing finger, or in the middle of the palm. */
+export const marks = () => (ptr.sign === "point" ? [[ptr.x, ptr.y], [ptr.gx, ptr.gy]] : [[ptr.gx, ptr.gy], [ptr.cx, ptr.cy]]);
+/** Lets go of what is held this way, when it is where it belongs. */
+export function release() { ptr.soft = ptr.grab = false; ptr.up = true; ptr.fx = ptr.fy = 0; grabN = 0; }
 /** The last places where the tracker saw the fingertip, oldest first: [x, y, time, the sign it looked like]. */
 export const tips = [];
 /** Where the tracker last saw point i, without any guessing ahead. */
@@ -31,19 +45,22 @@ export const sighted = (i) => hand.pts[i];
  *  the fingers that are seen. Without it (null) ptr is guessed ahead of the tracker, for games that show the live camera. */
 let own = null, ownAt = 0;
 export function handOf(f) { own = f; ownAt = 0; resetPointer(); }
-export function resetPointer() { tone = null; ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
+export function resetPointer() { tone = null; gone = back = shutFor = openFor = 0; rest.id = null; rest.t = 0; ptr.soft = ptr.keen = ptr.on = ptr.grab = ptr.down = ptr.up = false; was = false; det = 0; trail = []; spots = []; quick = []; }
 
 export function track(now, dt) {
   ptr.down = ptr.up = false; const late = own ? own(now, dt) : null;
   if (late ? !late.on : !hand.present) {
+    if (ptr.on && ptr.grab && (gone += dt) < KEEP) { ptr.vx = ptr.vy = ptr.cvx = ptr.cvy = ptr.fx = ptr.fy = ptr.slap = ptr.svx = ptr.svy = ptr.tipV = 0; ptr.fresh = false; for (const b of prev) b[0] = b[1] = 0; back = 1; return ptr; }
+    gone = back = 0; ptr.soft = false;
     if (ptr.on) { ptr.on = false; ptr.seen = 0; if (ptr.grab) { ptr.grab = false; ptr.up = true; } ptr.sign = "none"; ptr.slap = 0; palmAt = null; trail = []; spots = []; quick = []; tips.length = 0; }
     was = false; return ptr;
   }
+  gone = 0; const again = back; back = 0; if (again) { trail = []; quick = []; spots = []; }
   const fresh = !was, moved = hand.detT !== det, k = Math.exp(-dt / 0.042), max = hand.palm * 1.1, gap = late ? (late.at - ownAt) / 1000 : dt; ownAt = late ? late.at : 0;      // gap 0: the same picture as before is still shown
   for (let i = 0; i < N; i++) {
     const p = P[i], e = err[i], b = prev[i]; if (late) { q[0] = late.pts[i][0]; q[1] = late.pts[i][1]; } else hand.at(i, now, q);
-    if (fresh || late) { e[0] = e[1] = 0; }
-    else if (moved) { e[0] = p[0] + b[0] * dt - q[0]; e[1] = p[1] + b[1] * dt - q[1]; if (Math.hypot(e[0], e[1]) > max) e[0] = e[1] = 0; }
+    if (again && late) { e[0] = p[0] - q[0]; e[1] = p[1] - q[1]; } else if (fresh || late && !(Math.abs(e[0]) + Math.abs(e[1]) > 0.5)) { e[0] = e[1] = 0; }
+    else if (moved) { e[0] = p[0] + b[0] * dt - q[0]; e[1] = p[1] + b[1] * dt - q[1]; if (Math.hypot(e[0], e[1]) > max && !again) e[0] = e[1] = 0; }
     e[0] *= k; e[1] *= k;
     const x = q[0] + e[0], y = q[1] + e[1];
     if (fresh || !(dt > 0)) b[0] = b[1] = 0; else if (gap > 0) { b[0] += ((x - p[0]) / gap - b[0]) * 0.5; b[1] += ((y - p[1]) / gap - b[1]) * 0.5; }
@@ -62,8 +79,14 @@ export function track(now, dt) {
 
   // grab: a pinch, or the whole hand closed
   // Pointing or an open hand can look like a pinch for a moment, so those must be seen more than once.
-  const fist = hand.sign === "fist" && hand.open < 1.36, want = fist || hand.pinch > (ptr.grab ? 0.72 : 0.96); ptr.fist = fist;
-  if (moved || fresh) { if (want === ptr.grab) grabN = 0; else if (++grabN >= (!want ? 1 : hand.sign === "point" ? 4 : hand.sign === "open" ? 2 : 1)) { ptr.grab = want; ptr[want ? "down" : "up"] = true; grabN = 0; } }
+  const fist = hand.sign === "fist" && hand.open < 1.36, want = fist || hand.pinch > (ptr.grab ? 0.66 : ptr.keen ? 0.8 : 0.94); ptr.fist = fist;
+  if (moved || fresh) {
+    const g = Math.min(0.3, ptr.every || 0.05); shutFor = want ? shutFor + g : 0; openFor = want ? 0 : openFor + g;
+    if (ptr.soft) { if (shutFor > 0.28) { ptr.soft = false; grabN = 0; } }               // the fingers have really closed around it: from now on it is held like that
+    else if (want === ptr.grab) { grabN = 0; fling = null; }
+    else if (want ? ++grabN >= (hand.sign === "point" ? 4 : hand.sign === "open" ? 2 : 1) : ++grabN >= (hand.pinch < 0.4 || hand.open > 1.72 && !ptr.wasFist ? 1 : 2)) { ptr.grab = want; ptr[want ? "down" : "up"] = true; grabN = 0; }
+    if (!want && ptr.grab && !fling) fling = [ptr.fx, ptr.fy]; if (want) ptr.wasFist = fist;
+  }
   if (moved) { const g = Math.min(0.3, (hand.detT - lastDet) / 1000); if (lastDet && g > 0) ptr.every += (g - ptr.every) * 0.12; lastDet = hand.detT; } ptr.fresh = moved || fresh; ptr.sure = hand._signCand === hand.sign;
   if (ptr.fresh) { tips.push([hand.pts[8][0], hand.pts[8][1], now, hand._signCand || hand.sign]); if (tips.length > 12) tips.shift(); }
   if (ptr.fresh) {
@@ -72,7 +95,8 @@ export function track(now, dt) {
     palmAt = [sx, sy, hand.detT];
   }
   // a closed hand also counts as pinched, so the fist decides
-  const fistK = fist ? 1 : 0; ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
+  if (ptr.grab) closed = now; const fistK = fist || ptr.soft && hand.sign !== "point" || ptr.wasFist && now - closed < 260 ? 1 : 0;    // a fist that opens hasn't moved: for a moment the knuckles still say where it is and how fast, or the thing would be flung to the side by the thumb
+  ptr._f = (ptr._f || 0) + (fistK - (ptr._f || 0)) * Math.min(1, dt * 12);
   const px = (P[4][0] + P[8][0]) / 2, py = (P[4][1] + P[8][1]) / 2, kx = (P[5][0] + P[9][0] + P[13][0] + P[17][0]) / 4, ky = (P[5][1] + P[9][1] + P[13][1] + P[17][1]) / 4;
   ptr.gx = px + (kx - px) * ptr._f; ptr.gy = py + (ky - py) * ptr._f;
   const at = late ? late.at : now; if (!late || gap > 0 || fresh) trail.push(at, ptr.gx, ptr.gy); while (trail.length > 6 && at - trail[0] > 90) trail.splice(0, 3);
@@ -83,6 +107,7 @@ export function track(now, dt) {
   const fade = Math.exp(-Math.min(0.5, (now - paced) / 1000) / 0.16); paced = now; ptr.fx *= fade; ptr.fy *= fade; if (fresh) ptr.fx = ptr.fy = 0; else if (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = ptr.vx; ptr.fy = ptr.vy; }
   if (late && ptr.fresh && !fresh && quick.length) { const [, , x, y] = quick[quick.length - 1]; if (Math.hypot(x, y) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = x; ptr.fy = y; } }      // the shown hand is a moment behind, a throw is as fast as the hand is now
   let top = 0; for (const [v, t] of quick) if (now - t < 260 && v > top) top = v; const f = Math.hypot(ptr.fx, ptr.fy); if (f > top * 1.2) { ptr.fx *= top * 1.2 / f; ptr.fy *= top * 1.2 / f; }
+  if (ptr.up && fling && !ptr.soft && Math.hypot(fling[0], fling[1]) > Math.hypot(ptr.fx, ptr.fy)) { ptr.fx = fling[0]; ptr.fy = fling[1]; } if (!ptr.grab) fling = null;      // the hand began to open one sighting earlier: as fast as it was then, the thing flies
   return ptr;
 }
 let paced = 0;                                        // dt is cut off when a phone stutters, but a rested hand must not throw then either

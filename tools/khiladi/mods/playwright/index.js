@@ -2,7 +2,7 @@
 const { fork } = require("child_process"), path = require("path"), file = path.join(__dirname, "../../page.mjs");
 const code = (f) => (typeof f === "function" ? { src: f.toString(), fn: true } : { src: String(f), fn: false });
 // PHONE=weak|mid|strong: how fast the screen is, how often and how late the hand is seen, how much its points tremble (px) and how often it is lost
-const PHONES = { weak: { fps: 24, every: 105, late: 130, shake: 3.2, miss: 0.05 }, mid: { fps: 45, every: 50, late: 75, shake: 2, miss: 0.025 }, strong: { fps: 60, every: 33, late: 45, shake: 1.2, miss: 0.012 } };
+const PHONES = { bad: { fps: 24, every: 110, late: 140, shake: 4.5, miss: 0.1, long: 5 }, weak: { fps: 24, every: 105, late: 130, shake: 3.2, miss: 0.05 }, mid: { fps: 45, every: 50, late: 75, shake: 2, miss: 0.025 }, strong: { fps: 60, every: 33, late: 45, shake: 1.2, miss: 0.012 } };
 class Page {
   constructor(opt) { this.opt = { phone: PHONES[process.env.PHONE], ...opt }; this.seen = {}; this.n = 0; this.wait = new Map(); this.inits = []; this.mouse = { move: async () => {}, down: async () => {}, up: async () => {}, click: async () => {} }; this.keyboard = { press: async () => {} }; this.store = {};
     this.clock = { install: async () => {}, pauseAt: async () => { await this.ask("wait", 100); }, runFor: (ms) => this.ask("wait", ms), resume: async () => {} }; }

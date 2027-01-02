@@ -34,7 +34,7 @@ function like(ph) {
   const own = hand.inject.bind(hand); hand.inject = (p) => { now = p && { ...p, pts: p.pts.map((q) => [...q]) }; }; void own; let at = null;
   setInterval(() => { if (!G.__demo) return; const p = now, t = performance.now(); G.__seen.all++; const v = G.document.getElementById("cam"), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
     const c = p && p.pts[9], fast = p && at && Math.hypot(c[0] - at[0], c[1] - at[1]) / (ph.every / 1000); at = p ? [...c] : null; const off = p && (c[0] < -40 || c[0] > W + 40 || p.pts.filter((q) => q[1] > H).length > 12 || p.pts.filter((q) => q[1] < 0).length > 12);
-    if (blind > 0) blind--; else if (Math.random() < ph.miss * (p?.sign === "fist" ? 2 : 1) * (fast > 1500 ? 3 : 1)) blind = Math.random() < 0.3 ? 2 : 1; const none = !p || off || blind > 0; if (none) G.__seen.lost++;
+    if (blind > 0) blind--; else if (Math.random() < ph.miss * (p?.sign === "fist" ? 2 : 1) * (fast > 1500 ? 3 : 1)) blind = ph.long ? 1 + Math.floor(Math.random() * ph.long) : Math.random() < 0.3 ? 2 : 1; const none = !p || off || blind > 0; if (none) G.__seen.lost++;
     drift = drift.map((d) => d * 0.5 + bell() * ph.shake); const s = Math.max(W / vw, H / vh), face = G.document.querySelector("#cam").classList.contains("mirror"), lm = none ? null : p.pts.map(([x, y], i) => ({ x: ((face ? W - x : x) + drift[i * 2] - (W - vw * s) / 2) / (vw * s), y: (y + drift[i * 2 + 1] - (H - vh * s) / 2) / (vh * s), z: 0 }));
     setTimeout(() => hand.update(lm ? { landmarks: [lm] } : {}, t), ph.late * (0.8 + Math.random() * 0.4)); }, ph.every);
 }
