@@ -10,6 +10,20 @@
 .seg button { flex: 1; border: 0; background: transparent; padding: 11px 6px; border-radius: 14px; font-size: 14.5px; font-weight: 500; color: var(--muted); }
 .seg button[aria-pressed="true"] { background: #fff; color: #0a0e15; }
 #home h2 { margin-top: 26px; margin-bottom: 12px; font: 700 24px/1 "Baloo", var(--font); color: #fff; }
+#mine { margin-top: 16px; display: grid; gap: 10px; padding: 12px; border-radius: 26px; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.045)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.16); }
+#mine[hidden] { display: none; }
+#mine .all { display: flex; align-items: center; gap: 10px; padding: 0 6px; color: #fff; }
+#mine .all img { width: 44px; height: 44px; object-fit: contain; margin: -4px 0; filter: drop-shadow(0 3px 8px rgba(255,180,40,.45)); }
+#mine .all b { font: 700 34px/1 "Baloo", var(--font); padding-top: 4px; }
+#mine .all span { flex: 1; font: 700 18px/1.1 "Baloo", var(--font); text-align: right; color: #ffe3a0; }
+#mine .all i { display: block; height: 9px; margin-top: 7px; border-radius: 5px; overflow: hidden; background: rgba(0,0,0,.42); box-shadow: inset 0 1px 2px rgba(0,0,0,.5); }
+#mine .all u { display: block; height: 100%; border-radius: 5px; background: linear-gradient(180deg, #ffe07a, #f7a51c); }
+#mine .again { display: flex; align-items: center; gap: 13px; width: 100%; padding: 7px 16px 7px 7px; border: 0; border-radius: 19px; background: #fff; color: #0a0e15; text-align: left; transition: transform .14s ease-out; }
+#mine .again:active { transform: scale(.97); }
+#mine .again img { width: 92px; height: 56px; border-radius: 13px; object-fit: cover; }
+#mine .again span { flex: 1; font-size: 14px; color: #55606f; }
+#mine .again b { display: block; font: 700 22px/1.1 "Baloo", var(--font); color: #0a0e15; }
+#mine .again svg { width: 30px; height: 30px; flex: none; color: #ff5a2e; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tile { position: relative; display: block; width: 100%; aspect-ratio: .96; padding: 0; border: 0; border-radius: 26px; overflow: hidden; background: #131a24; transition: transform .14s ease-out; touch-action: pan-y; }
 .tile.wide { grid-column: 1 / -1; aspect-ratio: 1.9; }

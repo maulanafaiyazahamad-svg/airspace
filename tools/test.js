@@ -128,6 +128,11 @@ const glassBreaks = (app, what) => app.until(() => {
   const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 997) if (d[i]) return true; return false;
 }, null, what);
 
+test("home: all stars together with a name for them, and the last game one tap away", null, async (app) => {
+  await app.page.goto(app.base); await app.until(() => document.getElementById("splash").classList.contains("done"), null, "the opening never ended"); check(await app.page.evaluate(() => document.getElementById("mine").hidden), "a card without stars and games");
+  await app.page.evaluate(() => { localStorage.setItem("shahzad.lv.phal", JSON.stringify({ at: 7, stars: [3, 3, 3, 3, 2, 3] })); localStorage.setItem("shahzad.lv.rail.jod", JSON.stringify({ at: 2, stars: [3] })); localStorage.setItem("shahzad.last", "phal"); }); await app.page.goto(app.base); await app.until(() => !document.getElementById("mine").hidden, null, "no card");
+  const t = await app.page.evaluate(() => document.getElementById("mine").textContent.replace(/\s+/g, " ")); check(t.includes("20") && t.includes("Achha khiladi") && t.includes("Phal Kaato, level 7"), "the card says: " + t); await app.wait(900); await app.shot("card");
+});
 test("home opens and shows the version", null, async (app) => {
   await app.page.goto(app.base);
   await app.until(() => document.getElementById("spName").textContent === "SHAHZAD", null, "the name is not whole");
@@ -539,6 +544,10 @@ test("robohaath: a giant takes many blows and cannot be taken in the hand; when 
 test("robohaath: an open hand lets go and the cracks stay, a fist that the camera loses still finishes", "robohaath", async (app) => {
   await app.until(() => window.shahzad.game.debug().ready, null, "the things did not load", 20000); await thrown(app, "t.dressed()"); await level(app, 9, "t.bring('patthar');"); await squeeze(app); await app.until(() => window.shahzad.game.debug().thing.p > 0.3, null, "the fist does not press"); await app.show("open", 206, 560); await app.until(() => window.shahzad.game.debug().thing.held === 0, null, "it cannot be let go"); await app.wait(300); await app.shot("cracked");
   let d = await game(app); check(d.thing.p > 0.3 && d.thing.p < 0.95 && d.lv.goals[0] === 2, "the cracks are gone: " + JSON.stringify(d.thing)); await squeeze(app); await app.wait(100); await app.show(null); await app.until(() => window.shahzad.game.debug().lv.goals[0] === 1, null, "the lost fist forgets what it holds", 4000); await app.wait(80); await app.shot("lost");
+});
+test("robohaath: an open hand that only rests on a thing breaks it too, more slowly than a fist", "robohaath", async (app) => {
+  await app.until(() => window.shahzad.game.debug().ready !== false && window.shahzad.game.debug().lv, null, "it did not load"); await app.show("open", 206, 560); await app.until(() => window.shahzad.game.debug().lv.ready, null, "the level does not begin", 12000); const all = (await far(app)).goals[0];
+  await app.until((n) => window.shahzad.game.debug().lv.goals[0] < n, all, "a resting hand breaks nothing", 15000); await app.shot("rests");
 });
 test("robohaath: a swing breaks things, hard ones after some blows, and coal never", "robohaath", async (app) => {
   await app.until(() => window.shahzad.game.debug().ready, null, "the things did not load", 20000);

@@ -187,6 +187,8 @@ function things(dt) {
       if (T.big === 1 && !stuck && closed > 0.28 && near < T.q.r + 0.8 && v < 14 && time - (T.open_ ?? -9) < 0.7) grab();
       else if (time - T.hitT > 0.35 && v > (closed > 0.5 ? 8 : 15) && gap < (closed > 0.5 ? 1.0 : 0.9)) { stuck = closed > 0.5; blow(bx, by); }
       else if (T.big === 1 && closed > 0.5 && near < T.q.r + 0.45 && v < 5) { T.touch += dt; if (T.touch > 0.3) { T.touch = 0; grab(); } } else T.touch = 0;
+      // who can't or won't make a fist only lets the open hand rest on it: the steel palm knocks and knocks until it breaks, more slowly than a fist
+      if (T === thing && !T.held && T.big === 1 && closed < 0.45 && v < 4 && near < T.q.r * 0.6 + 0.4) { T.rest = Math.min(1, (T.rest || 0) + dt); if (T.rest > 0.45) { if (time - (T.knock ?? -9) > 0.24) { T.knock = time; sfx.thud(0.42); buzz(8); T.jolt = Math.max(T.jolt, 0.08); T.vx += rand(-1, 1) * K * 2.2; T.vy += rand(-1, 1) * K * 2.2; } press(dt, 0.5); if (T !== thing) return; } } else if (!T.held) T.rest = Math.max(0, (T.rest || 0) - dt * 2);
     }
   } else {
     T.k = Math.min(1, T.k + dt / 0.13); const w = ease(T.k), sh = T.jolt > 0 ? K * 0.05 : T.p * K * 0.022, f = T.from; T.x = f.x + (G[0] - f.x) * w + Math.sin(time * 97) * sh; T.y = f.y + (G[1] - f.y) * w + Math.cos(time * 83) * sh; T.z = f.z + (G[2] - f.z) * w; T.Q = between(f.Q, lying(), w); T.vx = T.vy = 0;

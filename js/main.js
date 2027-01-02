@@ -2,7 +2,7 @@ import { view, startCamera, stopCamera, cameraOn, cameraWell, loadTracker, track
 import { VERSION } from "./version.js";
 import { TEXTS } from "./files.js";
 import { find } from "./catalog.js";
-import { buildHome } from "./home.js";
+import { buildHome, played } from "./home.js";
 import { bytes, link, bringAll } from "./engine/assets.js";
 import { guide } from "./kaise.js";
 import { openStage, stage, canvas } from "./engine/gl.js";
@@ -95,7 +95,7 @@ async function go(id) {
   if (turn !== opening) return;
   history.pushState({ m: 1 }, "");
   document.body.classList.remove("at-home"); $("#home").hidden = true; $("#bar").hidden = false;
-  guide.close(); active?.exit(); active = next; opened = entry; tracker.rest = false;
+  guide.close(); active?.exit(); active = next; opened = entry; played(id); tracker.rest = false;
   guide.tell(id); try { await active.enter(); } catch (e) {
     setTimeout(() => { throw e; }); if (active !== next) return; home(); return fail(FAIL[e.name] || FAIL.net);
   }

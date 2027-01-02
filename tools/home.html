@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- The home screen as somebody sees it who has played for a while, with made-up stars. It keeps nothing: its localStorage is a made-up one too.
+     Open it in a real browser to see how the page really looks:  tools/home.html?stars=57&last=patang -->
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Home</title>
+<base href="../"><link rel="stylesheet" href="vendor/fonts/fonts.css"><link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/levels.css"><link rel="stylesheet" href="css/home.css"></head><body class="at-home">
+<script>
+  const q = new URLSearchParams(location.search), mem = {}, ids = ["phal", "aam", "patang", "ball", "cricket", "carrom", "jodi", "rail"]; let left = +(q.get("stars") ?? 57), last = q.get("last") || "patang", i = 0; if (last !== "none") mem["shahzad.last"] = last;
+  while (left > 0) { const id = ids[i++ % ids.length], p = mem["shahzad.lv." + id] ? JSON.parse(mem["shahzad.lv." + id]) : { at: 1, stars: [] }, s = Math.min(3, left); p.stars.push(s); p.at++; left -= s; mem["shahzad.lv." + id] = JSON.stringify(p); }
+  Object.defineProperty(window, "localStorage", { value: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; }, key: (n) => Object.keys(mem)[n] ?? null, get length() { return Object.keys(mem).length; } } });
+</script>
+<section id="home"><header><div class="brand">SHAHZAD</div><div class="seg"><button type="button" aria-pressed="true">Peeche ka camera</button><button type="button">Saamne ka camera</button></div></header><div id="mine" hidden></div><div id="tiles"></div></section>
+<script type="module">import { buildHome } from "./js/home.js"; buildHome(() => {});</script></body></html>

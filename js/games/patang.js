@@ -5,9 +5,7 @@
 import { stage, begin, end, draw, glow, drop, region, pic, part as piece, paint, strip } from "../engine/gl.js";
 import { levels } from "../engine/levels.js";
 import { read } from "../engine/progress.js";
-import { ptr, hit, near } from "../engine/pointer.js";
-import { openMine, followMine, me } from "../engine/myhand.js";
-import { drawHands, handReady } from "../engine/hand3d.js";
+import { ptr, hit, near, easyReach } from "../engine/pointer.js";
 import { part, burst, moveParts, drawParts, clearParts, SHRED } from "../engine/parts.js";
 import { bytes } from "../engine/assets.js";
 import { loadVoice, say, hush } from "../engine/voice.js";
@@ -177,7 +175,7 @@ function sail(k, dt) {
   const s = k.string; for (let i = 1; i < s.length; i++) { const o = s[i], vx = (o[0] - o[2]) * 0.95, vy = (o[1] - o[3]) * 0.95; o[2] = o[0]; o[3] = o[1]; o[0] += vx; o[1] += vy + 500 * U * dt * dt; } s[0][0] = k.bx; s[0][1] = k.by; for (let i = 1; i < s.length; i++) { const c = s[i - 1], o = s[i], dx = o[0] - c[0], dy = o[1] - c[1], l = Math.hypot(dx, dy) || 1; if (l > k.L) { o[0] = c[0] + (dx / l) * k.L; o[1] = c[1] + (dy / l) * k.L; } }
   if (k.tails) for (const q of k.tails) ribbon(k, q, dt);
 }
-function grabs(k) { if (k.t < 0.28 || k.y < 0.12 * H || k.giant || !(pilot || lv.ready)) return false; if (pilot) return Math.hypot(G.x - k.x, G.y - k.y) < k.r * 0.8 + 16 * U; return ptr.on && !!hit(k.x, k.y, k.r * 0.72); }
+function grabs(k) { if (k.t < 0.28 || k.y < 0.12 * H || k.giant || !(pilot || lv.ready)) return false; if (pilot) return Math.hypot(G.x - k.x, G.y - k.y) < k.r * 0.8 + 16 * U; return ptr.on && (Math.hypot(G.x - k.x, G.y - k.y) < k.r * 0.72 + (job.rain ? 62 : 34) * U || !!hit(k.x, k.y, k.r * 0.72)); }
 function caught(k) {
   falls.splice(falls.indexOf(k), 1); caughtAt = time; sfx.catchPaper(); buzz(28); burst(k.x, k.y, 16, 360 * U, [0xffffff, ...k.dyes], { life: 0.6, size: 3 * U, g: 420 * U }); rings.push({ x: k.x, y: k.y, t: 0, r: 64 * U, rgb: 0xffffff }); if (pilot) return;
   if (k.own) { gone = Math.min(gone, 0.35); tell("p_bach", 0.05, true); return; } streak = streakT > 0 ? streak + 1 : 1; streakT = 2.4; if (!job.boss) flights.push({ k, x: k.x, y: k.y, r: k.r, t: 0, i: asked("any") }); if (job.rain && shows) learnt(); tell(k.gold ? "p_sona" : streak > 3 ? "p_kaipo" : any(["p_pakad", "p_pakad", "p_shabash"]), 0.05);
@@ -211,12 +209,11 @@ function pilotHand(dt) {
   if (f) { tx = f.x + clamp(f.vx, -80 * U, 80 * U) * 0.2; ty = clamp(f.y + 24 * U, 0.55 * H, 0.86 * H); } else if (o && show.t > 1.6) { const side = Math.sin(show.t * 1.5); tx = W / 2 + side * 0.3 * W; ty = 0.74 * H + Math.cos(show.t * 1.5) * 10 * U; }
   const v = 400 * U, k = Math.min(1, dt * 6); show.x += clamp((tx - show.x) * k, -v * dt, v * dt); show.y += clamp((ty - show.y) * k, -v * dt, v * dt); return show;
 }
-/** The string lies between thumb and first finger; the other fingers do what the player's do. */
-function held(dt) { const q = followMine(dt, { pinch: job.rain && !K ? 0 : ptr.fist ? 0.55 : 1, least: 78 * U, most: 124 * U }); return { x: q[0], y: q[1] }; }
+const palm = [0, 0];
 function theHand(dt) {
   if (ptr.on) { away = 0; } else away += real; G.px = G.x; G.py = G.y; const was_ = G.on; if (pilot && ptr.on) { pilot = false; clearRound(); }
   else if (!pilot && !ptr.on && lv.ready && !job.boss && away > (shows ? 1 : 7) && !flights.length && lv.goal.every((q, i) => q.left === job[asks[i]]) && !falls.some((k) => k.own)) { pilot = true; clearRound(); show.x = W * 0.62; show.y = H * 0.8; show.t = 0; }
-  if (!ptr.on) me.on = false; const q = pilot ? pilotHand(dt) : !ptr.on ? null : handReady() ? held(real) : { x: ptr.gx, y: ptr.gy }; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
+  const q = pilot ? pilotHand(dt) : ptr.on ? (easyReach(palm), { x: palm[0], y: palm[1] }) : null; G.on = !!q; G.a += ((G.on ? 1 : 0) - G.a) * Math.min(1, real * 9); if (!q) { G.vx *= 0.8; G.vy *= 0.8; return; }
   if (!was_ && G.a < 0.1) { G.x = G.px = q.x; G.y = G.py = q.y; } const k = was_ ? 1 : Math.min(1, dt * 12); G.x += (q.x - G.x) * k; G.y += (q.y - G.y) * k; const d = Math.max(dt, 0.004); G.vx += (clamp((G.x - G.px) / d, -5000 * U, 5000 * U) - G.vx) * 0.45; G.vy += (clamp((G.y - G.py) / d, -5000 * U, 5000 * U) - G.vy) * 0.45;
 }
 function clearRound() { gilt = 0; K = null; falls = []; gone = 0; others = []; wait = 0.15; dropT = 0.2; flights = []; }
@@ -261,7 +258,7 @@ const shadeOf = (c, k) => (Math.min(255, ((c >> 16) & 255) * k) << 16) | (Math.m
 /** My kite, its tails and my string, which reddens where it is about to part. */
 function mine() {
   const k = K, e = dayNow("raat"), c = tint(1); if (e > 0.05) glow(k.x, k.y, k.r * 2.1, k.dyes[0], 0.34 * e); if (gilt > 0) glow(k.x, k.y, k.r * 2.4, 0xffc62e, 0.5 * Math.min(1, gilt * 2)); tails(k); kite(k); drawKites(); threads(k, c, 0.95); const a = 0.35 + 0.65 * G.a, bad = k.hurt > 0.15 ? 0.5 + 0.5 * Math.sin(time * 26) : 0, col = gilt > 0 ? 0xffc62e : bad ? 0xff2a14 : c; if (gilt > 0) { const f = Math.min(1, gilt * 2) * (0.75 + 0.25 * Math.sin(time * 14)); dor(P, M, 15 * U, 9 * U, 0xffa21a, 0.3 * f, 0.3 * f, 1); for (let i = 0; i < 2; i++) { const j = Math.floor(rand(1, M - 1)) * 2; part(P[j], P[j + 1], rand(-40, 40) * U, rand(-20, 60) * U, 0.5, rand(1.5, 2.8) * U, 0xffe08a, 0, 200 * U, 1); } }
-  hang(LOOSE, M, G.x, G.y, G.x + 26 * U - G.vx * 0.02, H + 14 * U, 20 * U + sag[0] * 0.4, 0); if (!bare || pilot) dor(LOOSE, M, 1.35 * U, 1.7 * U, c, a * 0.9, a * 0.9); dor(P, M, 4.6 * U, 2.4 * U, col, 0.16 * a, 0.16 * a, 1); dor(P, M, 1.45 * U, 0.95 * U, col, a, a); if (e > 0.05) for (let i = 0; i < 3; i++) { const t = 0.86 - i * 0.13, q = t * (M - 1), j = q | 0, f = q - j; lamp(mix(P[j * 2], P[j * 2 + 2], f), mix(P[j * 2 + 1], P[j * 2 + 3], f), (16 - i) * U, e, i); }
+  hang(LOOSE, M, G.x, G.y, G.x + 26 * U - G.vx * 0.02, H + 14 * U, 20 * U + sag[0] * 0.4, 0); if (pilot) dor(LOOSE, M, 1.35 * U, 1.7 * U, c, a * 0.9, a * 0.9); dor(P, M, 4.6 * U, 2.4 * U, col, 0.16 * a, 0.16 * a, 1); dor(P, M, 1.45 * U, 0.95 * U, col, a, a); if (e > 0.05) for (let i = 0; i < 3; i++) { const t = 0.86 - i * 0.13, q = t * (M - 1), j = q | 0, f = q - j; lamp(mix(P[j * 2], P[j * 2 + 2], f), mix(P[j * 2 + 1], P[j * 2 + 3], f), (16 - i) * U, e, i); }
 }
 function leftover(k) { const s = k.string, m = s.length; for (let i = 0; i < m; i++) { T[i * 2] = s[i][0]; T[i * 2 + 1] = s[i][1]; } threads(k, k.own ? tint(1) : tint(0), 0.8); dor(T, m, 0.9 * U, 0.8 * U, k.own ? tint(1) : k.foe ? 0xf0142a : tint(0), 0.9, 0.5); }
 function ends() { for (let i = loose.length - 1; i >= 0; i--) { const o = loose[i]; o.t += real; if (o.t > 0.9) { loose.splice(i, 1); continue; } o.q.forEach((p, j) => { p[3] += 900 * U * real; p[0] += p[2] * real; p[1] += p[3] * real * (j / 7); T[j * 2] = p[0]; T[j * 2 + 1] = p[1]; }); dor(T, 8, 1 * U, 1 * U, tint(0), 0.8 * (1 - o.t / 0.9), 0.8 * (1 - o.t / 0.9)); } }
@@ -280,21 +277,28 @@ function fireworks() {
   if (dayNow("raat") > 0.9 && (bangT -= real) <= 0) { bangT = rand(2.6, 6); rocket(); }
   for (let i = bangs.length - 1; i >= 0; i--) { const b = bangs[i]; b.t += real; if (b.t < b.up) { const e = 1 - (1 - b.t / b.up) ** 2, y = mix(cy(0.76, "sky"), b.y, e); glow(b.x, y, 5 * U, 0xffd9a0, 0.9); glow(b.x, y + 7 * U, 3 * U, 0xff9a4a, 0.6); continue; } const q = (b.t - b.up) / 1.5; if (q >= 1) { bangs.splice(i, 1); continue; } const r = b.r * (1 - (1 - q) ** 3), a = (1 - q) ** 1.4; if (q < 0.12) glow(b.x, b.y, b.r * 1.6, 0xffffff, 0.8 * (1 - q / 0.12)); for (let j = 0; j < b.n; j++) { const g = (j / b.n) * 6.283 + b.n, s = 0.62 + 0.38 * ((j * 7) % 5) / 4, x = b.x + Math.cos(g) * r * s, y = b.y + Math.sin(g) * r * s + 26 * U * q * q; glow(x, y, (4.4 - 2 * q) * U, j % 3 ? b.rgb : 0xffffff, a * (q > 0.5 && (j + ((time * 20) | 0)) % 2 ? 0.4 : 1)); } }
 }
-/** The player's hand in front of the city, in the light of the time of day. */
-/** Without the drawn hand: only the wooden reel with the string, where the player's own hand is. It turns with the kite's string. */
-let reel = null, spun = 0, bare = false;
-function firki(a) {
+/** No drawn hand: the wooden reel with the string is where the player's own hand is. */
+let reel = null, net = null, spun = 0;
+function firki(a, rgb) {
   reel ||= region(paint(440, 180, (c) => {
     const wood = (x0, x1, y0, y1, r) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#8a4f1f"); g.addColorStop(0.28, "#f0b978"); g.addColorStop(0.6, "#c07f3e"); g.addColorStop(1, "#5c3010"); c.fillStyle = g; c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, r); c.fill(); };
     wood(4, 436, 76, 104, 13); wood(0, 60, 68, 112, 18); wood(380, 440, 68, 112, 18); const g = c.createLinearGradient(0, 24, 0, 156); g.addColorStop(0, "#a30f4c"); g.addColorStop(0.3, "#ff6fa6"); g.addColorStop(0.55, "#f02a74"); g.addColorStop(1, "#7a0636"); c.fillStyle = g; c.beginPath(); c.moveTo(112, 46); c.quadraticCurveTo(220, 8, 328, 46); c.lineTo(328, 134); c.quadraticCurveTo(220, 172, 112, 134); c.fill();
     c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1.6; for (let x = 118; x < 326; x += 7) { const k = Math.sin(((x - 112) / 216) * Math.PI) * 19; c.beginPath(); c.moveTo(x, 46 - k + 2); c.quadraticCurveTo(x + 9, 90, x + 3, 134 + k - 2); c.stroke(); } wood(92, 118, 14, 166, 12); wood(322, 348, 14, 166, 12); }), { mip: true });
-  spun += (Math.hypot(G.vx, G.vy) / U) * real * 0.02; const w = 168 * U, tilt = clamp(G.vx / (3800 * U), -0.24, 0.24) + 0.012 * Math.sin(spun * 9); draw(pic.dot, G.x, G.y + 46 * U, 200 * U, 60 * U, 0, 0.3 * a, 0); draw(reel, G.x, G.y + 26 * U, w, (w * 180) / 440, tilt, a);
+  spun += (Math.hypot(G.vx, G.vy) / U) * real * 0.02; const w = 168 * U, tilt = clamp(G.vx / (3800 * U), -0.24, 0.24) + 0.012 * Math.sin(spun * 9); draw(pic.dot, G.x, G.y + 46 * U, 200 * U, 60 * U, 0, 0.3 * a, 0); draw(reel, G.x, G.y + 26 * U, w, (w * 180) / 440, tilt, a, rgb);
 }
-const LIT = { din: [1.06, 1.03, 0.98], shaam: [1.0, 0.72, 0.52], raat: [0.34, 0.36, 0.6] }, lit = [1, 1, 1];
+/** In a rain of cut kites nobody holds a string: a hoop with a net catches them. */
+function jaal(a, rgb) {
+  net ||= region(paint(300, 420, (c) => {
+    c.save(); c.beginPath(); c.ellipse(150, 150, 132, 132, 0, 0, 7); c.clip(); c.fillStyle = "rgba(255,255,255,.10)"; c.fillRect(0, 0, 300, 300); c.strokeStyle = "rgba(255,255,255,.72)"; c.lineWidth = 2.6; for (let i = -12; i < 24; i++) { c.beginPath(); c.moveTo(i * 24, 0); c.quadraticCurveTo(i * 24 + 120, 170, i * 24 + 300, 300); c.stroke(); c.beginPath(); c.moveTo(300 - i * 24, 0); c.quadraticCurveTo(180 - i * 24, 170, -i * 24, 300); c.stroke(); } c.restore();
+    const wood = (w, k) => { const g = c.createLinearGradient(18, 0, 282, 300); g.addColorStop(0, "#f0b978"); g.addColorStop(0.5, "#a9662c"); g.addColorStop(1, "#5c3010"); c.strokeStyle = k ? "rgba(255,232,190,.5)" : g; c.lineWidth = w; }; wood(20); c.beginPath(); c.ellipse(150, 150, 134, 134, 0, 0, 7); c.stroke(); wood(4, 1); c.beginPath(); c.ellipse(150, 150, 139, 139, 0, 3.6, 5.4); c.stroke();
+    const g = c.createLinearGradient(132, 0, 168, 0); g.addColorStop(0, "#7c451a"); g.addColorStop(0.35, "#f0b978"); g.addColorStop(1, "#5c3010"); c.fillStyle = g; c.beginPath(); c.roundRect(134, 282, 32, 132, 14); c.fill(); c.fillStyle = "#e8286e"; c.fillRect(132, 292, 36, 16); c.fillStyle = "#ffcf3a"; c.fillRect(132, 308, 36, 6); }), { mip: true });
+  const w = 150 * U, tilt = clamp(G.vx / (2600 * U), -0.4, 0.4); draw(net, G.x - Math.sin(tilt) * 30 * U, G.y + 30 * U, w, w * 1.4, tilt, a, rgb);
+}
+/** The light of the time of day on what the player holds. At night it stays a little brighter than the city, or nobody finds it. */
+const LIT = { din: 0xffffff, shaam: 0xffd9b4, raat: 0xaeb4dc }, mixedRgb = (a, b, t) => [16, 8, 0].reduce((c, k) => c | (Math.round(mix((a >> k) & 255, (b >> k) & 255, t)) << k), 0);
 function hand() {
-  if (pilot) { demoHand(G.x, G.y, !job.rain || time - caughtAt < 0.35, G.a * 0.97); return; } const a = LIT[(was || now_).name], b = LIT[now_.name], t = ease(blendT); for (let i = 0; i < 3; i++) lit[i] = mix(a[i], b[i], t);
-  if (bare) { firki(clamp(G.a * 1.4, 0, 1)); return; }
-  if (me.on || G.a > 0.02) drawHands([me], stage.t, { light: lit, alpha: clamp(G.a * 1.4, 0, 1) });
+  if (pilot) { demoHand(G.x, G.y, !job.rain || time - caughtAt < 0.35, G.a * 0.97); return; }
+  const a = clamp(G.a * 1.4, 0, 1), rgb = mixedRgb(LIT[(was || now_).name], LIT[now_.name], ease(blendT)); if (a > 0.02) job.rain ? jaal(a, rgb) : firki(a, rgb);
 }
 /* ---------- screen ---------- */
 function pictures(o) {
@@ -307,12 +311,12 @@ function pictures(o) {
 }
 function scatter() { far = Array.from({ length: [7, 10, 14, 18, 20][quality.level] }, (_, i) => { const d = Math.random(), u = rand(-0.3, 0.3); return { u, v: rand(0.2, 0.68), lean: rand(-0.07, 0.07), f: rand(0.3, 0.7), phase0: rand(0, 6), phase: 0, r: mix(5, 12.5, d * d) * U, haze: mix(0.62, 0.28, d), turn: 0, yaw: 0, pitch: 0.3, flutter: 1, bulge: 1, design: i % 9, dyes: any(DYES) }; }); }
 export async function open() {
-  try { bare = localStorage.getItem("shahzad.patang.reel") === "1"; } catch {} camWindow(true); alive = true; time = slow = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = big = job = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; shows = true; said = caughtAt = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
+  camWindow(true); alive = true; time = slow = 0; others = []; falls = []; bangs = []; rings = []; flights = []; later = []; loose.length = 0; K = big = job = null; born = 0; gone = 0.3; wait = 0.2; away = 9; pilot = false; shows = true; said = caughtAt = -9; blendT = 1; was = now_ = null; busy = null; clearParts(); Object.assign(G, { on: false, a: 0, vx: 0, vy: 0 });
   try { shows = localStorage.getItem(KNOWS) !== "1"; } catch {} loadDemo(); loadVoice("patang"); layout(); G.x = G.px = W / 2; G.y = G.py = H * 0.75;
-  const first = TIMES[plan(read("patang").at).day], s = await loadTime(first); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openMine(); openKites(); scatter(); A = o; for (const t of TIMES) if (t !== first) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
+  const first = TIMES[plan(read("patang").at).day], s = await loadTime(first); if (!alive) { dropTime(s); return; } now_ = s; const o = {}; pictures(o); openKites(); scatter(); A = o; for (const t of TIMES) if (t !== first) for (const l of ["a", "b", "c"]) setTimeout(() => { if (alive) bytes(`khel/${t}_${l}.webp`).catch(() => {}); }, 4000);
   await lv.open();
 }
-export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); drop(reel); reel = null; if (A) { drop(A.sheet); dropTime(now_); dropTime(was); now_ = was = null; closeKites(); A = null; } job = big = null; dropDemo(); others = []; falls = []; later = []; K = null; }
+export function close() { camWindow(false); alive = false; lv.close(); hush(); clearParts(); drop(reel); drop(net); reel = net = null; if (A) { drop(A.sheet); dropTime(now_); dropTime(was); now_ = was = null; closeKites(); A = null; } job = big = null; dropDemo(); others = []; falls = []; later = []; K = null; }
 export function resize() { if (A) { layout(); scatter(); lv.resize(); } }
 export { looks as look };
 const looks = { dim: 0 };

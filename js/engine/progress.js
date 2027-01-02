@@ -11,6 +11,10 @@ export function write(id, n, stars) {
   const p = read(id), first = n >= p.at; p.stars[n - 1] = Math.max(p.stars[n - 1] || 0, stars); for (let i = 0; i < p.stars.length; i++) p.stars[i] ||= 0; if (first) p.at = n + 1;
   try { localStorage.setItem(KEY + id, JSON.stringify(p)); } catch {} listeners.forEach((f) => f(id)); return first;
 }
+/** The stars of all games and all their rows of levels together. */
+export function total() {
+  const ids = new Set(mem.keys()); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(KEY)) ids.add(k.slice(KEY.length)); } } catch {} let n = 0; for (const id of ids) n += sum(id); return n;
+}
 export const sum = (id) => read(id).stars.reduce((a, b) => a + b, 0);
 /** Puts a game on a level, for tests and for tools. */
 export function put(id, at, stars = []) { mem.delete(id); try { localStorage.setItem(KEY + id, JSON.stringify({ at, stars })); } catch {} return read(id); }
